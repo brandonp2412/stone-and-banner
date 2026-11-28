@@ -47,7 +47,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('landscape raid HUD shows countdown and defence ratios', (
+  testWidgets('landscape raid HUD shows raid progress and defence ratios', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
@@ -70,7 +70,7 @@ void main() {
     expect(tester.getSize(hud).width, lessThanOrEqualTo(145));
     expect(
       find.text(
-        'Raid ${state.raidInterval - state.reaverPressure.clamp(0, state.raidInterval)} / ${state.raidInterval} rounds',
+        'Raid ${state.reaverPressure.clamp(0, state.raidInterval)} / ${state.raidInterval} rounds',
       ),
       findsOneWidget,
     );

@@ -9,9 +9,50 @@ import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/match_archive.dart';
+import 'package:stone_and_banner/network/room_protocol.dart';
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  test('Failed Inspection targets a rival Guard in local and room views', () {
+    const track = StrategyDeck.innovation;
+    final version = StrategyCards.currentVersion;
+    final index = StrategyCards.expandedDeck(track)
+        .indexWhere((card) => card.id == 'road-to-nowhere');
+    expect(HeldCard(track, index).definition.power, CardPower.freeRoad);
+    final base = MatchEngine.newGame(
+      ['A', 'B', 'C'],
+      53,
+      cardDeckVersion: version,
+    );
+    final vertices = base.topology.tileVertices.first;
+    final rival = vertices.first;
+    final friendly = vertices[1];
+    final players = base.players.toList();
+    players[0] = players[0].copyWith(
+      cards: [HeldCard(track, index, deckVersion: version)],
+    );
+    final state = base.copyWith(
+      phase: MatchPhase.actions,
+      players: players,
+      guards: {
+        rival: const GuardPiece(1, GuardRank.sentinel, true, -1),
+        friendly: const GuardPiece(0, GuardRank.sentinel, true, -1),
+      },
+    );
+
+    final view = RoomProtocol.readView(RoomProtocol.view(state, 0));
+    expect(view.current.cards.single.definition.name, 'Failed Inspection');
+    expect(
+      RoomProtocol.readView(RoomProtocol.view(state, 1)).players[0].cards,
+      isEmpty,
+    );
+    final play = MatchEngine.legalCardPlays(state, 0).single;
+    expect(play.vertex, rival);
+    final result = MatchEngine.apply(state, play);
+    expect(result.guards[rival]!.active, isFalse);
+    expect(result.guards[friendly]!.active, isTrue);
+  });
 
   test(
     'expanded cards do not alter legacy replay shuffles or card positions',

@@ -840,7 +840,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     }
   }
 
-  int? _reinforcementSiteAt(Offset point, BoardGeometry geometry) {
+  int? _ownedTownOrCapitalAt(Offset point, BoardGeometry geometry) {
     if (s.phase != MatchPhase.actions || s.active != viewerSeat) return null;
     int? nearest;
     var distance = double.infinity;
@@ -860,9 +860,16 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     return nearest;
   }
 
-  Future<void> _confirmReinforcement(int vertex) async {
-    if (!MatchEngine.legalFort(s, vertex) || s.active != viewerSeat) return;
-    final building = s.sites[vertex]!.structure.name;
+  Future<void> _openBuildingOptions(int vertex) async {
+    if (s.active != viewerSeat || s.phase != MatchPhase.actions) return;
+    final site = s.sites[vertex];
+    if (site?.owner != viewerSeat) return;
+    if (site!.structure == Structure.town) {
+      await _showTownOptions(vertex);
+      return;
+    }
+    if (!MatchEngine.legalFort(s, vertex)) return;
+    final building = site.structure.name;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => CompactAlertDialog(
@@ -889,6 +896,64 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         s.active == viewerSeat &&
         MatchEngine.legalFort(s, vertex)) {
       send(FortifyTown(vertex));
+    }
+  }
+
+  Future<void> _showTownOptions(int vertex) async {
+    final fortified = s.fortified.contains(vertex);
+    final event = await showDialog<MatchEvent>(
+      context: context,
+      builder: (context) => CompactAlertDialog(
+        title: const Text('Town'),
+        backgroundColor: gameColor(
+          context,
+          const Color(0xff24211b),
+          light: const Color(0xfffffaf2),
+        ),
+        scrollable: true,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        content: SizedBox(
+          width: 380,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _junctionBuildChoice(
+                key: const ValueKey('upgrade-town-to-capital'),
+                title: 'Upgrade to Capital',
+                icon: Icons.location_city,
+                cost: MatchEngine.capitalCost,
+                primary: true,
+                onPressed: MatchEngine.legalUpgrade(s, vertex)
+                    ? () => Navigator.pop(context, UpgradeSite(vertex))
+                    : null,
+              ),
+              const SizedBox(height: 8),
+              _junctionBuildChoice(
+                key: const ValueKey('confirm-reinforcement'),
+                title: fortified ? 'Already fortified' : 'Fortify Town',
+                icon: Icons.shield_outlined,
+                cost: fortified ? const {} : MatchEngine.fortCost,
+                primary: false,
+                onPressed: MatchEngine.legalFort(s, vertex)
+                    ? () => Navigator.pop(context, FortifyTown(vertex))
+                    : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || s.active != viewerSeat) return;
+    if (event is UpgradeSite && MatchEngine.legalUpgrade(s, vertex) ||
+        event is FortifyTown && MatchEngine.legalFort(s, vertex)) {
+      send(event!);
     }
   }
 
@@ -948,9 +1013,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       return null;
     }
     if (s.phase != MatchPhase.actions) return null;
-    final reinforcement = _reinforcementSiteAt(point, g);
+    final reinforcement = _ownedTownOrCapitalAt(point, g);
     if (reinforcement != null) {
-      final name = s.sites[reinforcement]!.structure.name;
+      final structure = s.sites[reinforcement]!.structure;
+      if (structure == Structure.town) {
+        return 'Town · click to upgrade or fortify';
+      }
+      final name = structure.name;
       if (s.fortified.contains(reinforcement))
         return 'Already reinforced $name';
       return MatchEngine.legalFort(s, reinforcement)
@@ -1148,9 +1217,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       }
     } else {
       if (move == _Move.inspect && s.phase == MatchPhase.actions) {
-        final reinforcement = _reinforcementSiteAt(tap, g);
+        final reinforcement = _ownedTownOrCapitalAt(tap, g);
         if (reinforcement != null) {
-          await _confirmReinforcement(reinforcement);
+          await _openBuildingOptions(reinforcement);
           return;
         }
         for (final entry in s.guards.entries) {
@@ -1216,6 +1285,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             builder: (context) => CompactAlertDialog(
               title: Text(
                 upgrade ? 'Upgrade village?' : 'Build at this junction',
+              ),
+              backgroundColor: gameColor(
+                context,
+                const Color(0xff24211b),
+                light: const Color(0xfffffaf2),
               ),
               scrollable: true,
               insetPadding: const EdgeInsets.symmetric(
@@ -1301,16 +1375,34 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     required IconData icon,
     required Map<Resource, int> cost,
     required bool primary,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
   }) {
-    final style = FilledButton.styleFrom(
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    final accent = enabled
+        ? scheme.primary
+        : scheme.onSurface.withValues(alpha: .38);
+    final style = OutlinedButton.styleFrom(
+      foregroundColor: scheme.onSurface,
+      backgroundColor: primary && enabled
+          ? scheme.primary.withValues(alpha: .055)
+          : Colors.transparent,
+      disabledForegroundColor: scheme.onSurface.withValues(alpha: .38),
+      side: BorderSide(
+        color: !enabled
+            ? scheme.outline.withValues(alpha: .32)
+            : primary
+            ? scheme.primary
+            : scheme.outline.withValues(alpha: .7),
+        width: primary && enabled ? 1.4 : 1,
+      ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       alignment: Alignment.centerLeft,
     );
     final content = Row(
       children: [
-        Icon(icon, size: 26),
+        Icon(icon, size: 24, color: accent),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -1320,23 +1412,30 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               Text(
                 title,
                 style: const TextStyle(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w400,
                   fontSize: 16,
                 ),
               ),
-              const SizedBox(height: 6),
+              if (cost.isNotEmpty) const SizedBox(height: 5),
               Wrap(
-                spacing: 12,
+                spacing: 10,
                 runSpacing: 5,
                 children: [
                   for (final entry in cost.entries)
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        ResourceIcon(entry.key, size: 18),
+                        ResourceIcon(entry.key, size: 16),
                         const SizedBox(width: 4),
                         Text(
                           '${entry.value}',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w400,
+                            color: enabled
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurface.withValues(alpha: .38),
+                          ),
                           semanticsLabel:
                               '${entry.value} ${entry.key.displayName}',
                         ),
@@ -1348,22 +1447,15 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           ),
         ),
         const SizedBox(width: 8),
-        const Icon(Icons.chevron_right, size: 20),
+        Icon(Icons.chevron_right, size: 20, color: primary ? accent : null),
       ],
     );
-    return primary
-        ? FilledButton(
-            key: key,
-            onPressed: onPressed,
-            style: style,
-            child: content,
-          )
-        : OutlinedButton(
-            key: key,
-            onPressed: onPressed,
-            style: style,
-            child: content,
-          );
+    return OutlinedButton(
+      key: key,
+      onPressed: onPressed,
+      style: style,
+      child: content,
+    );
   }
 
   List<int> get availableTargets => switch (move) {
@@ -1626,6 +1718,48 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   void _backMobile() => setState(() => _mobilePage = null);
+
+  int _slideDirection = 1;
+
+  void _selectTab(int index) {
+    if (index == _tab || (index == 2 && _cardCount == 0)) return;
+    setState(() {
+      _slideDirection = index > _tab ? 1 : -1;
+      _tab = index;
+      if (index == 2) _unseenCard = false;
+      if (index != 0) {
+        choice = _Move.inspect;
+        selectedGuard = null;
+      }
+    });
+  }
+
+  void _swipeTab(DragEndDetails details) {
+    if (s.tactical != null || _tradeComposerOpen) return;
+    final velocity = details.primaryVelocity ?? 0;
+    if (velocity.abs() < 150) return;
+    final tabs = [0, 1, if (_cardCount > 0) 2, 3];
+    final next = tabs.indexOf(_tab) + (velocity < 0 ? 1 : -1);
+    if (next >= 0 && next < tabs.length) _selectTab(tabs[next]);
+  }
+
+  Widget _slidingMobileHub() => GestureDetector(
+    behavior: HitTestBehavior.translucent,
+    onHorizontalDragEnd: _swipeTab,
+    child: ClipRect(
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey('mobile-tab-slide-$_tab'),
+        tween: Tween(begin: .16 * _slideDirection, end: 0),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        child: _mobileActionHub(),
+        builder: (context, offset, child) =>
+            FractionalTranslation(translation: Offset(offset, 0), child: child),
+      ),
+    ),
+  );
 
   @override
   void dispose() {
@@ -2009,6 +2143,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   // Reserve room for the raid/dice badges and port labels as well as the toast.
   bool get _hasTopActivitySpace {
     final viewport = MediaQuery.sizeOf(context);
+    if (viewport.width >= 900) return true;
     if (viewport.width < 600 || _mobilePage != null) return false;
     final padding = MediaQuery.paddingOf(context);
     final height =
@@ -2842,7 +2977,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               ),
             ),
           if (s.tactical != null && !widget.observing) _backToBoardAction(),
-          Expanded(child: _mobileActionHub()),
+          Expanded(child: _slidingMobileHub()),
           if (_reviewingFinishedMatch)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -3092,7 +3227,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       final height = portrait
           ? math.max(
               52.0,
-              MediaQuery.textScalerOf(context).scale(12) * 1.2 + 18,
+              MediaQuery.textScalerOf(context).scale(12) * 1.2 +
+                  MediaQuery.textScalerOf(context).scale(10) * 1.2 +
+                  18,
             )
           : math.max(
               bounds.maxWidth < 900
@@ -3250,15 +3387,14 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  if (!portrait &&
-                                      i == s.actingSeat &&
+                                  if (i == s.actingSeat &&
                                       winner == null &&
-                                      i != winner &&
-                                      width < 180)
+                                      (portrait || width < 180))
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
+                                        key: ValueKey('player-turn-timer-$i'),
                                         '${_secondsLeft ~/ 60}:${(_secondsLeft % 60).toString().padLeft(2, '0')}',
                                         style: TextStyle(
                                           fontSize: 10,
@@ -3475,6 +3611,133 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     return g.center;
   }
 
+  Widget _raidDefenseHud({required bool mobileFullscreen}) {
+    final raidProgress = s.reaverPressure.clamp(0, s.raidInterval);
+    final roundsRemaining = s.raidInterval - raidProgress;
+    final progress = s.raidInterval > 0 ? raidProgress / s.raidInterval : 1.0;
+    final defence = MatchEngine.defenceStrength(s) + s.invasionAid;
+    final strength = MatchEngine.invasionStrength(s);
+    // Keep the existing quiet palette early, then shift through amber to red.
+    Color urgency(Color neutral, Color amber, Color red) => progress <= .5
+        ? Color.lerp(neutral, amber, progress * 2)!
+        : Color.lerp(amber, red, (progress - .5) * 2)!;
+    final background = urgency(
+      gameColor(context, const Color(0xf014242b)),
+      gameColor(
+        context,
+        const Color(0xff382c1c),
+        light: const Color(0xfffff0d5),
+      ),
+      gameColor(
+        context,
+        const Color(0xff491a20),
+        light: const Color(0xffffd9d8),
+      ),
+    );
+    final outline = urgency(
+      gameColor(context, const Color(0xff365159)),
+      gameColor(
+        context,
+        const Color(0xffd69b47),
+        light: const Color(0xffa56413),
+      ),
+      gameColor(
+        context,
+        const Color(0xffff6555),
+        light: const Color(0xffb7272c),
+      ),
+    );
+    final accent = urgency(
+      gameColor(context, const Color(0xffefd6a3)),
+      gameColor(
+        context,
+        const Color(0xffffd080),
+        light: const Color(0xff80500d),
+      ),
+      gameColor(
+        context,
+        const Color(0xffffa28e),
+        light: const Color(0xff93272b),
+      ),
+    );
+    return IgnorePointer(
+      child: ConstrainedBox(
+        key: const ValueKey('raid-defense-hud'),
+        constraints: BoxConstraints(
+          minWidth: mobileFullscreen ? 0 : 145,
+          maxWidth: mobileFullscreen ? 145 : 180,
+        ),
+        child: Container(
+          key: mobileFullscreen
+              ? const ValueKey('mobile-raid-defense-hud')
+              : null,
+          padding: mobileFullscreen
+              ? const EdgeInsets.symmetric(horizontal: 9, vertical: 5)
+              : const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: outline),
+          ),
+          child: Semantics(
+            label:
+                'Raid defence. $raidProgress of ${s.raidInterval} rounds elapsed. $roundsRemaining rounds until attack. $defence defence versus $strength bandit strength.',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (roundsRemaining <= 1)
+                      Icon(Icons.warning_amber_rounded, size: 13, color: accent)
+                    else
+                      _tabletopIcon('defense', 13),
+                    const SizedBox(width: 3),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Raid Defense',
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            height: 1.1,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'Raid $raidProgress / ${s.raidInterval} rounds',
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    color: raidProgress > 0 ? accent : null,
+                    fontWeight: roundsRemaining <= 2 ? FontWeight.w700 : null,
+                  ),
+                ),
+                Text(
+                  'Defence $defence / $strength',
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    color: roundsRemaining <= 2 && defence < strength
+                        ? accent
+                        : null,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _map({bool mobileFullscreen = false}) => Stack(
     key: _boardHintTarget,
     children: [
@@ -3638,77 +3901,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           ),
         ),
       ),
-      // Show countdown / raid interval and defence / bandit strength.
+      // Show raid progress and defence versus bandit strength.
       Positioned(
         top: 8,
         left: 10,
-        child: IgnorePointer(
-          child: ConstrainedBox(
-            key: const ValueKey('raid-defense-hud'),
-            constraints: BoxConstraints(
-              minWidth: mobileFullscreen ? 0 : 145,
-              maxWidth: mobileFullscreen ? 145 : 180,
-            ),
-            child: Container(
-              key: mobileFullscreen
-                  ? const ValueKey('mobile-raid-defense-hud')
-                  : null,
-              padding: mobileFullscreen
-                  ? const EdgeInsets.symmetric(horizontal: 9, vertical: 5)
-                  : const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: gameColor(context, const Color(0xf014242b)),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: gameColor(context, const Color(0xff365159)),
-                ),
-              ),
-              child: Semantics(
-                label:
-                    'Raid defence. ${s.raidInterval - s.reaverPressure.clamp(0, s.raidInterval)} of ${s.raidInterval} rounds until attack. ${MatchEngine.defenceStrength(s) + s.invasionAid} defence versus ${MatchEngine.invasionStrength(s)} bandit strength.',
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _tabletopIcon('defense', 13),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              'Raid Defense',
-                              style: TextStyle(
-                                color: gameColor(
-                                  context,
-                                  const Color(0xffefd6a3),
-                                ),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                                height: 1.1,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      'Raid ${s.raidInterval - s.reaverPressure.clamp(0, s.raidInterval)} / ${s.raidInterval} rounds',
-                      style: TextStyle(fontSize: 11, height: 1.15),
-                    ),
-                    Text(
-                      'Defence ${MatchEngine.defenceStrength(s) + s.invasionAid} / ${MatchEngine.invasionStrength(s)}',
-                      style: TextStyle(fontSize: 11, height: 1.15),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
+        child: _raidDefenseHud(mobileFullscreen: mobileFullscreen),
       ),
       if (MediaQuery.sizeOf(context).height >
               MediaQuery.sizeOf(context).width &&
@@ -3833,7 +4030,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   child: _resultsButton(),
                 )
               : _canFastForward
-              ? null
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  child: _fastForwardButton(),
+                )
               : Visibility(
                   visible:
                       s.tactical == null &&
@@ -3915,16 +4118,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     key: index == 3 ? _realmHintTarget : _tabHintTargets[index],
     message: label,
     child: InkWell(
-      onTap: () {
-        setState(() {
-          _tab = index;
-          if (index == 2) _unseenCard = false;
-          if (index != 0) {
-            choice = _Move.inspect;
-            selectedGuard = null;
-          }
-        });
-      },
+      onTap: () => _selectTab(index),
       child: Container(
         constraints: BoxConstraints(
           minHeight:
@@ -5815,8 +6009,11 @@ Rect _siteSpriteBounds(BoardGeometry g, Offset c, Site site) {
   final height = sprite == null
       ? width * .75
       : width * sprite.height / sprite.width;
-  // Put the junction inside the visible building footprint, rather
-  // than at the transparent bottom of the original grass-based sprite.
+  // Keep the original building footprint anchored to the junction; the
+  // new stone base and contact shadow extend below that footprint.
+  final originalHeight = sprite != null && site.structure != Structure.village
+      ? height * (sprite.height - 18) / sprite.height
+      : height;
   final anchor = sprite == null
       ? .25
       : switch (site.structure) {
@@ -5826,7 +6023,7 @@ Rect _siteSpriteBounds(BoardGeometry g, Offset c, Site site) {
         };
   final center = Offset(
     c.dx.clamp(width / 2, math.max(width / 2, size.width - width / 2)),
-    (c.dy - height * anchor).clamp(
+    (c.dy - originalHeight * anchor + (height - originalHeight) / 2).clamp(
       height / 2,
       math.max(height / 2, size.height - height / 2),
     ),
@@ -5946,17 +6143,6 @@ class _Painter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.1,
       );
-      if (tile.productionNumber == state.dice &&
-          state.dice != null &&
-          i != state.banditTile) {
-        canvas.drawPath(
-          hex,
-          Paint()
-            ..color = const Color(0xfff4d88e)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.7,
-        );
-      }
       if (mode == _Move.bandit && i != state.banditTile) {
         canvas.drawPath(
           hex,

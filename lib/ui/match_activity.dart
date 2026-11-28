@@ -141,6 +141,7 @@ class _MatchActivityState extends State<MatchActivity> {
       return;
     }
     final cue =
+        _counterReaction(oldWidget.state, state, event) ??
         _tradeDeclineReaction(oldWidget.state, state, event) ??
         _cutOffReaction(oldWidget.state, state, event, actor) ??
         _describe(state, event, actor, oldWidget.state);
@@ -161,6 +162,41 @@ class _MatchActivityState extends State<MatchActivity> {
       () {
         if (mounted) setState(() => _cue = null);
       },
+    );
+  }
+
+  _ActivityCue? _counterReaction(
+    MatchState before,
+    MatchState after,
+    MatchEvent event,
+  ) {
+    if (event is! RespondTactical ||
+        widget.computerSeats.contains(event.player)) {
+      return null;
+    }
+    final window = before.tactical;
+    if (window == null ||
+        window.id != event.windowId ||
+        window.responder != event.player ||
+        after.tactical != null ||
+        !widget.computerSeats.contains(window.actor)) {
+      return null;
+    }
+    final detail = switch ((window.kind, event.choice)) {
+      (TacticalKind.bandit, TacticalChoice.intercept) =>
+        'Their theft was stopped by an active Guard.',
+      (TacticalKind.governance, TacticalChoice.counter) =>
+        'Their strategy card was countered.',
+      _ => null,
+    };
+    if (detail == null) return null;
+    return _ActivityCue(
+      index: after.events.length,
+      emoji: '😤',
+      seat: window.actor,
+      title: '${after.players[window.actor].id}: Foiled again!',
+      detail: detail,
+      color: const Color(0xffffa28e),
     );
   }
 
@@ -441,6 +477,42 @@ class _MatchActivityState extends State<MatchActivity> {
         return cue('📦', '$prefix withdraws an offer', '', color: violet);
       case PlayStrategyCard():
         final playedHand = previous.players[actor].cards;
+        final card = event.handIndex >= 0 && event.handIndex < playedHand.length
+            ? playedHand[event.handIndex].definition
+            : null;
+        if (state.cardDeckVersion >= StrategyCards.currentVersion) {
+          final target =
+              event.target ??
+              (card?.power == CardPower.exhaust
+                  ? previous.guards[event.vertex]?.owner
+                  : null);
+          final rival = target == null ? null : state.players[target].id;
+          final pending = state.tactical?.card != null;
+          final detail = switch (card?.power) {
+            CardPower.exhaust =>
+              pending
+                  ? '$rival gets a chance to keep their Guard on duty.'
+                  : '$rival sends a Guard home early.',
+            CardPower.seizeGood =>
+              pending
+                  ? '$rival gets a chance to object.'
+                  : '$rival hands over one good under protest.',
+            CardPower.massRaid => 'Every rival with goods pays one.',
+            CardPower.massExhaust =>
+              'The rival Guards on this hex are off duty.',
+            CardPower.moveBandit => 'The Bandit has a new address.',
+            _ => rival == null ? '' : '$rival is told to see the clerk.',
+          };
+          return cue(
+            '🃏',
+            card == null
+                ? '$prefix plays a card'
+                : '$prefix plays ${card.name}',
+            detail,
+            color: violet,
+            cheeky: isAi && target == widget.viewerSeat,
+          );
+        }
         if (event.handIndex >= 0 &&
             event.handIndex < playedHand.length &&
             {
@@ -454,10 +526,6 @@ class _MatchActivityState extends State<MatchActivity> {
             }.contains(playedHand[event.handIndex].definition.power)) {
           return null; // Board effects are already visible in situ.
         }
-        final hand = playedHand;
-        final card = event.handIndex >= 0 && event.handIndex < hand.length
-            ? hand[event.handIndex].definition
-            : null;
         if (card?.power == CardPower.massRaid) {
           return cue(
             '👑',

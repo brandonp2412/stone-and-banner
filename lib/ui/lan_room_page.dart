@@ -554,27 +554,26 @@ class _LanRoomPageState extends State<LanRoomPage> {
             ),
           const SizedBox(height: 16),
           if (client.seat == 0 && !client.started) ...[
-            Row(
+            Wrap(
+              spacing: 8,
               children: [
-                const Expanded(child: Text('Computer players')),
-                DropdownButton<int>(
-                  value: client.botCount.clamp(
-                    0,
-                    client.capacity - client.players.length,
-                  ),
-                  items: [
-                    for (
-                      var i = 0;
-                      i <= client.capacity - client.players.length;
-                      i++
-                    )
-                      DropdownMenuItem(value: i, child: Text('$i')),
-                  ],
-                  onChanged: client.connected
-                      ? (count) {
-                          if (count != null) client.setBots(count);
-                        }
+                TextButton.icon(
+                  onPressed:
+                      client.connected &&
+                          client.botCount <
+                              client.capacity - client.players.length
+                      ? () => client.setBots(
+                          client.capacity - client.players.length,
+                        )
                       : null,
+                  icon: const Icon(Icons.smart_toy_outlined),
+                  label: const Text('Fill with bots'),
+                ),
+                TextButton(
+                  onPressed: client.connected && client.botCount > 0
+                      ? () => client.setBots(0)
+                      : null,
+                  child: const Text('Remove all bots'),
                 ),
               ],
             ),
@@ -610,6 +609,26 @@ class _LanRoomPageState extends State<LanRoomPage> {
               subtitle: Text(i == 0 ? 'Room creator' : 'Seat ${i + 1}'),
               trailing: i == client.seat
                   ? const Chip(label: Text('You'))
+                  : client.seat == 0 &&
+                        !client.started &&
+                        client.connected &&
+                        i >= client.players.length
+                  ? IconButton(
+                      tooltip: i < client.players.length + client.botCount
+                          ? 'Remove bot opponent'
+                          : 'Add bot opponent',
+                      icon: Icon(
+                        i < client.players.length + client.botCount
+                            ? Icons.remove_circle_outline
+                            : Icons.add_circle_outline,
+                      ),
+                      onPressed: () => client.setBots(
+                        client.botCount +
+                            (i < client.players.length + client.botCount
+                                ? -1
+                                : 1),
+                      ),
+                    )
                   : null,
             ),
           const SizedBox(height: 12),

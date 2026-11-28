@@ -78,7 +78,7 @@ void main() {
     expect(
       find.ancestor(
         of: find.text('Build village'),
-        matching: find.byType(FilledButton),
+        matching: find.byType(OutlinedButton),
       ),
       findsOneWidget,
     );
@@ -92,70 +92,102 @@ void main() {
     await mouse.removePointer();
   });
 
-  testWidgets('large desktop shows emotes as toasts below the player tiles', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(1440, 900);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    final state = tableWithSupplies();
-    Widget screen(int serial) => MaterialApp(
-      theme: ThemeData(fontFamily: 'NotoSans', brightness: Brightness.dark),
-      home: MatchView(
-        state: state,
-        online: true,
-        viewingSeat: 0,
-        observing: true,
-        onEvent: (_) {},
-        onEmote: (_) {},
-        networkEmote: serial == 0 ? null : '😏',
-        networkEmoteSerial: serial,
-        networkEmoteSeat: 1,
-      ),
+  for (final size in [
+    const Size(900, 600),
+    const Size(1280, 720),
+    const Size(1440, 900),
+    const Size(1920, 1080),
+  ]) {
+    testWidgets(
+      'desktop routes all emotes and reactions to top toast at $size',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final state = tableWithSupplies();
+        Widget screen(int serial, {String? emoji, MatchState? snapshot}) =>
+            MaterialApp(
+              theme: ThemeData(
+                fontFamily: 'NotoSans',
+                brightness: Brightness.dark,
+              ),
+              home: MatchView(
+                state: snapshot ?? state,
+                online: true,
+                viewingSeat: 0,
+                observing: true,
+                onEvent: (_) {},
+                onEmote: (_) {},
+                networkEmote: emoji,
+                networkEmoteSerial: serial,
+                networkEmoteSeat: 1,
+              ),
+            );
+        await tester.runAsync(loadTabletopArt);
+        await tester.pumpWidget(screen(0));
+        await tester.runAsync(loadTabletopArt);
+        for (var i = 0; i < state.players.length; i++) {
+          expect(find.byKey(ValueKey('player-emote-$i')), findsNothing);
+          expect(find.byKey(ValueKey('activity-seat-$i')), findsNothing);
+        }
+        var serial = 0;
+        final toast = find.byKey(const ValueKey('match-activity-notice'));
+        for (final emoji in ['😄', '😤', '😏', '👏', '🤝', '👋']) {
+          await tester.pumpWidget(screen(++serial, emoji: emoji));
+          await tester.pump(const Duration(milliseconds: 450));
+          expect(
+            find.descendant(
+              of: toast,
+              matching: find.byWidgetPredicate(
+                (w) => w is GameEmoteIcon && w.emoji == emoji && w.size == 32,
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            tester.getTopLeft(toast).dy,
+            greaterThan(
+              tester
+                  .getBottomLeft(find.byKey(const ValueKey('player-tile-1')))
+                  .dy,
+            ),
+          );
+          expect(
+            tester.getCenter(toast).dx,
+            closeTo(
+              tester
+                  .getCenter(find.byKey(const ValueKey('top-reaction-toast')))
+                  .dx,
+              1,
+            ),
+          );
+        }
+        final after = state.copyWith(
+          events: [
+            ...state.events,
+            DiscardResources(1, {Resource.wheat: 3}),
+          ],
+        );
+        await tester.pumpWidget(screen(serial, snapshot: after));
+        await tester.pump(const Duration(milliseconds: 450));
+        expect(
+          find.descendant(of: toast, matching: find.textContaining('Ben')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: toast,
+            matching: find.textContaining('3 resources gone'),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.runAsync(loadTabletopArt);
+        await tester.pumpWidget(const SizedBox());
+      },
     );
-    await tester.runAsync(loadTabletopArt);
-    await tester.pumpWidget(screen(0));
-    await tester.runAsync(loadTabletopArt);
-    await tester.pumpWidget(screen(1));
-    await tester.pump(const Duration(milliseconds: 450));
-    expect(find.byKey(const ValueKey('player-emote-1')), findsNothing);
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is GameEmoteIcon &&
-            widget.emoji == '😏' &&
-            widget.size == 94,
-      ),
-      findsNothing,
-    );
-    expect(
-      find.byWidgetPredicate(
-        (widget) =>
-            widget is GameEmoteIcon &&
-            widget.emoji == '😏' &&
-            widget.size == 32,
-      ),
-      findsOneWidget,
-    );
-    final toast = find.byKey(const ValueKey('match-activity-notice'));
-    expect(toast, findsOneWidget);
-    expect(
-      tester.getTopLeft(toast).dy,
-      greaterThan(
-        tester.getBottomLeft(find.byKey(const ValueKey('player-tile-1'))).dy,
-      ),
-    );
-    expect(
-      tester.getCenter(toast).dx,
-      closeTo(
-        tester.getCenter(find.byKey(const ValueKey('top-reaction-toast'))).dx,
-        1,
-      ),
-    );
-    await tester.runAsync(loadTabletopArt);
-    await tester.pumpWidget(const SizedBox());
-  });
+  }
 
   for (final size in [const Size(640, 320), const Size(844, 390)]) {
     testWidgets('landscape emotes fit without borders at $size', (

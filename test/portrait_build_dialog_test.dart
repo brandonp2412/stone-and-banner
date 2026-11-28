@@ -60,6 +60,21 @@ void main() {
     final guard = find.byKey(const ValueKey('build-guard-at-junction'));
     expect(village, findsOneWidget);
     expect(guard, findsOneWidget);
+    final villageStyle = tester.widget<OutlinedButton>(village).style!;
+    final guardStyle = tester.widget<OutlinedButton>(guard).style!;
+    final scheme = Theme.of(tester.element(village)).colorScheme;
+    expect(villageStyle.foregroundColor!.resolve({}), scheme.onSurface);
+    expect(guardStyle.foregroundColor!.resolve({}), scheme.onSurface);
+    expect(villageStyle.backgroundColor!.resolve({})!.a, lessThan(.1));
+    expect(guardStyle.backgroundColor!.resolve({}), Colors.transparent);
+    expect(villageStyle.side!.resolve({})!.color, scheme.primary);
+
+    for (final label in ['Build village', 'Build Guard']) {
+      expect(
+        tester.widget<Text>(find.text(label)).style!.fontWeight,
+        FontWeight.w400,
+      );
+    }
     expect(tester.getSize(village).width, tester.getSize(guard).width);
     expect(tester.getRect(village).bottom, lessThan(tester.getRect(guard).top));
     expect(tester.takeException(), isNull);

@@ -368,11 +368,11 @@ final List<RuleSection> rulesReference = [
     (
       title: '${track.name[0].toUpperCase()}${track.name.substring(1)} cards',
       entries: [
-        for (final card in [
-          ...StrategyCards.definitions,
-          ...StrategyCards.extraDefinitions,
-        ])
-          if (card.track == track) (title: card.name, text: card.description),
+        for (final card in StrategyCards.deckForVersion(
+          track,
+          StrategyCards.currentVersion,
+        ).toSet())
+          (title: card.name, text: card.description),
       ],
     ),
 ];

@@ -39,15 +39,18 @@ class StrategyCard {
 }
 
 class HeldCard {
-  const HeldCard(this.track, this.index);
+  const HeldCard(this.track, this.index, {this.deckVersion = 2});
   final StrategyDeck track;
   final int index;
+  final int deckVersion;
 
-  StrategyCard get definition => StrategyCards.expandedDeck(track)[index];
+  StrategyCard get definition =>
+      StrategyCards.deckForVersion(track, deckVersion)[index];
 }
 
 abstract final class StrategyCards {
   static const handLimit = 4;
+  static const currentVersion = 3;
   static const definitions = <StrategyCard>[
     StrategyCard(
       'forecast',
@@ -336,9 +339,120 @@ abstract final class StrategyCards {
       ]),
   };
 
+  // Preserve physical card indexes and keep old matches on their original rules.
+  static const _redesigns = <String, (String, String, CardPower?)>{
+    'forecast': (
+      'Weather by Committee',
+      'Take one available basic good from the bank. The committee predicts it with absolute confidence.',
+      null,
+    ),
+    'efficient-plans': (
+      'It Was Like That When We Got Here',
+      'Take one wood and one brick from the bank. The missing materials were never there.',
+      null,
+    ),
+    'fortification-plans': (
+      'The Neighbours Can Cope',
+      'Reinforce one of your Towns or Capitals for free. The objections have been filed under landscaping.',
+      null,
+    ),
+    'road-to-nowhere': (
+      'Failed Inspection',
+      'Exhaust one active rival Guard. The helmet was on backwards.',
+      CardPower.exhaust,
+    ),
+    'castle-of-spite': (
+      'Spite Castle',
+      'Reinforce one of your Towns or Capitals for free. Put the ugliest wall on the side they can see.',
+      null,
+    ),
+    'open-routes': (
+      'No Receipt, No Problem',
+      'Swap one good for a different bank good. Apparently it was a gift.',
+      null,
+    ),
+    'resource-levy': (
+      'They Moved the Tollbooth',
+      'Move the Bandit to another hex without stealing. The new location was chosen after extensive consultation with nobody.',
+      CardPower.moveBandit,
+    ),
+    'hostile-takeover': (
+      'Everything Must Go',
+      'Steal one good of your choice from a rival. Their closing-down sale starts with you.',
+      null,
+    ),
+    'defection': (
+      'Mandatory Nap',
+      'Exhaust one active rival Guard. Tuck them in before you leave.',
+      null,
+    ),
+    'boundary-dispute': (
+      'Forwarding Address',
+      'Move the Bandit to another hex without stealing. The neighbours can sign for him.',
+      null,
+    ),
+    'political-pressure': (
+      'Show Us the Receipts',
+      'Steal one good of your choice from a rival. It was a very short inquiry.',
+      null,
+    ),
+    'supply-raid': (
+      'Emergency Snack Fund',
+      'Take two of one basic good from the bank. Put it down as a matter of national security.',
+      CardPower.chooseBasic,
+    ),
+    'royal-audit': (
+      'The Royal Audit',
+      'Steal one random good from every rival who has one. Everyone gets a commemorative receipt.',
+      null,
+    ),
+    'mass-suspension': (
+      'The Whole Squad Is Grounded',
+      'Choose a hex and exhaust every active rival Guard on its corners. Nobody is getting their sword back until Monday.',
+      null,
+    ),
+    'sheep-napping': (
+      'The Great Sheep-Napping',
+      'Steal one good of your choice from a rival. The sheep have asked for a lawyer.',
+      null,
+    ),
+  };
+
+  static StrategyCard _redesigned(StrategyCard original) {
+    final redesign = _redesigns[original.id];
+    if (redesign == null) return original;
+    final (name, description, power) = redesign;
+    return StrategyCard(
+      original.id,
+      name,
+      original.track,
+      power ?? original.power,
+      description,
+      copies: original.copies,
+      amount: original.id == 'supply-raid' ? 2 : original.amount,
+      goods: original.goods,
+    );
+  }
+
+  static final _redesignedDefinitions = {
+    for (final card in [...definitions, ...extraDefinitions])
+      card.id: _redesigned(card),
+  };
+
+  static final _redesignedDecks = {
+    for (final track in StrategyDeck.values)
+      track: List<StrategyCard>.unmodifiable(
+        expandedDeck(track).map((card) => _redesignedDefinitions[card.id]!),
+      ),
+  };
+
   static List<StrategyCard> deck(StrategyDeck track) => _decks[track]!;
   static List<StrategyCard> expandedDeck(StrategyDeck track) =>
       _expandedDecks[track]!;
   static List<StrategyCard> deckForVersion(StrategyDeck track, int version) =>
-      version >= 2 ? expandedDeck(track) : deck(track);
+      switch (version) {
+        >= 3 => _redesignedDecks[track]!,
+        2 => expandedDeck(track),
+        _ => deck(track),
+      };
 }

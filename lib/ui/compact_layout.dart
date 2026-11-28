@@ -19,6 +19,7 @@ class CompactAlertDialog extends StatelessWidget {
     this.titlePadding,
     this.contentPadding,
     this.actionsPadding,
+    this.backgroundColor,
   });
 
   final Widget? title;
@@ -29,12 +30,15 @@ class CompactAlertDialog extends StatelessWidget {
   final EdgeInsetsGeometry? titlePadding;
   final EdgeInsetsGeometry? contentPadding;
   final EdgeInsetsGeometry? actionsPadding;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     final compact = isCompactLandscape(context);
     return AlertDialog(
       title: title,
+      backgroundColor: backgroundColor,
+      surfaceTintColor: backgroundColor == null ? null : Colors.transparent,
       content: content,
       actions: actions,
       scrollable: scrollable || compact,

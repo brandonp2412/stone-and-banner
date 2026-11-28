@@ -1245,7 +1245,10 @@ class MatchEngine {
       if (pile.isEmpty) break;
       final index = pile.removeLast();
       players[seat] = player.copyWith(
-        cards: [...player.cards, HeldCard(track, index)],
+        cards: [
+          ...player.cards,
+          HeldCard(track, index, deckVersion: s.cardDeckVersion),
+        ],
       );
       draws++;
     }

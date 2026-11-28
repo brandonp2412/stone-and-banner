@@ -87,7 +87,7 @@ class _MatchEndModalState extends State<MatchEndModal>
   /// landscape trophy, scores, and actions into side-by-side columns.
   Widget _portraitContent(Color accent, String winnerName, int points) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -110,8 +110,8 @@ class _MatchEndModalState extends State<MatchEndModal>
                   const SizedBox(height: 12),
                   Center(
                     child: Container(
-                      width: 96,
-                      height: 96,
+                      width: 64,
+                      height: 64,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
@@ -129,7 +129,7 @@ class _MatchEndModalState extends State<MatchEndModal>
                         widget.victory
                             ? Icons.emoji_events_rounded
                             : Icons.shield_moon_rounded,
-                        size: 64,
+                        size: 42,
                         color: accent,
                       ),
                     ),
@@ -175,11 +175,11 @@ class _MatchEndModalState extends State<MatchEndModal>
                     index++
                   )
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
-                          vertical: 8,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: index == widget.winner
@@ -292,12 +292,12 @@ class _MatchEndModalState extends State<MatchEndModal>
     final available = MediaQuery.sizeOf(context);
     final portrait =
         available.height > available.width && available.width < 700;
-    final compact = available.height < 355;
+    final compact = available.height < 420;
     final height = portrait
-        ? math.min(available.height * .76, available.height - 28)
+        ? math.min(available.height * .94, available.height - 16)
         : math.min(
-            (compact ? 283.0 : 310.0) + (widget.onPlayAgain != null ? 45 : 0),
-            available.height - 22,
+            (compact ? 310.0 : 385.0) + (widget.onPlayAgain != null ? 45 : 0),
+            available.height - 16,
           );
     return Stack(
       children: [
@@ -594,8 +594,11 @@ class _MatchEndModalState extends State<MatchEndModal>
                                                         index == widget.winner;
                                                     return Container(
                                                       width:
-                                                          (box.maxWidth - 6) /
-                                                          2,
+                                                          (box.maxWidth -
+                                                              (compact
+                                                                  ? 12
+                                                                  : 6)) /
+                                                          (compact ? 3 : 2),
                                                       padding:
                                                           const EdgeInsets.symmetric(
                                                             horizontal: 9,

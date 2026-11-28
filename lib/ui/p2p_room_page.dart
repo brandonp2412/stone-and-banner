@@ -7,6 +7,9 @@ import 'bot_difficulty_picker.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'friends_page.dart';
 
 import '../engine/world_seed.dart';
 import '../network/p2p_links.dart';
@@ -38,6 +41,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   bool _leaveApproved = false;
   bool _leavePromptOpen = false;
   bool _serviceStarted = false;
+  bool _hasSavedName = false;
   static const _service = MethodChannel('stone_and_banner/multiplayer');
 
   void _syncBackgroundService() {
@@ -60,6 +64,81 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   String? receivedResponseLink;
 
+  Future<void> _restoreName() async {
+    final SharedPreferences prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } on Object {
+      return;
+    }
+    if (!mounted || room.roomId != null) return;
+    final saved = prefs.getString('multiplayer_player_name');
+    if (saved != null && (name.text == 'Host' || name.text == 'Guest')) {
+      name.text = saved;
+      _hasSavedName = true;
+    }
+  }
+
+  Future<void> _saveName() async {
+    final playerName = name.text.trim();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('multiplayer_player_name', playerName);
+    } on Object {
+      /* Preferences are optional for joining. */
+    }
+  }
+
+  void _host() {
+    try {
+      room.host(name.text, seats, randomWorldSeed());
+      unawaited(_saveName());
+    } on Object catch (e) {
+      setState(() => parseError = '$e');
+    }
+  }
+
+  Future<void> _join() async {
+    if (room.preparing || room.joiningOneLink) return;
+    try {
+      unawaited(_saveName());
+      if (incoming!['type'] == 'room') {
+        await room.joinByRoomLink(name.text, incoming!['key'] as String);
+      } else {
+        await room.join(name.text, incoming!);
+        final answer = room.answerLink;
+        if (kIsWeb && answer != null) unawaited(_deliverResponse(answer));
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => parseError = '$e');
+    }
+  }
+
+  Future<void> _pasteInvite() async {
+    final clipboard = await Clipboard.getData(Clipboard.kTextPlain);
+    if (!mounted) return;
+    if (clipboard?.text == null) {
+      setState(() => parseError = 'Clipboard has no invitation link.');
+      return;
+    }
+    inviteField.text = clipboard!.text!;
+    _useInviteLink();
+  }
+
+  void _openFriends() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FriendsPage(
+          invitation: room.roomLink,
+          suggested: [
+            for (var i = 0; i < room.players.length; i++)
+              if (i != room.seat && !room.botSeats.contains(i)) room.players[i],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _deliverResponse(String link) async {
     if (forwardingResponse) return;
     setState(() {
@@ -79,6 +158,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     room = P2pRoom(shuffleTurns: true)..addListener(_refresh);
+    unawaited(_restoreName());
     final incomingLink = P2pTransport.initialLink();
     if (incomingLink != null) {
       try {
@@ -122,9 +202,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       }
       setState(() {
         incoming = value;
-        name.text = 'Guest';
+        if (name.text == 'Host') name.text = 'Guest';
         parseError = null;
       });
+      if (_hasSavedName && value['type'] == 'room') unawaited(_join());
     } on Object catch (e) {
       setState(() => parseError = '$e');
     }
@@ -322,8 +403,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       TextField(
                         controller: inviteField,
                         maxLines: 1,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           isDense: true,
+                          suffixIcon: IconButton(
+                            onPressed: _pasteInvite,
+                            icon: const Icon(Icons.paste),
+                            tooltip: 'Paste invitation',
+                          ),
                           labelText: 'Invitation link',
                           border: OutlineInputBorder(),
                         ),
@@ -336,7 +422,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Open the invite and return a response link to your host.',
+                        'Paste a room link to connect.',
                         style: TextStyle(fontSize: 12),
                       ),
                     ],
@@ -379,13 +465,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       ),
                       const SizedBox(height: 8),
                       FilledButton.icon(
-                        onPressed: () {
-                          try {
-                            room.host(name.text, seats, randomWorldSeed());
-                          } on Object catch (e) {
-                            setState(() => parseError = '$e');
-                          }
-                        },
+                        onPressed: _host,
                         icon: const Icon(Icons.groups),
                         label: const Text('Host game'),
                       ),
@@ -416,30 +496,27 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       ? _compactSetup()
       : _pane([
           Text(
-            kIsWeb ? 'Host or join a game' : 'Direct P2P multiplayer',
+            'Direct P2P multiplayer',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
           Text(
             incoming?['type'] == 'room'
-                ? 'You have been invited. Enter your name and join.'
-                : 'Host a game and share one invite with everyone. '
-                      'The connection is negotiated automatically.',
+                ? 'Enter your name and join.'
+                : 'Host a game or paste an invitation.',
           ),
-          if (kIsWeb) ...[
-            const SizedBox(height: 8),
-            const Text(
-              'Browser and native apps use peer-to-peer WebRTC here. '
-              'The connection can stay entirely on your local Wi-Fi.',
-            ),
-          ],
           const SizedBox(height: 8),
           if (incoming == null) ...[
             TextField(
               controller: inviteField,
               minLines: 1,
               maxLines: 2,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
+                suffixIcon: IconButton(
+                  onPressed: _pasteInvite,
+                  icon: const Icon(Icons.paste),
+                  tooltip: 'Paste invitation',
+                ),
                 labelText: 'Invitation link from friend',
                 border: OutlineInputBorder(),
               ),
@@ -450,7 +527,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
               icon: const Icon(Icons.link),
               label: const Text('Join from invitation'),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
           ],
           TextField(
             controller: name,
@@ -474,29 +551,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
             ],
             const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: room.preparing || room.joiningOneLink
-                  ? null
-                  : () async {
-                      try {
-                        if (incoming!['type'] == 'room') {
-                          await room.joinByRoomLink(
-                            name.text,
-                            incoming!['key'] as String,
-                          );
-                        } else {
-                          await room.join(name.text, incoming!);
-                          // Same-browser guests can deliver the response immediately,
-                          // before manual signalling allows ICE checks to time out.
-                          // Other browsers still offer the copyable response link.
-                          final answer = room.answerLink;
-                          if (kIsWeb && answer != null) {
-                            unawaited(_deliverResponse(answer));
-                          }
-                        }
-                      } on Object catch (e) {
-                        setState(() => parseError = '$e');
-                      }
-                    },
+              onPressed: room.preparing || room.joiningOneLink ? null : _join,
               icon: const Icon(Icons.link),
               label: Text(
                 room.joiningOneLink
@@ -533,13 +588,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 8),
             FilledButton.icon(
-              onPressed: () {
-                try {
-                  room.host(name.text, seats, randomWorldSeed());
-                } on Object catch (e) {
-                  setState(() => parseError = '$e');
-                }
-              },
+              onPressed: _host,
               icon: const Icon(Icons.groups),
               label: const Text('Host game'),
             ),
@@ -681,11 +730,90 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     ],
   );
 
-  Widget _lobby() => _pane([
-    Text(
-      'P2P room ${room.roomId ?? ''}',
-      style: Theme.of(context).textTheme.headlineSmall,
+  Widget _startButton() => FilledButton.icon(
+    onPressed: room.canStart
+        ? () {
+            try {
+              room.start();
+            } on Object catch (error) {
+              setState(() => parseError = '$error');
+            }
+          }
+        : null,
+    icon: const Icon(Icons.play_arrow),
+    label: Text(
+      room.botCount == 0
+          ? 'Start multiplayer match'
+          : 'Start with ${room.botCount} bot opponent${room.botCount == 1 ? '' : 's'}',
     ),
+  );
+
+  Widget _lobby() => Column(
+    children: [
+      Expanded(
+        child: isCompactLandscape(context)
+            ? _compactLobby()
+            : _pane([
+                ..._lobbyControls(),
+                ..._lobbyPlayers(),
+                ..._lobbyAdvanced(),
+              ]),
+      ),
+      if (room.isHost)
+        SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: SizedBox(width: 560, child: _startButton()),
+          ),
+        ),
+    ],
+  );
+
+  Widget _compactLobby() => SafeArea(
+    bottom: false,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      child: Column(
+        children: [
+          CompactPageHeader(
+            title: 'P2P room ${room.roomId ?? ''}',
+            onBack: _requestLeave,
+          ),
+          const Divider(height: 8),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
+                    children: [
+                      ..._lobbyControls(showTitle: false),
+                      ..._lobbyAdvanced(),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+                    children: _lobbyPlayers(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  List<Widget> _lobbyControls({bool showTitle = true}) => [
+    if (showTitle)
+      Text(
+        'P2P room ${room.roomId ?? ''}',
+        style: Theme.of(context).textTheme.headlineSmall,
+      ),
     const SizedBox(height: 8),
     Text(
       room.isHost
@@ -698,36 +826,23 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     ),
     const SizedBox(height: 8),
     if (room.isHost) ...[
-      Row(
+      Wrap(
+        spacing: 8,
         children: [
-          const Icon(Icons.smart_toy_outlined, size: 21),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Computer opponents: ${room.botCount}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Remove bot opponent',
-            onPressed: room.botCount > 0 && !room.started
-                ? () => room.setBotCount(room.botCount - 1)
-                : null,
-            icon: const Icon(Icons.remove_circle_outline),
-          ),
-          IconButton(
-            tooltip: 'Add bot opponent',
+          TextButton.icon(
             onPressed: room.botCount < room.availableBotSeats && !room.started
-                ? () => room.setBotCount(room.botCount + 1)
+                ? () => room.setBotCount(room.availableBotSeats)
                 : null,
-            icon: const Icon(Icons.add_circle_outline),
+            icon: const Icon(Icons.smart_toy_outlined),
+            label: const Text('Fill with bots'),
+          ),
+          TextButton(
+            onPressed: room.botCount > 0 && !room.started
+                ? () => room.setBotCount(0)
+                : null,
+            child: const Text('Remove all bots'),
           ),
         ],
-      ),
-      Text(
-        'Fill any empty seats with the same bots as solo play. '
-        'Friends always keep their own seats.',
-        style: Theme.of(context).textTheme.bodySmall,
       ),
       if (room.botCount > 0) ...[
         const SizedBox(height: 8),
@@ -740,20 +855,19 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       if (room.signallingPreparing)
         const Text('Preparing your one-link invitation…'),
       if (room.roomLink case final String link) ...[
-        const Text('Share this link with everyone joining your game:'),
-        const SizedBox(height: 8),
-        _copy('room invitation', link),
-      ],
-      if (room.signallingError case final String error)
-        Text(error, style: Theme.of(context).textTheme.bodySmall),
-      if (!room.signallingPreparing && room.roomLink == null)
-        _manualPairing()
-      else
-        ExpansionTile(
-          title: const Text('Advanced: manual pairing fallback'),
-          tilePadding: EdgeInsets.zero,
-          children: [_manualPairing()],
+        FilledButton.icon(
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: link));
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Invitation copied')),
+              );
+            }
+          },
+          icon: const Icon(Icons.copy),
+          label: const Text('Copy room invitation'),
         ),
+      ],
     ] else if (room.oneLinkGuest && !room.connected) ...[
       const Text(
         'Not connected yet? If your player name is taken, '
@@ -795,31 +909,26 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       ],
     ],
     const SizedBox(height: 8),
-    if (room.networkDiagnostic != null) ...[
-      Text(
-        room.networkDiagnostic!,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 8),
-    ],
-    if (room.connectionPath != null) ...[
-      Row(
-        children: [
-          const Icon(Icons.lock_outline, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              room.connectionPath!,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-    ],
     if (!room.isHost && room.botCount > 0)
       BotDifficultyPicker(difficulty: room.botDifficulty),
-    Text('Players', style: Theme.of(context).textTheme.titleMedium),
+  ];
+
+  List<Widget> _lobbyPlayers() => [
+    Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Players',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+        ),
+        TextButton.icon(
+          onPressed: _openFriends,
+          icon: const Icon(Icons.people_outline),
+          label: const Text('Friends'),
+        ),
+      ],
+    ),
     for (var i = 0; i < room.capacity; i++)
       ListTile(
         dense: true,
@@ -842,27 +951,63 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
               ? 'Bot opponent (reserved)'
               : 'Waiting for player…',
         ),
-        subtitle: Text('Seat ${i + 1}'),
-      ),
-    if (room.isHost)
-      FilledButton.icon(
-        onPressed: room.canStart
-            ? () {
-                try {
-                  room.start();
-                } on Object catch (error) {
-                  setState(() => parseError = '$error');
-                }
-              }
+        subtitle: isCompactLandscape(context) ? null : Text('Seat ${i + 1}'),
+        trailing: room.isHost && !room.started && i >= room.players.length
+            ? IconButton(
+                tooltip: room.botSeats.contains(i)
+                    ? 'Remove bot opponent'
+                    : 'Add bot opponent',
+                icon: Icon(
+                  room.botSeats.contains(i)
+                      ? Icons.remove_circle_outline
+                      : Icons.add_circle_outline,
+                ),
+                onPressed: room.botSeats.contains(i)
+                    ? () => room.setBotCount(room.botCount - 1)
+                    : room.botCount < room.availableBotSeats
+                    ? () => room.setBotCount(room.botCount + 1)
+                    : null,
+              )
             : null,
-        icon: const Icon(Icons.play_arrow),
-        label: Text(
-          room.botCount == 0
-              ? 'Start multiplayer match'
-              : 'Start with ${room.botCount} bot opponent${room.botCount == 1 ? '' : 's'}',
-        ),
       ),
+  ];
+
+  List<Widget> _lobbyAdvanced() => [
     const SizedBox(height: 8),
+    if (room.isHost) ...[
+      if (room.signallingError case final String error)
+        Text(error, style: Theme.of(context).textTheme.bodySmall),
+      if (!room.signallingPreparing && room.roomLink == null)
+        _manualPairing()
+      else
+        ExpansionTile(
+          title: const Text('Advanced: manual pairing fallback'),
+          tilePadding: EdgeInsets.zero,
+          children: [_manualPairing()],
+        ),
+    ],
+    if (room.networkDiagnostic != null) ...[
+      Text(
+        room.networkDiagnostic!,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+    ],
+    if (room.connectionPath != null) ...[
+      Row(
+        children: [
+          const Icon(Icons.lock_outline, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              room.connectionPath!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+    ],
     _copyDiagnosticsButton(),
     const SizedBox(height: 8),
     const Text(
@@ -871,7 +1016,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       'only direct connections remain. Your IP may be visible to peers '
       'and STUN servers.',
     ),
-  ]);
+  ];
 
   @override
   Widget build(BuildContext context) {

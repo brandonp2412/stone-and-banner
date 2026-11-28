@@ -136,7 +136,7 @@ void main() {
       await tester.tap(dismiss);
       await tester.pump();
     }
-    expect(find.byKey(const ValueKey('fast-forward-bots')), findsNothing);
+    expect(find.byKey(const ValueKey('fast-forward-bots')), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     expect(app.ai.isPaused, isFalse);
     await tester.pump();
@@ -156,6 +156,51 @@ void main() {
     tester,
   ) async {
     tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await startAi(tester);
+    final dynamic app = tester.state(find.byType(StoneBannerApp));
+    app.ai.pause();
+    var state = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 4613);
+    for (var i = 0; i < 6; i++) {
+      state = MatchEngine.apply(
+        state,
+        PlaceVillage(MatchEngine.legalVertices(state).first),
+      );
+      state = MatchEngine.apply(
+        state,
+        PlaceRoad(MatchEngine.legalEdges(state).first),
+      );
+    }
+    state = state.copyWith(active: 2, phase: MatchPhase.actions);
+    final before = state.events.length;
+    app.setState(() {
+      app.match = state;
+      app.aiSeats = <int>{1, 2};
+    });
+    app.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('fast-forward-bots')));
+    for (var tick = 0; tick < 300; tick++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      if (app.match.active == 0 && app.match.phase != MatchPhase.roll) break;
+    }
+    final MatchState after = app.match;
+    expect(after.active, 0);
+    expect(after.phase, isNot(MatchPhase.roll));
+    expect(after.events.skip(before).whereType<RollDice>(), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 31));
+  });
+
+  testWidgets('desktop button fast-forwards and rolls once', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

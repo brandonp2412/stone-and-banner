@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/game.dart';
+import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
@@ -20,7 +21,12 @@ void main() {
         await portraitSetup(tester);
         tester.view.physicalSize = size;
         await tester.runAsync(loadTabletopArt);
-        final base = tableWithSupplies();
+        var base = tableWithSupplies();
+        final players = base.players.toList();
+        players[base.active] = base.current.copyWith(
+          stores: {for (final resource in Resource.values) resource: 10},
+        );
+        base = base.copyWith(players: players);
         final vertex = base.sites.keys.firstWhere(
           (v) => MatchEngine.legalFort(base, v),
         );
@@ -58,7 +64,11 @@ void main() {
         expect(
           find.descendant(
             of: hint,
-            matching: find.textContaining('Reinforce ${structure.name}'),
+            matching: find.textContaining(
+              structure == Structure.town
+                  ? 'upgrade or fortify'
+                  : 'Reinforce ${structure.name}',
+            ),
           ),
           findsOneWidget,
         );
@@ -70,9 +80,24 @@ void main() {
         }
         await tester.tapAt(position);
         await tester.pumpAndSettle();
-        expect(find.text('Reinforce ${structure.name}?'), findsOneWidget);
+        expect(
+          find.text(
+            structure == Structure.town
+                ? 'Town'
+                : 'Reinforce ${structure.name}?',
+          ),
+          findsOneWidget,
+        );
         expect(events, isEmpty);
         if (structure == Structure.town) {
+          expect(find.text('Upgrade to Capital'), findsOneWidget);
+          expect(find.text('Fortify Town'), findsOneWidget);
+          for (final label in ['Upgrade to Capital', 'Fortify Town']) {
+            expect(
+              tester.widget<Text>(find.text(label)).style!.fontWeight,
+              FontWeight.w400,
+            );
+          }
           await expectLater(
             find.byType(MaterialApp),
             matchesGoldenFile('goldens/reinforce_town_confirm.png'),
@@ -96,16 +121,35 @@ void main() {
         await mouse.moveTo(position + const Offset(1, 0));
         await tester.pump();
         expect(
-          find.text('Already reinforced ${structure.name}'),
+          find.text(
+            structure == Structure.town
+                ? 'Town · click to upgrade or fortify'
+                : 'Already reinforced ${structure.name}',
+          ),
           findsOneWidget,
         );
         await tester.tapAt(position);
         await tester.pumpAndSettle();
-        expect(
-          find.byKey(const ValueKey('confirm-reinforcement')),
-          findsNothing,
-        );
-        expect(events, hasLength(1));
+        if (structure == Structure.town) {
+          final fortify = find.byKey(const ValueKey('confirm-reinforcement'));
+          expect(tester.widget<OutlinedButton>(fortify).onPressed, isNull);
+          expect(find.text('Already fortified'), findsOneWidget);
+          final upgrade = find.byKey(const ValueKey('upgrade-town-to-capital'));
+          expect(tester.widget<OutlinedButton>(upgrade).onPressed, isNotNull);
+          await tester.tap(upgrade);
+          await tester.pumpAndSettle();
+          expect(
+            events.last,
+            isA<UpgradeSite>().having((e) => e.vertex, 'vertex', vertex),
+          );
+          expect(events, hasLength(2));
+        } else {
+          expect(
+            find.byKey(const ValueKey('confirm-reinforcement')),
+            findsNothing,
+          );
+          expect(events, hasLength(1));
+        }
         await mouse.removePointer();
         expect(tester.takeException(), isNull);
       },

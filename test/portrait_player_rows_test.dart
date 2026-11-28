@@ -16,6 +16,27 @@ void main() {
         4,
         (i) => find.byKey(ValueKey('player-tile-$i')),
       );
+      final timer = find.descendant(
+        of: tiles[0],
+        matching: find.byKey(const ValueKey('player-turn-timer-0')),
+      );
+      expect(timer, findsOneWidget);
+      final initial = tester.widget<Text>(timer).data;
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.widget<Text>(timer).data, isNot(initial));
+      for (final tile in tiles.skip(1)) {
+        expect(
+          find.descendant(
+            of: tile,
+            matching: find.textContaining(RegExp(r'^\d+:\d{2}$')),
+          ),
+          findsNothing,
+        );
+      }
+      expect(
+        tester.getRect(tiles[0]).contains(tester.getCenter(timer)),
+        isTrue,
+      );
       final rows = tiles.map((tile) => tester.getTopLeft(tile).dy).toSet();
       expect(rows, hasLength(2));
       for (final tile in tiles) {

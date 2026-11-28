@@ -64,11 +64,11 @@ void main() {
     );
     final y = tester.getRect(wood).top;
     expect(y, greaterThan(230));
-    await tester.pump(const Duration(milliseconds: 2100));
+    await tester.pump(const Duration(milliseconds: 900));
     expect(wood, findsOneWidget);
     expect(tester.getCenter(wood).dx, closeTo(tester.getCenter(tile).dx, 1));
     expect(tester.getRect(wood).bottom, lessThan(tester.getRect(tile).top));
-    await tester.pump(const Duration(milliseconds: 1700));
+    await tester.pump(const Duration(milliseconds: 850));
     expect(wood, findsNothing);
     expect(tester.takeException(), isNull);
   });

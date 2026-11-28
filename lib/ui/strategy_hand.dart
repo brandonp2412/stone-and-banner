@@ -75,6 +75,56 @@ class _CardMotif extends CustomPainter {
   bool shouldRepaint(_CardMotif old) => old.track != track || old.seed != seed;
 }
 
+class _CardArt extends StatelessWidget {
+  const _CardArt(this.held);
+
+  final HeldCard held;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = held.definition;
+    if (held.deckVersion < StrategyCards.currentVersion) {
+      return CustomPaint(
+        painter: _CardMotif(
+          card.track,
+          card.id.codeUnits.fold<int>(0, (value, unit) => value * 31 + unit),
+        ),
+      );
+    }
+    final icon = switch (card.power) {
+      CardPower.fixedGoods ||
+      CardPower.chooseBasic => Icons.inventory_2_outlined,
+      CardPower.chooseCommodity => Icons.diamond_outlined,
+      CardPower.freeRoad => Icons.alt_route,
+      CardPower.freeFort => Icons.castle_outlined,
+      CardPower.swap ||
+      CardPower.portSwap ||
+      CardPower.leverageSwap => Icons.swap_horiz,
+      CardPower.activate => Icons.shield_outlined,
+      CardPower.promote => Icons.military_tech,
+      CardPower.exhaust => Icons.hotel,
+      CardPower.moveBandit => Icons.signpost_outlined,
+      CardPower.seizeGood =>
+        card.id == 'sheep-napping' ? Icons.gavel : Icons.back_hand_outlined,
+      CardPower.massRaid => Icons.receipt_long,
+      CardPower.massExhaust => Icons.group_off_outlined,
+    };
+    final color = _trackColors[card.track]!;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [color, Color.lerp(color, Colors.black, .60)!],
+        ),
+        border: Border.all(color: Colors.white38),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Center(child: Icon(icon, color: const Color(0xffffedd2))),
+    );
+  }
+}
+
 class StrategyHand extends StatelessWidget {
   const StrategyHand({
     super.key,
@@ -210,15 +260,7 @@ class StrategyHand extends StatelessWidget {
                 SizedBox(
                   height: isCompactLandscape(sheetContext) ? 56 : 92,
                   width: isCompactLandscape(sheetContext) ? 46 : 72,
-                  child: CustomPaint(
-                    painter: _CardMotif(
-                      card.track,
-                      card.id.codeUnits.fold<int>(
-                        0,
-                        (value, unit) => value * 31 + unit,
-                      ),
-                    ),
-                  ),
+                  child: _CardArt(state.current.cards[handIndex]),
                 ),
                 SizedBox(height: isCompactLandscape(sheetContext) ? 4 : 12),
                 Text(
@@ -563,16 +605,7 @@ class StrategyHand extends StatelessWidget {
                         SizedBox(
                           width: 43,
                           height: 56,
-                          child: CustomPaint(
-                            painter: _CardMotif(
-                              state.current.cards[i].track,
-                              state.current.cards[i].definition.id.codeUnits
-                                  .fold<int>(
-                                    0,
-                                    (value, unit) => value * 31 + unit,
-                                  ),
-                            ),
-                          ),
+                          child: _CardArt(state.current.cards[i]),
                         ),
                         const SizedBox(width: 12),
                         Expanded(

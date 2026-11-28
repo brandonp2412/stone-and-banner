@@ -29,7 +29,7 @@ class _ResourceHarvestState extends State<ResourceHarvest>
     with SingleTickerProviderStateMixin {
   late final _motion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 4100),
+    duration: const Duration(milliseconds: 2000),
     value: 1,
   );
   Map<Resource, int> _gains = {};

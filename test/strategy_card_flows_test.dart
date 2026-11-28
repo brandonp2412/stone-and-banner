@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/cards.dart';
+import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/strategy_hand.dart';
 import 'package:stone_and_banner/ui/labels.dart';
@@ -8,8 +9,20 @@ import 'package:stone_and_banner/ui/labels.dart';
 import 'strategy_cards_test.dart' as fixtures;
 
 void main() {
+  const current = StrategyCards.currentVersion;
+  final cases = [
+    for (final card in StrategyCards.definitions) (card, 1),
+    for (final track in StrategyDeck.values)
+      for (final card in StrategyCards.deckForVersion(track, current).toSet())
+        if ({
+          'road-to-nowhere',
+          'resource-levy',
+          'supply-raid',
+        }.contains(card.id))
+          (card, current),
+  ];
   for (final scale in [1.0, 1.6]) {
-    for (final card in StrategyCards.definitions) {
+    for (final (card, version) in cases) {
       testWidgets('${card.name}: choose and confirm at text scale $scale', (
         tester,
       ) async {
@@ -21,7 +34,10 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final initial = fixtures.holding(fixtures.prepared(), card);
+        final initial = fixtures.holding(
+          fixtures.prepared(cardDeckVersion: version),
+          card,
+        );
         final accepted = <MatchEvent>[];
         var state = initial;
         await tester.pumpWidget(

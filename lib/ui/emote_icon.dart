@@ -17,13 +17,16 @@ class GameEmoteIcon extends StatelessWidget {
       '😄' => _Expression.laugh,
       '😏' => _Expression.smirk,
       '😈' => _Expression.devil,
+      '😤' => _Expression.angry,
       _ => null,
     };
     if (expression == null) {
       return Text(emoji, style: TextStyle(fontSize: size));
     }
     final useSystemEmoji =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.linux &&
+        expression != _Expression.angry;
     return Semantics(
       label: expression.label,
       excludeSemantics: true,
@@ -50,7 +53,8 @@ class GameEmoteIcon extends StatelessWidget {
 enum _Expression {
   laugh('Laughing face'),
   smirk('Cheeky face'),
-  devil('Cheeky devil emoji');
+  devil('Cheeky devil emoji'),
+  angry('Angry face');
 
   const _Expression(this.label);
 
@@ -208,6 +212,32 @@ class _FacePainter extends CustomPainter {
             ..cubicTo(51, 79, 70, 77, 72, 66),
           stroke..strokeWidth = 6.2,
         );
+      case _Expression.angry:
+        canvas.drawPath(
+          Path()
+            ..moveTo(20, 31)
+            ..lineTo(42, 43)
+            ..moveTo(80, 31)
+            ..lineTo(58, 43),
+          stroke..strokeWidth = 6,
+        );
+        canvas.drawOval(
+          const Rect.fromLTWH(28, 44, 11, 12),
+          fill..color = featureColor,
+        );
+        canvas.drawOval(const Rect.fromLTWH(61, 44, 11, 12), fill);
+        canvas.drawPath(
+          Path()
+            ..moveTo(35, 78)
+            ..quadraticBezierTo(50, 64, 65, 78),
+          stroke,
+        );
+        final steam = Paint()..color = const Color(0xfffff9ed);
+        for (final dx in [-1.0, 1.0]) {
+          canvas.drawCircle(Offset(50 + dx * 33, 65), 7, steam);
+          canvas.drawCircle(Offset(50 + dx * 41, 60), 7, steam);
+          canvas.drawCircle(Offset(50 + dx * 42, 71), 6, steam);
+        }
       case _Expression.devil:
         final eyes = Path()
           ..moveTo(23, 43)

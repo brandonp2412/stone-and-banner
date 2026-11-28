@@ -5,8 +5,12 @@ import 'package:stone_and_banner/engine/cards.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 
-MatchState prepared() {
-  var s = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 321);
+MatchState prepared({int cardDeckVersion = 1}) {
+  var s = MatchEngine.newGame(
+    ['Ada', 'Ben', 'Cora'],
+    321,
+    cardDeckVersion: cardDeckVersion,
+  );
   for (var i = 0; i < 6; i++) {
     s = MatchEngine.apply(s, PlaceVillage(MatchEngine.legalVertices(s).first));
     s = MatchEngine.apply(s, PlaceRoad(MatchEngine.legalEdges(s).first));
@@ -46,13 +50,18 @@ MatchState prepared() {
 
 MatchState holding(MatchState s, StrategyCard definition) {
   final track = definition.track;
-  final index = StrategyCards.deck(track)
-      .indexWhere((c) => c.id == definition.id);
+  final index = StrategyCards.deckForVersion(
+    track,
+    s.cardDeckVersion,
+  ).indexWhere((c) => c.id == definition.id);
   final draw = List<int>.of(s.drawPiles[track]!);
   expect(draw.remove(index), isTrue);
   final players = s.players.toList();
   players[s.active] = s.current.copyWith(
-    cards: [...s.current.cards, HeldCard(track, index)],
+    cards: [
+      ...s.current.cards,
+      HeldCard(track, index, deckVersion: s.cardDeckVersion),
+    ],
   );
   return s.copyWith(players: players, drawPiles: {...s.drawPiles, track: draw});
 }
@@ -80,7 +89,10 @@ void checkCards(MatchState s) {
     ]..sort();
     expect(
       indices,
-      List.generate(StrategyCards.deck(track).length, (i) => i),
+      List.generate(
+        StrategyCards.deckForVersion(track, s.cardDeckVersion).length,
+        (i) => i,
+      ),
       reason: 'Every physical ${track.name} copy accounted for',
     );
   }

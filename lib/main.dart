@@ -15,8 +15,9 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/ai_turn_coordinator.dart';
-import 'engine/match.dart';
+import 'engine/cards.dart';
 import 'engine/heuristic_ai.dart';
+import 'engine/match.dart';
 import 'engine/world_seed.dart';
 import 'match_archive.dart';
 import 'ui/match_history.dart';
@@ -25,6 +26,7 @@ import 'ui/match_screen.dart';
 import 'ui/game_notice.dart';
 import 'ui/resource_icon.dart';
 import 'ui/p2p_room_page.dart';
+import 'ui/friends_page.dart';
 import 'network/p2p_transport.dart';
 
 MatchEvent? _chooseComputerEvent((MatchState, BotDifficulty) input) =>
@@ -648,7 +650,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                 : names[i].text.trim(),
         ],
         widget.worldSeedFactory(),
-        cardDeckVersion: 2,
+        cardDeckVersion: StrategyCards.currentVersion,
         turnOrder: widget.randomizeTurnOrder
             ? (List.generate(seats, (i) => i)..shuffle(math.Random()))
             : null,
@@ -1412,6 +1414,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                             // Use one interoperable transport at the primary
                             // entry point on Android, Linux and web.
                             onP2p: null,
+                            onFriends: () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const FriendsPage(),
+                              ),
+                            ),
                             onLan: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder: (_) => const P2pRoomPage(),
@@ -1666,9 +1673,11 @@ class _LandingHall extends StatelessWidget {
     required this.onHistory,
     required this.onLan,
     required this.onP2p,
+    required this.onFriends,
   });
   final VoidCallback onNew, onRules, onImport, onHistory, onLan, onSettings;
   final VoidCallback? onP2p;
+  final VoidCallback onFriends;
   final VoidCallback? onContinue;
 
   @override
@@ -1784,6 +1793,11 @@ class _LandingHall extends StatelessWidget {
                       onPressed: onLan,
                       icon: const Icon(Icons.groups_outlined, size: 18),
                       label: const Text('Host / join multiplayer'),
+                    ),
+                    TextButton.icon(
+                      onPressed: onFriends,
+                      icon: const Icon(Icons.people_outline, size: 18),
+                      label: const Text('Friends'),
                     ),
                     TextButton.icon(
                       onPressed: onImport,

@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
-import '../engine/match.dart';
+import '../engine/cards.dart';
 import '../engine/heuristic_ai.dart';
+import '../engine/match.dart';
 import 'room_protocol.dart';
 
 String _secret(int bytes) {
@@ -102,7 +103,7 @@ class HostedRoom {
       [for (final s in seats) s.name],
       secretSeed,
       boardSeed: boardSeed,
-      cardDeckVersion: 2,
+      cardDeckVersion: StrategyCards.currentVersion,
       turnOrder: shuffleTurns
           ? (List.generate(capacity, (i) => i)..shuffle(Random.secure()))
           : null,

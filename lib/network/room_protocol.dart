@@ -138,6 +138,7 @@ abstract final class RoomProtocol {
               HeldCard(
                 StrategyDeck.values.byName((c as List)[0] as String),
                 c[1] as int,
+                deckVersion: data['cardDeckVersion'] as int? ?? 1,
               ),
           ],
         ),
