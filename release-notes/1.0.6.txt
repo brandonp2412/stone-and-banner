@@ -1,0 +1,1 @@
+Invite friends directly from your multiplayer lobby. Add a real player once, host again, then tap Invite. Your friend receives an in-game invitation and joins your new lobby with one tap. Friends are identified by persistent device identities, not names. Both players must update; re-add old name-only contacts once. No accounts or new links needed for repeat invitations.

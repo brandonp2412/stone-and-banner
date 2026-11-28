@@ -9,6 +9,7 @@ import '../engine/heuristic_ai.dart';
 
 import '../engine/match.dart';
 import 'p2p_links.dart';
+import 'friends.dart';
 import 'p2p_signalling.dart';
 import 'p2p_transport.dart';
 import 'room_host.dart';
@@ -86,6 +87,28 @@ class P2pRoom extends ChangeNotifier {
   Future<void> get aiSettled => _ai.settled;
   HostedRoom? _room;
   final Map<String, int> _peerSeats = {};
+  final Map<int, String> friendIds = {};
+  String? _friendId;
+  String? get onlineRoomKey => _signalling != null ? _signallingKey : null;
+
+  void setFriendIdentity(String? id) {
+    if (!validFriendId(id) || _friendId == id) return;
+    _friendId = id;
+    if (isHost && _room != null) {
+      friendIds[0] = id!;
+      _broadcast();
+    } else if (guestPeer != null) {
+      _send(guestPeer!, {'op': 'friend_identity', 'id': id});
+    }
+  }
+
+  void _recordFriend(int seat, Object? id) {
+    if (validFriendId(id) &&
+        !friendIds.entries.any((e) => e.key != seat && e.value == id)) {
+      friendIds[seat] = id as String;
+    }
+  }
+
   final Set<String> _invited = {};
   final Set<String> _answered = {};
   final Map<String, Future<void>> _acceptingAnswers = {};
@@ -248,6 +271,7 @@ class P2pRoom extends ChangeNotifier {
     connected = true;
     roomId = _room!.id;
     seat = 0;
+    if (_friendId != null) friendIds[0] = _friendId!;
     _refreshHost();
     // The normal path uses one reusable room link. If the free Worker is
     // unreachable, existing manual SDP offers remain available as fallback.
@@ -897,6 +921,7 @@ class P2pRoom extends ChangeNotifier {
           _send(peer, {
             'op': 'hello',
             'name': _guestName,
+            if (_friendId != null) 'friendId': _friendId,
             if (_guestToken != null) 'token': _guestToken,
           });
         }
@@ -1015,6 +1040,7 @@ class P2pRoom extends ChangeNotifier {
       // Mark this invitation as fulfilled before counting unused invitations,
       // or the newly connected guest incorrectly evicts a reserved bot.
       _peerSeats[peer] = number;
+      _recordFriend(number, msg['friendId']);
       if (!started) _planBotSeats();
       message = null;
       _send(peer, {
@@ -1029,6 +1055,9 @@ class P2pRoom extends ChangeNotifier {
     final seat = _peerSeats[peer];
     if (seat == null) return;
     switch (msg['op']) {
+      case 'friend_identity':
+        _recordFriend(seat, msg['id']);
+        _broadcast();
       case 'move':
         if (msg['id'] is! String ||
             msg['base'] is! int ||
@@ -1101,6 +1130,17 @@ class P2pRoom extends ChangeNotifier {
         capacity = msg['capacity'] as int;
         players = (msg['players'] as List).cast<String>();
         connectedPlayers = (msg['connected'] as List).cast<bool>();
+        friendIds.clear();
+        final ids = msg['friendIds'];
+        if (ids is Map) {
+          for (final entry in ids.entries) {
+            final index = int.tryParse(entry.key.toString());
+            if (index != null && index >= 0 && index < players.length) {
+              _recordFriend(index, entry.value);
+            }
+          }
+        }
+
         started = msg['started'] as bool;
         botSeats
           ..clear()
@@ -1157,7 +1197,11 @@ class P2pRoom extends ChangeNotifier {
   void _broadcast() {
     _refreshHost();
     for (final peer in _peerSeats.keys) {
-      _send(peer, {..._room!.lobby(), 'bots': botSeats.toList()..sort()});
+      _send(peer, {
+        ..._room!.lobby(),
+        'bots': botSeats.toList()..sort(),
+        'friendIds': {for (final e in friendIds.entries) '${e.key}': e.value},
+      });
       _stateFor(peer, _peerSeats[peer]!);
     }
     notifyListeners();
@@ -1171,7 +1215,11 @@ class P2pRoom extends ChangeNotifier {
     }
     _guestName = clean;
     message = null;
-    _send(guestPeer!, {'op': 'hello', 'name': _guestName});
+    _send(guestPeer!, {
+      'op': 'hello',
+      'name': _guestName,
+      if (_friendId != null) 'friendId': _friendId,
+    });
     notifyListeners();
   }
 

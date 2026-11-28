@@ -13,13 +13,21 @@ import 'friends_page.dart';
 
 import '../engine/world_seed.dart';
 import '../network/p2p_links.dart';
+import '../network/friends.dart';
 import '../network/p2p_room.dart';
 import '../network/p2p_transport.dart';
 import 'match_screen.dart';
 import 'lan_room_page.dart';
 
 class P2pRoomPage extends StatefulWidget {
-  const P2pRoomPage({super.key, this.onExitToHome});
+  const P2pRoomPage({
+    super.key,
+    this.onExitToHome,
+    this.friends,
+    this.initialRoomKey,
+  });
+  final FriendsController? friends;
+  final String? initialRoomKey;
 
   final VoidCallback? onExitToHome;
 
@@ -126,15 +134,12 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   }
 
   void _openFriends() {
+    final friends = widget.friends;
+    if (friends == null) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => FriendsPage(
-          invitation: room.roomLink,
-          suggested: [
-            for (var i = 0; i < room.players.length; i++)
-              if (i != room.seat && !room.botSeats.contains(i)) room.players[i],
-          ],
-        ),
+        builder: (_) =>
+            FriendsPage(controller: friends, room: room, hostName: name.text),
       ),
     );
   }
@@ -158,6 +163,24 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     room = P2pRoom(shuffleTurns: true)..addListener(_refresh);
+    final friends = widget.friends;
+    if (friends != null) {
+      unawaited(
+        friends.initialize().then((_) {
+          if (mounted) room.setFriendIdentity(friends.id);
+        }),
+      );
+    }
+    if (widget.initialRoomKey case final key?) {
+      incoming = {'type': 'room', 'key': key};
+      name.text = 'Guest';
+      unawaited(
+        _restoreName().then((_) {
+          if (mounted && _hasSavedName) unawaited(_join());
+        }),
+      );
+      return;
+    }
     unawaited(_restoreName());
     final incomingLink = P2pTransport.initialLink();
     if (incomingLink != null) {
@@ -214,6 +237,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void _refresh() {
     if (!mounted) return;
     _syncBackgroundService();
+    widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;
     setState(() {});
   }
 
@@ -283,6 +307,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       unawaited(_service.invokeMethod<void>('stop').catchError((Object _) {}));
     }
     room.dispose();
+    widget.friends?.roomActive = false;
     name.dispose();
     answerField.dispose();
     inviteField.dispose();
@@ -923,9 +948,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
           ),
         ),
         TextButton.icon(
-          onPressed: _openFriends,
+          onPressed: widget.friends == null ? null : _openFriends,
           icon: const Icon(Icons.people_outline),
-          label: const Text('Friends'),
+          label: Text(room.isHost ? 'Invite friends' : 'Friends'),
         ),
       ],
     ),

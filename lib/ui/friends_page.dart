@@ -1,140 +1,238 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+
+import '../network/friends.dart';
+import '../network/p2p_room.dart';
 
 class FriendsPage extends StatefulWidget {
-  const FriendsPage({super.key, this.invitation, this.suggested = const []});
-  final String? invitation;
-  final List<String> suggested;
+  const FriendsPage({
+    super.key,
+    required this.controller,
+    this.suggested = const [],
+    this.unavailable = const [],
+    this.roomKey,
+    this.hostName = 'Player',
+    this.alreadyJoined = const {},
+    this.room,
+  });
+  final FriendsController controller;
+  final List<FriendContact> suggested;
+  final List<String> unavailable;
+  final String? roomKey;
+  final String hostName;
+  final Set<String> alreadyJoined;
+  final P2pRoom? room;
 
   @override
   State<FriendsPage> createState() => _FriendsPageState();
 }
 
 class _FriendsPageState extends State<FriendsPage> {
-  static const _key = 'multiplayer_friends_v1';
-  final _name = TextEditingController();
-  List<String> _friends = [];
-  bool _loading = true;
+  final _sending = <String>{};
+  final _sent = <String>{};
+  FriendsController get friends => widget.controller;
+  P2pRoom? get room => widget.room;
+  String? get roomKey => room == null
+      ? widget.roomKey
+      : room!.isHost && !room!.started
+      ? room!.onlineRoomKey
+      : null;
+  bool get hosting => room?.isHost ?? widget.roomKey != null;
+  Set<String> get joined => room == null
+      ? widget.alreadyJoined
+      : {
+          for (final e in room!.friendIds.entries)
+            if (e.key < room!.connectedPlayers.length &&
+                room!.connectedPlayers[e.key])
+              e.value,
+        };
+  bool get hasRoomSpace =>
+      room == null || room!.botCount < room!.availableBotSeats;
+  List<FriendContact> get suggested => room == null
+      ? widget.suggested
+      : [
+          for (var i = 0; i < room!.players.length; i++)
+            if (i != room!.seat &&
+                !room!.botSeats.contains(i) &&
+                room!.friendIds.containsKey(i))
+              FriendContact(room!.friendIds[i]!, room!.players[i]),
+        ];
+  List<String> get unavailable => room == null
+      ? widget.unavailable
+      : [
+          for (var i = 0; i < room!.players.length; i++)
+            if (i != room!.seat &&
+                !room!.botSeats.contains(i) &&
+                !room!.friendIds.containsKey(i))
+              room!.players[i],
+        ];
 
   @override
   void initState() {
     super.initState();
-    _load();
+    friends.initialize();
   }
 
-  Future<void> _load() async {
-    final prefs = await SharedPreferences.getInstance();
-    if (!mounted) return;
-    setState(() {
-      _friends = prefs.getStringList(_key) ?? [];
-      _loading = false;
-    });
+  void _notice(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
   }
 
-  Future<void> _change(String name, {bool remove = false}) async {
-    name = name.trim();
-    if (name.isEmpty || _loading) return;
-    final next = [..._friends]
-      ..removeWhere((friend) => friend.toLowerCase() == name.toLowerCase());
-    if (!remove) next.add(name);
-    next.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-    final prefs = await SharedPreferences.getInstance();
-    if (!await prefs.setStringList(_key, next) || !mounted) return;
-    setState(() => _friends = next);
-    _name.clear();
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
+  Future<void> _invite(FriendContact friend) async {
+    final key = roomKey;
+    if (key == null || !_sending.add(friend.id)) return;
+    setState(() {});
+    try {
+      final delivered = await friends.invite(friend, widget.hostName, key);
+      if (!mounted) return;
+      if (delivered) _sent.add(friend.id);
+      _notice(
+        delivered
+            ? 'Invitation sent to ${friend.name}'
+            : '${friend.name} is offline. Ask them to open Stone & Banner.',
+      );
+    } on Object catch (error) {
+      _notice('$error');
+    } finally {
+      if (mounted) setState(() => _sending.remove(friend.id));
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Friends')),
+    appBar: AppBar(title: Text(hosting ? 'Invite friends' : 'Friends')),
     body: Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text(
-              'Saved on this device. Send friends your room link using your usual messaging app.',
-            ),
-            const SizedBox(height: 12),
-            Row(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: ListenableBuilder(
+          listenable: Listenable.merge([friends, room]),
+          builder: (context, _) {
+            final contacts = friends.contacts;
+            final knownIds = contacts.map((f) => f.id).toSet();
+            final suggestions = suggested.where(
+              (f) => !knownIds.contains(f.id),
+            );
+            return ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _name,
-                    maxLength: 32,
-                    decoration: const InputDecoration(
-                      labelText: 'Friend name',
-                      counterText: '',
-                    ),
-                    onSubmitted: (value) => _change(value),
+                Text(
+                  hosting
+                      ? 'Invite a friend directly to this lobby. They can accept in Stone & Banner.'
+                      : 'Add players from a multiplayer lobby to invite them again later.',
+                ),
+                if (hosting && roomKey == null)
+                  const Text('Waiting for the invitation service…'),
+                if (hosting && !hasRoomSpace)
+                  const Text('Free a seat before inviting another player.'),
+                const SizedBox(height: 12),
+                if (friends.inbox.isNotEmpty) ...[
+                  Text(
+                    'Invitations',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Add friend',
-                  onPressed: _loading ? null : () => _change(_name.text),
-                  icon: const Icon(Icons.person_add_alt_1),
-                ),
-              ],
-            ),
-            for (final name in widget.suggested.where(
-              (name) =>
-                  !_friends.any((f) => f.toLowerCase() == name.toLowerCase()),
-            ))
-              ListTile(
-                title: Text(name),
-                subtitle: const Text('In this room'),
-                trailing: IconButton(
-                  tooltip: 'Add $name',
-                  onPressed: _loading ? null : () => _change(name),
-                  icon: const Icon(Icons.person_add_alt_1),
-                ),
-              ),
-            if (!_loading && _friends.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('No saved friends yet.'),
-              ),
-            for (final friend in _friends)
-              ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(friend),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.invitation != null)
-                      IconButton(
-                        tooltip: 'Copy invitation for $friend',
-                        icon: const Icon(Icons.link),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: widget.invitation!),
-                          );
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('Invitation copied for $friend'),
-                              ),
-                            );
-                          }
-                        },
+                  for (final invite in friends.inbox)
+                    ListTile(
+                      title: Text('${invite.name} invited you'),
+                      trailing: Wrap(
+                        children: [
+                          TextButton(
+                            onPressed: () => friends.dismiss(invite),
+                            child: const Text('Decline'),
+                          ),
+                          FilledButton(
+                            onPressed: friends.roomActive
+                                ? null
+                                : () => friends.join(invite),
+                            child: const Text('Join'),
+                          ),
+                        ],
                       ),
-                    IconButton(
-                      tooltip: 'Remove $friend',
-                      icon: const Icon(Icons.person_remove_outlined),
-                      onPressed: () => _change(friend, remove: true),
                     ),
-                  ],
-                ),
-              ),
-          ],
+                ],
+                for (final contact in suggestions)
+                  ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(contact.name),
+                    subtitle: const Text('In this room'),
+                    trailing: TextButton.icon(
+                      onPressed: () => friends.add(contact),
+                      icon: const Icon(Icons.person_add_alt_1),
+                      label: const Text('Add friend'),
+                    ),
+                  ),
+                for (final name in unavailable)
+                  ListTile(
+                    title: Text(name),
+                    subtitle: const Text('Update both apps to add as a friend'),
+                  ),
+                if (contacts.isEmpty &&
+                    suggestions.isEmpty &&
+                    friends.legacy.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Text('No friends yet.'),
+                  ),
+                for (final friend in contacts)
+                  ListTile(
+                    leading: const Icon(Icons.person_outline),
+                    title: Text(friend.name),
+                    subtitle: joined.contains(friend.id)
+                        ? const Text('In this lobby')
+                        : null,
+                    trailing: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (hosting && !joined.contains(friend.id))
+                          FilledButton.tonalIcon(
+                            onPressed:
+                                _sending.contains(friend.id) ||
+                                    roomKey == null ||
+                                    !hasRoomSpace
+                                ? null
+                                : () => _invite(friend),
+                            icon: Icon(
+                              _sent.contains(friend.id)
+                                  ? Icons.check
+                                  : Icons.send,
+                              size: 18,
+                            ),
+                            label: Text(
+                              _sent.contains(friend.id)
+                                  ? 'Invite again'
+                                  : _sending.contains(friend.id)
+                                  ? 'Sending…'
+                                  : 'Invite',
+                            ),
+                          ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Friend options',
+                          onSelected: (_) => friends.remove(friend.id),
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: 'remove',
+                              child: Text('Remove friend'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                for (final name in friends.legacy)
+                  ListTile(
+                    title: Text(name),
+                    subtitle: const Text(
+                      'Re-add from a lobby to link this friend',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Remove $name',
+                      icon: const Icon(Icons.person_remove_outlined),
+                      onPressed: () => friends.removeLegacy(name),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     ),

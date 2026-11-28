@@ -8,6 +8,7 @@ import 'package:stone_and_banner/ui/match_end_modal.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/network/p2p_links.dart';
+import 'package:stone_and_banner/network/friends.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
@@ -41,24 +42,43 @@ void main() {
     debugShowCheckedModeBanner: false,
     home: child,
   );
-  testWidgets('friends persist and can be removed', (tester) async {
+  testWidgets('friends persist by identity and can be removed', (tester) async {
     viewport(tester, const Size(393, 852));
-    await tester.pumpWidget(app(const FriendsPage(suggested: ['Mira'])));
+    SharedPreferences.setMockInitialValues({
+      'multiplayer_friends_v1': ['Mira'],
+    });
+    final controller = FriendsController(networkEnabled: false);
+    addTearDown(controller.dispose);
+    final mira = FriendContact('a' * 64, 'Mira');
+    final rowan = FriendContact('b' * 64, 'Rowan');
+    await tester.pumpWidget(
+      app(FriendsPage(controller: controller, suggested: [mira, rowan])),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Add Mira'));
+    await tester.tap(find.text('Add friend').first);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Rowan');
-    await tester.tap(find.byTooltip('Add friend'));
+    await tester.tap(find.text('Add friend').first);
     await tester.pumpAndSettle();
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList('multiplayer_friends_v1'), ['Mira', 'Rowan']);
+    expect(controller.contacts.map((f) => f.id), [mira.id, rowan.id]);
+    expect(controller.legacy, isEmpty);
+    await tester.pumpWidget(
+      app(FriendsPage(controller: controller, roomKey: 'c' * 32)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Invite'), findsNWidgets(2));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/friends_page.png'),
     );
-    await tester.tap(find.byTooltip('Remove Mira'));
+    await tester.tap(find.byTooltip('Friend options').first);
     await tester.pumpAndSettle();
-    expect(prefs.getStringList('multiplayer_friends_v1'), ['Rowan']);
+    await tester.tap(find.text('Remove friend'));
+    await tester.pumpAndSettle();
+    final restored = FriendsController(networkEnabled: false);
+    addTearDown(restored.dispose);
+    await restored.initialize();
+    expect(restored.contacts.single.id, rowan.id);
+    expect(restored.id, controller.id);
   });
   testWidgets('first-time invite paste opens join form', (tester) async {
     viewport(tester, const Size(393, 852));

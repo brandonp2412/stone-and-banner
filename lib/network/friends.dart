@@ -1,0 +1,284 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+
+import 'p2p_signalling.dart';
+
+bool validFriendId(Object? value) =>
+    value is String && RegExp(r'^[a-f0-9]{64}$').hasMatch(value);
+
+class FriendContact {
+  const FriendContact(this.id, this.name);
+  final String id, name;
+}
+
+class FriendInvite {
+  const FriendInvite(this.from, this.name, this.roomKey, this.expires);
+  final String from, name, roomKey;
+  final DateTime expires;
+  bool get expired => DateTime.now().isAfter(expires);
+}
+
+class FriendsController extends ChangeNotifier {
+  FriendsController({
+    this.networkEnabled = P2pSignalling.enabled,
+    String? endpoint,
+  }) : endpoint =
+           endpoint ??
+           P2pSignalling.endpoint.replaceFirst('/signal/', '/friends/');
+
+  final bool networkEnabled;
+  final String endpoint;
+  static const _identityKey = 'friends_identity_v2';
+  static const _contactsKey = 'friends_contacts_v2';
+  static const _legacyKey = 'multiplayer_friends_v1';
+  final Map<String, FriendContact> _contacts = {};
+  final Set<String> _legacy = {};
+  final List<FriendInvite> _inbox = [];
+  String? _secret, id;
+  Future<void>? _initializing;
+  WebSocketChannel? _socket;
+  StreamSubscription<dynamic>? _subscription;
+  Timer? _retry, _heartbeat;
+  bool _closed = false, _foreground = true, _connecting = false;
+  bool online = false;
+  bool roomActive = false;
+  void Function(FriendInvite)? onInvite;
+  void Function(FriendInvite)? onJoin;
+  List<FriendContact> get contacts =>
+      _contacts.values.toList()
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<String> get legacy => _legacy.toList()..sort();
+  List<FriendInvite> get inbox => _inbox.where((i) => !i.expired).toList();
+
+  Future<void> initialize() => _initializing ??= _load();
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    var secret = prefs.getString(_identityKey);
+    if (!validFriendId(secret)) {
+      final rng = Random.secure();
+      secret = List.generate(
+        32,
+        (_) => rng.nextInt(256).toRadixString(16).padLeft(2, '0'),
+      ).join();
+      await prefs.setString(_identityKey, secret);
+    }
+    if (_closed) return;
+    _secret = secret!;
+    id = sha256.convert(utf8.encode(secret)).toString();
+    for (final raw in prefs.getStringList(_contactsKey) ?? <String>[]) {
+      try {
+        final data = jsonDecode(raw);
+        if (validFriendId(data['id']) && data['name'] is String) {
+          _contacts[data['id'] as String] = FriendContact(
+            data['id'] as String,
+            data['name'] as String,
+          );
+        }
+      } on Object {
+        /* Ignore corrupt individual records. */
+      }
+    }
+    _legacy.addAll(prefs.getStringList(_legacyKey) ?? []);
+    notifyListeners();
+    if (networkEnabled) unawaited(_connect());
+  }
+
+  Future<void> _save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_contactsKey, [
+      for (final contact in _contacts.values)
+        jsonEncode({'id': contact.id, 'name': contact.name}),
+    ]);
+    await prefs.setStringList(_legacyKey, _legacy.toList());
+  }
+
+  Future<void> add(FriendContact contact) async {
+    await initialize();
+    if (_closed || !validFriendId(contact.id) || contact.id == id) return;
+    _contacts[contact.id] = contact;
+    _legacy.removeWhere(
+      (name) => name.toLowerCase() == contact.name.toLowerCase(),
+    );
+    await _save();
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> remove(String id) async {
+    _contacts.remove(id);
+    await _save();
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> removeLegacy(String name) async {
+    _legacy.remove(name);
+    await _save();
+    if (!_closed) notifyListeners();
+  }
+
+  void setForeground(bool value) {
+    _foreground = value;
+    if (value) {
+      if (networkEnabled) unawaited(_connect());
+    } else {
+      _disconnect();
+    }
+  }
+
+  void _disconnect() {
+    _retry?.cancel();
+    _heartbeat?.cancel();
+    final socket = _socket;
+    _socket = null;
+    unawaited(_subscription?.cancel());
+    _subscription = null;
+    unawaited(socket?.sink.close());
+    if (online && !_closed) {
+      online = false;
+      notifyListeners();
+    }
+  }
+
+  void _lost(WebSocketChannel channel) {
+    if (_socket != channel) return;
+    _disconnect();
+    if (!_closed && _foreground) {
+      _retry = Timer(const Duration(seconds: 15), () => unawaited(_connect()));
+    }
+  }
+
+  Future<void> _connect() async {
+    if (_closed ||
+        !_foreground ||
+        !networkEnabled ||
+        _secret == null ||
+        _socket != null ||
+        _connecting) {
+      return;
+    }
+    _connecting = true;
+    WebSocketChannel? channel;
+    try {
+      channel = WebSocketChannel.connect(Uri.parse('$endpoint$id'));
+      _socket = channel;
+      _subscription = channel.stream.listen(
+        (event) {
+          if (_closed || _socket != channel || event is! String) return;
+          try {
+            final message = jsonDecode(event);
+            if (message['op'] == 'ready') {
+              online = true;
+              notifyListeners();
+            } else if (message['op'] == 'invite' &&
+                validFriendId(message['from']) &&
+                message['name'] is String &&
+                message['roomKey'] is String &&
+                RegExp(r'^[a-f0-9]{32}$')
+                    .hasMatch(message['roomKey'] as String) &&
+                message['expires'] is int) {
+              final invite = FriendInvite(
+                message['from'] as String,
+                _contacts[message['from']]?.name ?? message['name'] as String,
+                message['roomKey'] as String,
+                DateTime.fromMillisecondsSinceEpoch(message['expires'] as int),
+              );
+              if (invite.expired ||
+                  _inbox.any(
+                    (i) => i.from == invite.from && i.roomKey == invite.roomKey,
+                  )) {
+                return;
+              }
+              _inbox.removeWhere((i) => i.expired);
+              if (_inbox.length >= 10) _inbox.removeAt(0);
+              _inbox.add(invite);
+              notifyListeners();
+              onInvite?.call(invite);
+            }
+          } on Object {
+            /* Invalid message. */
+          }
+        },
+        onError: (Object _) => _lost(channel!),
+        onDone: () => _lost(channel!),
+      );
+      await channel.ready.timeout(const Duration(seconds: 8));
+      if (_socket != channel || _closed) return;
+      channel.sink.add(jsonEncode({'op': 'auth', 'secret': _secret}));
+      _heartbeat = Timer.periodic(const Duration(seconds: 60), (_) {
+        if (_socket == channel) channel!.sink.add('{"op":"ping"}');
+      });
+    } on Object {
+      if (channel != null) {
+        _lost(channel);
+      } else if (!_closed && _foreground) {
+        _retry = Timer(
+          const Duration(seconds: 15),
+          () => unawaited(_connect()),
+        );
+      }
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  Future<bool> invite(
+    FriendContact contact,
+    String name,
+    String roomKey,
+  ) async {
+    await initialize();
+    if (_closed || _secret == null || !networkEnabled) {
+      throw StateError('Friend invitations are unavailable.');
+    }
+    if (!_contacts.containsKey(contact.id)) {
+      throw StateError('Add this player as a friend first.');
+    }
+    final uri = Uri.parse(
+      '$endpoint${contact.id}/invite'
+          .replaceFirst('wss:', 'https:')
+          .replaceFirst('ws:', 'http:'),
+    );
+    final response = await http
+        .post(
+          uri,
+          headers: {
+            'Authorization': 'Bearer $_secret',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({'name': name, 'roomKey': roomKey}),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 409) return false;
+    if (response.statusCode == 429) {
+      throw StateError('Too many invitations. Try again shortly.');
+    }
+    if (response.statusCode != 200) {
+      throw StateError('Invitation service unavailable.');
+    }
+    return jsonDecode(response.body)['delivered'] == true;
+  }
+
+  void dismiss(FriendInvite invite) {
+    _inbox.remove(invite);
+    if (!_closed) notifyListeners();
+  }
+
+  void join(FriendInvite invite) {
+    if (invite.expired || roomActive) return;
+    dismiss(invite);
+    onJoin?.call(invite);
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    _disconnect();
+    super.dispose();
+  }
+}

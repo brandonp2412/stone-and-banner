@@ -1,11 +1,56 @@
-// Ephemeral WebRTC SDP exchange only. Game messages always use DataChannels.
-// Deploy independently from the existing /ice credential broker. Durable
-// Objects with SQLite backing work on Cloudflare Workers Free. No storage,
-// accounts, TURN credentials, game state, or SDP logs are kept here.
+// Ephemeral WebRTC negotiation and live friend invitations. Game messages
+// always use DataChannels. No accounts, persistent contact lists, game state
+// or SDP logs are kept here. Uses the existing Free Durable Object binding.
 const ALLOWED_ORIGIN = 'https://brandonp2412.github.io';
 const MAX_MESSAGE = 20000;
 const SIGNAL_PROTOCOL = 2;
 const ROOM_KEY = /^[a-f0-9]{32}$/;
+const FRIEND_KEY = /^[a-f0-9]{64}$/;
+
+async function friendId(secret) {
+  if (typeof secret !== 'string' || !FRIEND_KEY.test(secret)) return null;
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret));
+  return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function friends(request, env, url) {
+  const match = /^\/friends\/([a-f0-9]{64})(\/invite)?$/.exec(url.pathname);
+  if (!match) return fail('Not found', 404);
+  const origin = request.headers.get('Origin');
+  if (origin && origin !== ALLOWED_ORIGIN &&
+      !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin)) return fail('Origin not allowed', 403);
+  const headers = {
+    'Access-Control-Allow-Origin': origin || '*',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+    'Cache-Control': 'no-store',
+    'Content-Type': 'application/json',
+  };
+  const reply = (body, status = 200) => new Response(JSON.stringify(body), {status, headers});
+  if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
+  const target = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('friend:' + match[1]));
+  if (!match[2]) {
+    if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return reply({error:'Expected websocket'}, 426);
+    return target.fetch(request);
+  }
+  if (request.method !== 'POST') return reply({error:'Method not allowed'}, 405);
+  const secret = request.headers.get('Authorization')?.replace(/^Bearer /, '');
+  const from = await friendId(secret);
+  if (!from || from === match[1]) return reply({error:'Invalid sender'}, 403);
+  let payload;
+  try {
+    const raw = await request.text();
+    if (raw.length > 512) return reply({error:'Payload too large'}, 413);
+    payload = JSON.parse(raw);
+  } catch (_) { return reply({error:'Invalid request'}, 400); }
+  if (!payload || !ROOM_KEY.test(payload.roomKey) || typeof payload.name !== 'string' ||
+      !payload.name.trim() || payload.name.length > 32) return reply({error:'Invalid invitation'}, 400);
+  const response = await target.fetch(new Request('https://internal/friends/deliver', {
+    method:'POST', body:JSON.stringify({op:'invite', from, name:payload.name.trim(),
+      roomKey:payload.roomKey, expires:Date.now() + 120000}),
+  }));
+  return new Response(response.body, {status:response.status, headers});
+}
 
 function fail(message, status = 400) {
   return new Response(JSON.stringify({error: message}), {
@@ -16,6 +61,7 @@ function fail(message, status = 400) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/friends/')) return friends(request, env, url);
     const match = /^\/signal\/([a-f0-9]{32})$/.exec(url.pathname);
     const status = /^\/signal\/status\/([a-f0-9]{32})$/.exec(url.pathname);
     if ((!match && !status) || !ROOM_KEY.test((match || status)[1]))
@@ -53,6 +99,32 @@ export class SignalRoom {
   constructor(state) { this.state = state; }
 
   async fetch(request) {
+    const path = new URL(request.url).pathname;
+    if (path === '/friends/deliver') {
+      const msg = await request.json();
+      let delivered = 0, limited = false;
+      for (const ws of this.state.getWebSockets('friend')) {
+        const info = ws.deserializeAttachment();
+        if (!info?.authenticated) continue;
+        const recent = (info.recent || []).filter(t => t > Date.now() - 60000);
+        if (recent.length >= 5) { limited = true; continue; }
+        try {
+          ws.send(JSON.stringify(msg));
+          ws.serializeAttachment({...info, recent:[...recent, Date.now()]});
+          delivered++;
+        } catch (_) {}
+      }
+      return new Response(JSON.stringify({delivered:delivered > 0}),
+        {status: delivered ? 200 : limited ? 429 : 409});
+    }
+    if (path.startsWith('/friends/')) {
+      const id = path.split('/')[2];
+      const pair = new WebSocketPair();
+      const client = pair[0], server = pair[1];
+      this.state.acceptWebSocket(server, ['friend']);
+      server.serializeAttachment({role:'friend', id, authenticated:false});
+      return new Response(null, {status:101, webSocket:client});
+    }
     if (request.method === 'GET' &&
         new URL(request.url).pathname.includes('/signal/status/')) {
       const hosts = this.state.getWebSockets('host');
@@ -137,7 +209,7 @@ export class SignalRoom {
     }
   }
 
-  webSocketMessage(ws, data) {
+  async webSocketMessage(ws, data) {
     if (typeof data !== 'string' || data.length > MAX_MESSAGE) {
       this._send(ws, {op:'error', message:'Signalling payload too large'});
       return;
@@ -146,6 +218,16 @@ export class SignalRoom {
     try { msg = JSON.parse(data); } catch (_) { return; }
     const identity = ws.deserializeAttachment();
     if (!identity) return;
+    if (identity.role === 'friend') {
+      if (!identity.authenticated) {
+        if (msg.op !== 'auth' || await friendId(msg.secret) !== identity.id) {
+          ws.close(1008, 'Invalid identity'); return;
+        }
+        ws.serializeAttachment({...identity, authenticated:true});
+        this._send(ws, {op:'ready'});
+      } else if (msg.op === 'ping') this._send(ws, {op:'pong'});
+      return;
+    }
     if (msg.op === 'ping') {
       this._send(ws, {op: 'pong'});
       return;

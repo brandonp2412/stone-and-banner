@@ -184,6 +184,7 @@ jobs:
             exit 1
           fi
           node tool/signal_worker_smoke.mjs
+          node tool/friends_worker_smoke.mjs
       - name: Build website
         run: flutter build web --release --base-href /stone-and-banner/
       - name: Bust browser bridge cache on each deployment

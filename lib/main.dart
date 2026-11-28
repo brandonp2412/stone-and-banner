@@ -28,6 +28,7 @@ import 'ui/resource_icon.dart';
 import 'ui/p2p_room_page.dart';
 import 'ui/friends_page.dart';
 import 'network/p2p_transport.dart';
+import 'network/friends.dart';
 
 MatchEvent? _chooseComputerEvent((MatchState, BotDifficulty) input) =>
     HeuristicAi(difficulty: input.$2).choose(input.$1);
@@ -254,10 +255,67 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    _friends.setForeground(
+      kIsWeb || _foreground || state == AppLifecycleState.inactive,
+    );
     _syncAi();
   }
 
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  final _navigatorKey = GlobalKey<NavigatorState>();
+  final _friends = FriendsController();
+  bool _inviteDialogOpen = false;
+
+  void _joinFriend(FriendInvite invite) {
+    if (!mounted || _friends.roomActive || invite.expired) return;
+    _pauseAi();
+    _navigatorKey.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            P2pRoomPage(friends: _friends, initialRoomKey: invite.roomKey),
+      ),
+    );
+  }
+
+  Future<void> _showFriendInvite(FriendInvite invite) async {
+    if (!mounted || invite.expired) return;
+    if (_friends.roomActive || _inviteDialogOpen) {
+      messengerKey.currentState?.showSnackBar(
+        SnackBar(
+          content: Text('${invite.name} invited you. Open Friends to respond.'),
+        ),
+      );
+      return;
+    }
+    final context = _navigatorKey.currentContext;
+    if (context == null) return;
+    _inviteDialogOpen = true;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => CompactAlertDialog(
+        title: Text('${invite.name} invited you'),
+        content: const Text('Join their multiplayer lobby?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Decline'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Join'),
+          ),
+        ],
+      ),
+    );
+    _inviteDialogOpen = false;
+    if (!mounted) return;
+    if (accepted == true) {
+      _friends.join(invite);
+    } else if (accepted == false) {
+      _friends.dismiss(invite);
+    }
+  }
+
   String? savedReplay;
   Future<void> _saveTail = Future<void>.value();
   Timer? _fastForwardSaveTimer;
@@ -282,6 +340,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _friends.onInvite = (invite) => unawaited(_showFriendInvite(invite));
+    _friends.onJoin = _joinFriend;
+    unawaited(_friends.initialize());
     ai = AiTurnCoordinator(
       read: () => match,
       commit: _commitAi,
@@ -567,6 +628,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   @override
   void dispose() {
     _pauseAi();
+    _friends.dispose();
     _aiRecoveryTimer?.cancel();
     _localTradeGraceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -1311,6 +1373,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     return MaterialApp(
       title: 'Stone & Banner',
       scaffoldMessengerKey: messengerKey,
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -1332,6 +1395,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
               !_dismissedInitialP2pLink &&
               P2pTransport.initialLink() != null
           ? P2pRoomPage(
+              friends: _friends,
               onExitToHome: () =>
                   setState(() => _dismissedInitialP2pLink = true),
             )
@@ -1416,12 +1480,13 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                             onP2p: null,
                             onFriends: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const FriendsPage(),
+                                builder: (_) =>
+                                    FriendsPage(controller: _friends),
                               ),
                             ),
                             onLan: () => Navigator.of(context).push(
                               MaterialPageRoute<void>(
-                                builder: (_) => const P2pRoomPage(),
+                                builder: (_) => P2pRoomPage(friends: _friends),
                               ),
                             ),
                           ),
