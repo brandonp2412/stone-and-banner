@@ -73,8 +73,13 @@ class P2pTransport {
   bool _disposed = false;
 
   static String? initialLink() => null;
-  static Map<String, String>? guestSession() => null;
-  static void rememberGuestSession(String key, String name, String token) {}
+  static final _guestSessions = <String, Map<String, String>>{};
+  static Map<String, String>? guestSession([String? key]) =>
+      _guestSessions[key];
+  static void rememberGuestSession(String key, String name, String token) {
+    _guestSessions[key] = {'key': key, 'name': name, 'token': token};
+  }
+
   static void clearGuestSession() {}
   static Future<bool> forwardAnswer(String message) async => false;
   static void acknowledgeAnswer(String id, bool accepted) {}

@@ -5,7 +5,7 @@ import 'dart:js_interop';
 external JSString? _initialLink();
 
 @JS('stoneP2p.guestSession')
-external JSString _guestSession();
+external JSString _guestSession(JSString? key);
 @JS('stoneP2p.rememberGuestSession')
 external void _rememberGuestSession(
   JSString key,
@@ -50,9 +50,9 @@ class P2pTransport {
     }
   }
 
-  static Map<String, String>? guestSession() {
+  static Map<String, String>? guestSession([String? key]) {
     try {
-      final raw = jsonDecode(_guestSession().toDart);
+      final raw = jsonDecode(_guestSession(key?.toJS).toDart);
       return raw == null ? null : Map<String, String>.from(raw as Map);
     } on Object {
       return null;

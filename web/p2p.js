@@ -3,23 +3,38 @@
   "use strict";
   // Flutter may rewrite hash routes, so retain the signalling fragment first.
   const guestSessionKey = "stone-banner-guest-session-v1";
-  function guestSession() {
+  const roomCredentialKey = key => `${guestSessionKey}:${key}`;
+  const validGuest = value => value && /^[a-f0-9]{32}$/.test(value.key) &&
+    /^[a-f0-9]{64}$/.test(value.token) && typeof value.name === "string";
+  function guestSession(key) {
+    let active;
+    try { active = JSON.parse(sessionStorage.getItem(guestSessionKey)); } catch (_) {}
+    if (validGuest(active) && (!key || active.key === key)) return active;
+    if (!key || !/^[a-f0-9]{32}$/.test(key)) return null;
     try {
-      const value = JSON.parse(sessionStorage.getItem(guestSessionKey));
-      return value && /^[a-f0-9]{32}$/.test(value.key) &&
-        /^[a-f0-9]{64}$/.test(value.token) && typeof value.name === "string"
-        ? value : null;
+      const saved = JSON.parse(localStorage.getItem(roomCredentialKey(key)));
+      return validGuest(saved) && saved.key === key ? saved : null;
     } catch (_) { return null; }
   }
   function rememberGuestSession(key, name, token) {
-    try { sessionStorage.setItem(guestSessionKey, JSON.stringify({key, name, token})); }
-    catch (_) { /* Storage may be unavailable in private mode. */ }
+    const value = JSON.stringify({key, name, token});
+    try { sessionStorage.setItem(guestSessionKey, value); } catch (_) {}
+    try { localStorage.setItem(roomCredentialKey(key), value); } catch (_) {}
   }
   function clearGuestSession() {
+    // Leaving stops automatic resume, but must not revoke the reserved seat.
+    const active = guestSession();
+    if (active) {
+      try { localStorage.setItem(roomCredentialKey(active.key), JSON.stringify(active)); } catch (_) {}
+    }
     try { sessionStorage.removeItem(guestSessionKey); } catch (_) {}
+    initialLink = null;
+    if (location.hash.startsWith("#p2p=")) {
+      history.replaceState(history.state, "", location.pathname + location.search);
+    }
   }
   const savedGuest = guestSession();
-  const initialLink = location.hash.startsWith("#p2p=") ? location.href :
+  let initialLink = location.hash.startsWith("#p2p=") ? location.href :
     savedGuest ? location.origin + location.pathname + location.search + "#p2p=" +
       btoa(JSON.stringify({v: 2, type: "room", key: savedGuest.key}))
         .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "") : null;
@@ -454,7 +469,7 @@
 
   window.stoneP2p = {
     initialLink() { return initialLink; },
-    guestSession() { return JSON.stringify(guestSession()); },
+    guestSession(key) { return JSON.stringify(guestSession(key)); },
     rememberGuestSession, clearGuestSession,
     create, offer, answer, accept, diagnostics,
     send(id, message) {

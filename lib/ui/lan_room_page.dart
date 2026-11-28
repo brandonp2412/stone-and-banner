@@ -251,11 +251,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
         ? 'Reconnecting to LAN host…'
         : client.pending
         ? 'Waiting for the host to confirm your move…'
-        : state?.tactical != null
-        ? 'Waiting for tactical response from ${state!.players[activeSeat!].id}…'
-        : state != null
-        ? 'Waiting for ${state.players[activeSeat!].id}…'
-        : 'Waiting for players…';
+        : null;
     return Scaffold(
       appBar: state == null && MediaQuery.sizeOf(context).width >= 900
           ? AppBar(title: const Text('LAN multiplayer'))

@@ -1,7 +1,7 @@
 /// Browser-only RTCPeerConnection bridge.
 class P2pTransport {
   static String? initialLink() => null;
-  static Map<String, String>? guestSession() => null;
+  static Map<String, String>? guestSession([String? key]) => null;
   static void rememberGuestSession(String key, String name, String token) {}
   static void clearGuestSession() {}
   P2pTransport(this.onEvent);

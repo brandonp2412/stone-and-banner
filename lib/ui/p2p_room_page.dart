@@ -188,7 +188,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         incoming = P2pLinks.parse(incomingLink);
         if (incoming!['type'] == 'offer' || incoming!['type'] == 'room') {
           name.text = 'Guest';
-          final saved = P2pTransport.guestSession();
+          final saved = incoming!['type'] == 'room'
+              ? P2pTransport.guestSession(incoming!['key'] as String)
+              : null;
           if (incoming!['type'] == 'room' &&
               saved?['key'] == incoming!['key']) {
             name.text = saved!['name']!;
@@ -261,9 +263,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       context: context,
       builder: (dialogContext) => CompactAlertDialog(
         title: const Text('Leave multiplayer?'),
-        content: const Text(
-          'Leaving closes this peer-to-peer connection. If you are hosting, '
-          'everyone will lose their connection to the match.',
+        content: Text(
+          room.isHost
+              ? 'Leaving closes the room for everyone.'
+              : 'You can rejoin your seat using the same room invitation.',
         ),
         actions: [
           TextButton(
@@ -1111,10 +1114,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                               ? room.fastForwardBots
                               : null,
                           tradeReplyAllowed: canReplyToTrade,
-                          waitingMessage: canPlayTurn
+                          waitingMessage: room.connected
                               ? null
-                              : room.connected
-                              ? 'Waiting for ${game.players[active!].id}…'
                               : 'Direct connection lost',
                           onEvent: room.dispatch,
                           onEmote: room.sendEmote,

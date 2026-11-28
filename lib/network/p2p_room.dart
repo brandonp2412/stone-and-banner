@@ -441,7 +441,7 @@ class P2pRoom extends ChangeNotifier {
       throw StateError('Already joining or in a room.');
     }
     _guestRoomKey = key;
-    final saved = P2pTransport.guestSession();
+    final saved = P2pTransport.guestSession(key);
     _guestToken = saved != null && saved['key'] == key ? saved['token'] : null;
     if (_guestToken != null) name = saved?['name'] ?? name;
     joiningOneLink = true;

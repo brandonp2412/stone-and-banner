@@ -50,60 +50,15 @@ void main() {
     MatchPhase.bandit: 'bandit',
     MatchPhase.invasion: 'invasion',
   }.entries) {
-    testWidgets(
-      '${entry.key.name} explains first occurrence and remembers it',
-      (tester) async {
-        final initial = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 13);
-        final state = initial.copyWith(phase: entry.key);
-        await showMatch(tester, state);
-        expect(
-          find.byKey(ValueKey('gameplay-hint-${entry.value}')),
-          findsOneWidget,
-        );
-        await dismiss(tester);
-        expect(find.byType(FocusHint), findsNothing);
-        final prefs = await SharedPreferences.getInstance();
-        expect(
-          prefs.getStringList('gameplay_hints_seen_v1'),
-          contains(entry.value),
-        );
-        await tester.pumpWidget(const SizedBox());
-        await showMatch(
-          tester,
-          MatchEngine.newGame([
-            'Ada',
-            'Ben',
-            'Cora',
-          ], 14).copyWith(phase: entry.key),
-        );
-        expect(find.byType(FocusHint), findsNothing);
-        expect(tester.takeException(), isNull);
-      },
-    );
-  }
-
-  testWidgets('roll hint highlights the actual dice button on desktop', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1280, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await showMatch(
+    testWidgets('${entry.key.name} never interrupts the action with a hint', (
       tester,
-      MatchEngine.newGame([
-        'Ada',
-        'Ben',
-        'Cora',
-      ], 13).copyWith(phase: MatchPhase.roll),
-    );
-    final hint = tester.widget<FocusHint>(find.byType(FocusHint));
-    final button = find.widgetWithText(FilledButton, 'Roll');
-    expect(button, findsOneWidget);
-    expect(hint.target.currentContext, isNotNull);
-    expect(tester.getRect(find.byKey(hint.target)), tester.getRect(button));
-    expect(tester.takeException(), isNull);
-  });
+    ) async {
+      final initial = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 13);
+      await showMatch(tester, initial.copyWith(phase: entry.key));
+      expect(find.byType(FocusHint), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('board does not expose a coordinate-free accessibility tap', (
     tester,
@@ -140,16 +95,15 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('second setup village explains the free Town', (tester) async {
+  testWidgets('second setup village is not interrupted by a hint', (
+    tester,
+  ) async {
     final initial = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 13);
     await showMatch(
       tester,
       initial.copyWith(setupStep: initial.players.length),
     );
-    expect(
-      find.byKey(const ValueKey('gameplay-hint-setupTown')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('gameplay-hint-setupTown')), findsNothing);
   });
 
   testWidgets(
@@ -191,8 +145,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Road'));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('gameplay-hint-road')), findsOneWidget);
-      await dismiss(tester);
+      expect(find.byType(FocusHint), findsNothing);
       await tester.tap(find.text('Trade'));
       await tester.pumpAndSettle();
       expect(find.byType(FocusHint), findsNothing);
@@ -211,7 +164,7 @@ void main() {
   );
 
   for (final kind in TacticalKind.values) {
-    testWidgets('${kind.name} response hint belongs to the responder', (
+    testWidgets('${kind.name} response does not display an action hint', (
       tester,
     ) async {
       final base = tableWithSupplies();
@@ -230,9 +183,8 @@ void main() {
       await showMatch(tester, state, seat: 1);
       expect(
         find.byKey(ValueKey('gameplay-hint-response_${kind.name}')),
-        findsOneWidget,
+        findsNothing,
       );
-      await dismiss(tester);
       expect(find.byType(FocusHint), findsNothing);
       expect(tester.takeException(), isNull);
     });

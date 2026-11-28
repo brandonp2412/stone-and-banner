@@ -7,9 +7,10 @@ const path = require('node:path');
 
 const bridgeSource = fs.readFileSync(path.join(__dirname, '../web/p2p.js'), 'utf8');
 
-function makeBrowser(bus) {
+function makeBrowser(bus, local = new Map(), session = new Map()) {
   const listeners = new Map();
   const location = {
+    origin: 'https://brandonp2412.github.io',
     hash: '',
     href: 'https://brandonp2412.github.io/stone-and-banner/',
     pathname: '/stone-and-banner/',
@@ -50,7 +51,9 @@ function makeBrowser(bus) {
   const context = {
     window: browser, location, history, BroadcastChannel: Channel,
     crypto: {randomUUID: () => 'receipt-' + Math.random()},
-    atob, setTimeout, clearTimeout,
+    sessionStorage: {getItem: k => session.get(k) ?? null, setItem: (k,v) => session.set(k,v), removeItem: k => session.delete(k)},
+    localStorage: {getItem: k => local.get(k) ?? null, setItem: (k,v) => local.set(k,v)},
+    atob, btoa, setTimeout, clearTimeout,
     setInterval(fn) {const id = ++nextTimer; intervals.set(id, fn); return id;},
     clearInterval(id) { intervals.delete(id); },
   };
@@ -109,4 +112,30 @@ test('a response opened in the original host tab does not destroy it', () => {
   assert.deepEqual(host.history.replaced, ['/stone-and-banner/']);
   assert.equal(host.location.hash, '');
   assert.equal(host.intervals.size, 0, 'host must stop retries once accepted');
+});
+
+
+test('leaving preserves room credential without auto-resuming; same browser can reclaim it', () => {
+  const bus = new Set(), local = new Map(), session = new Map();
+  const key = 'a'.repeat(32), token = 'b'.repeat(64);
+  const guest = makeBrowser(bus, local, session);
+  guest.api.rememberGuestSession(key, 'Guest', token);
+  guest.api.clearGuestSession();
+  assert.equal(guest.api.initialLink(), null);
+  assert.equal(JSON.parse(guest.api.guestSession()), null);
+  assert.deepEqual(JSON.parse(guest.api.guestSession(key)), {key, name:'Guest', token});
+  const reopened = makeBrowser(bus, local);
+  assert.equal(reopened.api.initialLink(), null);
+  assert.equal(JSON.parse(reopened.api.guestSession(key)).token, token);
+  assert.equal(JSON.parse(reopened.api.guestSession('c'.repeat(32))), null);
+  assert.equal(JSON.parse(makeBrowser(bus).api.guestSession(key)), null);
+});
+
+test('legacy active token is retained when leaving after upgrade', () => {
+  const key = 'c'.repeat(32), token = 'd'.repeat(64);
+  const session = new Map([['stone-banner-guest-session-v1', JSON.stringify({key, name:'Guest', token})]]);
+  const guest = makeBrowser(new Set(), new Map(), session);
+  assert.match(guest.api.initialLink(), /#p2p=/);
+  guest.api.clearGuestSession();
+  assert.equal(JSON.parse(guest.api.guestSession(key)).token, token);
 });

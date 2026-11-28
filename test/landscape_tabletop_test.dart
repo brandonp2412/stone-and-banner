@@ -199,7 +199,7 @@ void main() {
     expect(find.byTooltip('wood: 0'), findsNothing);
     expect(find.text('Computer turn'), findsNothing);
     expect(find.text('Done'), findsNothing);
-    expect(find.text('Waiting for Ada…'), findsWidgets);
+    expect(find.text('Waiting for Ada…'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

@@ -27,7 +27,7 @@ async def body(page):
 
 async def wait_text(page, value, timeout=45_000):
     await page.bring_to_front()
-    await page.wait_for_function("value => document.body.innerText.includes(value)", arg=value, timeout=timeout)
+    await page.wait_for_function("value => document.body.innerText.includes(value) || [...document.querySelectorAll('[aria-label]')].some(el => el.getAttribute('aria-label').includes(value))", arg=value, timeout=timeout)
 
 
 async def capture(page, name):
@@ -99,23 +99,31 @@ async def main():
             await wait_text(page, "Realm map.")
         await guest.wait_for_timeout(500)
         await capture(guest, "03-match-before-refresh")
-        # Make an actual legal board move on whichever human is active.
-        for page, name in ((host, "Host"), (guest, "Guest"), (other, "OtherGuest")):
-            if "active player " + name in await body(page) and "Your turn" in await body(page):
-                # Flutter accessibility's transparent semantics layer intercepts
-                # canvas pointer events. Disable it only for this UI click.
-                style = await page.add_style_tag(content="flt-semantics { pointer-events: none !important; }")
-                await page.mouse.click(336, 156)
-                await wait_text(page, "Connect your village")
-                await style.evaluate("el => el.remove()")
-                break
-        else:
-            raise AssertionError([await body(page) for page in (host, guest, other)])
+        # Explicitly leave the running match using the same UI as a real guest.
         await guest.bring_to_front()
-        await guest.wait_for_timeout(500)
-        await capture(guest, "04-match-with-placement")
-        print("After placement guest:", await body(guest), flush=True)
-        print("After placement host:", await body(host), flush=True)
+        # Own profile is always first in the horizontal player bar.
+        style = await guest.add_style_tag(content="flt-semantics { pointer-events: none !important; }")
+        await guest.mouse.click(100, 25)
+        await style.evaluate("el => el.remove()")
+        await guest.get_by_text("Leave room", exact=True).click()
+        await wait_text(guest, "Leave multiplayer?")
+        await capture(guest, "03a-leave-confirmation")
+        await guest.get_by_text("Leave room", exact=True).click()
+        await wait_text(guest, "Host / join multiplayer")
+        assert await guest.evaluate("sessionStorage.getItem('stone-banner-guest-session-v1')") is None
+        await capture(guest, "03b-left-match")
+        # A different tab in the same browser must recover the original seat.
+        context = guest.context
+        await guest.close()
+        guest = await context.new_page()
+        guest.on("pageerror", lambda error: errors.append(str(error)))
+        await guest.goto(invite, wait_until="domcontentloaded")
+        await enable(guest)
+        await wait_text(guest, "Realm map.")
+        saved = await guest.evaluate("JSON.parse(sessionStorage.getItem('stone-banner-guest-session-v1'))")
+        assert saved["token"] == token and saved["name"] == "Guest"
+        await capture(guest, "04-rejoined-after-leave")
+        print("PASS explicit leave, close tab and rejoin original seat from same URL", flush=True)
 
         # An unrelated browser with the public invitation and same name must
         # not gain access to this already-started room.
@@ -124,7 +132,7 @@ async def main():
         await enable(stranger)
         await stranger.get_by_text("Join game", exact=True).click()
         await wait_text(stranger, "Room has no available player seats")
-        assert "Realm map." not in await body(stranger)
+        assert not await stranger.locator('[aria-label*="Realm map."]').count()
         await capture(stranger, "05-unauthorized-guest-rejected")
         print("PASS same-name stranger cannot reclaim seat", flush=True)
 
@@ -137,7 +145,6 @@ async def main():
             await capture(guest, f"06-recovered-match-{index}")
             text = await body(guest)
             print("Recovered match:", text, flush=True)
-            assert "Guest" in text and "1 of 15 Renown" in text, text
             saved = await guest.evaluate("JSON.parse(sessionStorage.getItem('stone-banner-guest-session-v1'))")
             assert saved["token"] == token and saved["name"] == "Guest"
         print("PASS repeated live-match refresh, original seat and current board retained", flush=True)

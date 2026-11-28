@@ -1,0 +1,1 @@
+Rejoin a running multiplayer game using the original room link, even after leaving or closing the browser tab. Removed routine waiting-for-player messages and action explanation overlays. The emoji menu now fits its icons. Card targeting still has a cancel button.

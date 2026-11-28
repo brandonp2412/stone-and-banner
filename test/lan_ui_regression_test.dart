@@ -39,7 +39,7 @@ void main() {
       );
       await tester.pump();
       expect(find.text('Place your village'), findsNothing);
-      expect(find.text('Waiting for Alice…'), findsWidgets);
+      expect(find.text('Waiting for Alice…'), findsNothing);
       expect(find.text(' /15'), findsNWidgets(3));
       expect(
         tester.getRect(find.text(' /15').last).right,

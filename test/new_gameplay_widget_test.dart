@@ -138,7 +138,7 @@ void main() {
     await tester.tap(find.text('Choose on map'));
     await tester.pump(const Duration(milliseconds: 250));
     expect(
-      find.byKey(const ValueKey('choose-card-target-on-map')),
+      find.byKey(const ValueKey('cancel-card-map-target')),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
@@ -221,7 +221,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await tester.tap(find.text('Choose on map'));
     await tester.pump(const Duration(milliseconds: 250));
-    final target = find.byKey(const ValueKey('choose-card-target-on-map'));
+    final target = find.byKey(const ValueKey('cancel-card-map-target'));
     expect(target, findsOneWidget);
     state = MatchEngine.apply(
       state,

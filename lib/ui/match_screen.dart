@@ -195,13 +195,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   List<PlayStrategyCard> _mapCardOptions = const [];
   bool get _choosingCardTarget =>
       _mapCard != null && _mapCardOptions.isNotEmpty;
-  String get _mapCardTargetMessage =>
-      '${_mapCard?.name ?? 'Card'}: tap a glowing '
-      '${_mapCardUsesRoads
-          ? 'road'
-          : _mapCardUsesTiles
-          ? 'hex'
-          : 'junction'}';
   bool get _mapCardUsesRoads => _mapCard?.power == CardPower.freeRoad;
   bool get _mapCardUsesTiles =>
       {CardPower.moveBandit, CardPower.massExhaust}.contains(_mapCard?.power);
@@ -294,9 +287,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   GameplayHint? get _activeGameplayHint {
     if (!_hintsLoaded ||
         !_hintsEnabled ||
-        // Fortification uses the normal highlighted board targets; a modal
-        // tutorial would intercept the very tap needed to place it.
-        (s.phase == MatchPhase.actions && move == _Move.fortify) ||
+        // Never interrupt board placement, tactical responses or other actions
+        // with explanatory overlays. General tab guidance remains optional.
+        s.tactical != null ||
+        s.phase != MatchPhase.actions ||
+        move != _Move.inspect ||
         // Multiplayer instruction overlays can consume a timed turn. Players
         // can still consult the rulebook without blocking each other's game.
         widget.online ||
@@ -304,43 +299,25 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _dismissedHintContext == _hintContext) {
       return null;
     }
-    String? id;
-    if (s.tactical != null) {
-      if (s.tactical!.responder != viewerSeat) return null;
-      id = 'response_${s.tactical!.kind.name}';
-    } else {
-      if (s.active != viewerSeat) return null;
-      id = switch (s.phase) {
-        MatchPhase.setupVillage =>
-          s.setupStep < s.players.length ? 'setupVillage' : 'setupTown',
-        MatchPhase.setupRoad => 'setupRoad',
-        MatchPhase.roll => 'roll',
-        MatchPhase.bandit => 'bandit',
-        MatchPhase.invasion => 'invasion',
-        MatchPhase.finished => null,
-        MatchPhase.actions =>
-          move != _Move.inspect
-              ? move.name
-              : switch (_tab) {
-                  1 => 'trade',
-                  2 => 'cards',
-                  3 => 'realm',
-                  _ =>
-                    !_seenHints.contains('town') &&
-                            s.players[viewerSeat].developments.values.every(
-                              (level) => level == 0,
-                            ) &&
-                            s.sites.values.any(
-                              (site) =>
-                                  site.owner == viewerSeat &&
-                                  site.structure != Structure.village,
-                            )
-                        ? 'town'
-                        : 'actions',
-                },
-      };
-    }
-    return id == null || _seenHints.contains(id) ? null : gameplayHints[id];
+    if (s.active != viewerSeat) return null;
+    final id = switch (_tab) {
+      1 => 'trade',
+      2 => 'cards',
+      3 => 'realm',
+      _ =>
+        !_seenHints.contains('town') &&
+                s.players[viewerSeat].developments.values.every(
+                  (level) => level == 0,
+                ) &&
+                s.sites.values.any(
+                  (site) =>
+                      site.owner == viewerSeat &&
+                      site.structure != Structure.village,
+                )
+            ? 'town'
+            : 'actions',
+    };
+    return _seenHints.contains(id) ? null : gameplayHints[id];
   }
 
   Future<void> _dismissGameplayHint(GameplayHint hint) async {
@@ -2076,7 +2053,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   String get _instruction =>
       widget.online && widget.observing && s.phase != MatchPhase.finished
-      ? 'Waiting for players'
+      ? ''
       : s.pendingDiscards.isNotEmpty
       ? 'Discard resources'
       : s.tactical != null
@@ -2110,10 +2087,20 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           },
         };
 
+  String? get _waitingFeedback {
+    final message = widget.waitingMessage;
+    if (message == null ||
+        (message.startsWith('Waiting for ') &&
+            !message.startsWith('Waiting for the host to confirm'))) {
+      return null;
+    }
+    return message;
+  }
+
   String get _hint => widget.fastForwardingBots && !isCompactLandscape(context)
       ? 'Fast-forwarding bots…'
       : widget.online && widget.observing && s.phase != MatchPhase.finished
-      ? widget.waitingMessage ?? ''
+      ? _waitingFeedback ?? ''
       : s.pendingDiscards.isNotEmpty
       ? 'Finish discarding before moving the Bandit'
       : s.tactical != null
@@ -2457,53 +2444,16 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               ),
             if (_choosingCardTarget)
               Positioned(
-                top: MediaQuery.paddingOf(context).top + (mobile ? 94 : 65),
-                left: 12,
-                right: 12,
-                child: Center(
-                  child: Card(
-                    key: const ValueKey('choose-card-target-on-map'),
-                    color: gameColor(context, const Color(0xff584322)),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      side: BorderSide(
-                        color: gameColor(context, const Color(0xffffe092)),
-                        width: 2,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.place_rounded,
-                            color: gameColor(context, const Color(0xffffe092)),
-                          ),
-                          const SizedBox(width: 7),
-                          Flexible(
-                            child: Text(
-                              _mapCardTargetMessage,
-                              maxLines: 2,
-                              style: TextStyle(fontWeight: FontWeight.w800),
-                            ),
-                          ),
-                          IconButton(
-                            key: const ValueKey('cancel-card-map-target'),
-                            tooltip: 'Cancel card target',
-                            onPressed: () => setState(() {
-                              _mapCard = null;
-                              _mapCardOptions = const [];
-                            }),
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+                top: MediaQuery.paddingOf(context).top + 94,
+                right: 6,
+                child: IconButton(
+                  key: const ValueKey('cancel-card-map-target'),
+                  tooltip: 'Cancel card target',
+                  onPressed: () => setState(() {
+                    _mapCard = null;
+                    _mapCardOptions = const [];
+                  }),
+                  icon: const Icon(Icons.close),
                 ),
               ),
             if (_unseenCard && mobile && _mobilePage == null)
@@ -3033,8 +2983,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             child: Stack(
               children: [
                 Positioned.fill(child: _map(mobileFullscreen: true)),
-                if (widget.online &&
-                    (widget.waitingMessage?.isNotEmpty ?? false))
+                if (widget.online && (_waitingFeedback?.isNotEmpty ?? false))
                   Positioned(
                     right: 12,
                     bottom: 16,
@@ -3049,7 +2998,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Text(
-                          widget.waitingMessage!,
+                          _waitingFeedback!,
                           style: TextStyle(
                             fontSize: 12,
                             color: gameColor(context, const Color(0xffdce8e9)),
@@ -3197,6 +3146,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   Widget _emoteButton() => PopupMenuButton<String>(
     tooltip: 'React',
+    constraints: const BoxConstraints.tightFor(width: 48),
+    menuPadding: const EdgeInsets.symmetric(vertical: 4),
     icon: const Text('🙂', style: TextStyle(fontSize: 22)),
     onSelected: (emoji) {
       if (widget.online && widget.onEmote != null) {
@@ -3210,7 +3161,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     },
     itemBuilder: (context) => [
       for (final emoji in ['👋', '😄', '😤', '😏', '👏', '🤝'])
-        PopupMenuItem(value: emoji, child: GameEmoteIcon(emoji, size: 24)),
+        PopupMenuItem(
+          value: emoji,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Center(child: GameEmoteIcon(emoji, size: 24)),
+        ),
     ],
   );
 
@@ -4343,30 +4298,37 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   );
 
   Widget _waitingStatus() {
-    if (!widget.online) return const SizedBox.shrink();
+    if (!widget.online ||
+        (widget.observing &&
+            (_waitingFeedback?.isNotEmpty != true) &&
+            s.pendingDiscards.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            widget.observing ? 'Waiting for players' : 'Your turn',
-            style: TextStyle(
-              color: gameColor(context, const Color(0xffe5c183)),
+          if (!widget.observing)
+            Text(
+              'Your turn',
+              style: TextStyle(
+                color: gameColor(context, const Color(0xffe5c183)),
+              ),
             ),
-          ),
           Text(
             s.players[s.actingSeat].id,
             key: const ValueKey('acting-player-status'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          Text(
-            widget.waitingMessage ?? '',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12),
-          ),
+          if (_waitingFeedback?.isNotEmpty == true)
+            Text(
+              _waitingFeedback!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12),
+            ),
         ],
       ),
     );
