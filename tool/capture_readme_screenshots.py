@@ -15,7 +15,7 @@ import subprocess
 from urllib.parse import urlparse, unquote
 from pathlib import Path
 
-from patchright.async_api import async_playwright
+from patchright.async_api import async_playwright, expect
 from screenshot_status_bar import STATUS_BAR_HEIGHT, capture_with_status_bar
 
 
@@ -120,6 +120,7 @@ async def capture_profile(browser, args, replays, profile, theme):
         f"localStorage.setItem('flutter.themeMode', JSON.stringify('{theme}'));"
     )
     page = await context.new_page()
+    body = page.locator("body")
     compositor_context = await browser.new_context(viewport={"width": expected[0], "height": expected[1]}, device_scale_factor=1)
     compositor = await compositor_context.new_page()
     errors = []
@@ -197,22 +198,20 @@ async def capture_profile(browser, args, replays, profile, theme):
         await actions()
         await snap("05-build.png")
         await tab(3, 4)
-        await page.wait_for_timeout(600)
-        assert "Your realm" in await page.locator("body").inner_text(), await page.locator("body").inner_text()
+        await expect(body).to_contain_text("Your realm", use_inner_text=True, timeout=10000)
         await snap("03-realm.png")
         await tab(1, 4)
         await page.get_by_text("Player trade", exact=True).wait_for(timeout=10000)
         await snap("19-trade-market.png")
         await click_text(page, "Player trade")
-        await page.wait_for_timeout(600)
-        assert "Send offer" in await page.locator("body").inner_text(), await page.locator("body").inner_text()
+        await expect(body).to_contain_text("Send offer", use_inner_text=True, timeout=10000)
         await snap("02-trade.png")
         await click_text(page, "Bank")
         await snap("20-bank-trade.png")
         await load("cards")
         await actions()
         await tab(2, 4)
-        assert "Prospecting" in await page.locator("body").inner_text()
+        await expect(body).to_contain_text("Strategy hand", use_inner_text=True, timeout=10000)
         await snap("06-cards.png")
         await load("finished")
         await page.get_by_text("Play again", exact=True).wait_for(timeout=10000)
@@ -221,7 +220,7 @@ async def capture_profile(browser, args, replays, profile, theme):
             raise RuntimeError(f"Page errors in {category}/{theme}: {errors}")
     except Exception:
         await page.screenshot(path=f"/tmp/stone-capture-{category}-{theme}-error.png")
-        print(await page.locator("body").inner_text(), flush=True)
+        print(await body.inner_text(), flush=True)
         raise
     finally:
         await context.close()
