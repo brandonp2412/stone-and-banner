@@ -161,11 +161,12 @@ async def capture_profile(browser, args, replays, profile, theme):
         if width < 900:
             await click_text(page, "Actions")
 
-    async def tab(index, count=3):
-        # Flutter's custom tab row does not expose an accessible tap target.
-        left = 40 if width < 900 else width - 320
-        y = 25 if width < 900 else 79
-        await page.mouse.click(left + (width - left) * (index + .5) / count, y)
+    async def tab(label):
+        # Native TabBar exposes semantic tab targets, including duplicated labels
+        # from the tooltip and visible text. Do not guess tab count or coordinates.
+        target = page.get_by_role("tab", name=re.compile(rf"^{label}(?: {label})?$"))
+        await target.click(timeout=15000)
+        await page.mouse.move(0, 0)
         await page.wait_for_timeout(350)
 
     try:
@@ -197,10 +198,10 @@ async def capture_profile(browser, args, replays, profile, theme):
         await snap("01-board.png")
         await actions()
         await snap("05-build.png")
-        await tab(3, 4)
-        await expect(body).to_contain_text("Your realm", use_inner_text=True, timeout=10000)
+        await tab("Realm")
+        await expect(body).to_contain_text("Town Developments", use_inner_text=True, timeout=10000)
         await snap("03-realm.png")
-        await tab(1, 4)
+        await tab("Trade")
         await page.get_by_text("Player trade", exact=True).wait_for(timeout=10000)
         await snap("19-trade-market.png")
         await click_text(page, "Player trade")
@@ -210,7 +211,7 @@ async def capture_profile(browser, args, replays, profile, theme):
         await snap("20-bank-trade.png")
         await load("cards")
         await actions()
-        await tab(2, 4)
+        await tab("Cards")
         await expect(body).to_contain_text("Strategy hand", use_inner_text=True, timeout=10000)
         await snap("06-cards.png")
         await load("finished")
