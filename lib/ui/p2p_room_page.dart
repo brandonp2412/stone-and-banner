@@ -329,6 +329,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     );
     _leavePromptOpen = false;
     if (!mounted || leave != true) return;
+    if (!room.isHost) room.leaveGuestSession();
     if (widget.onExitToHome != null) {
       _exitRoom();
       return;

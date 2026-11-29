@@ -83,6 +83,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
         // Do not interrupt navigation if storage finishes loading late.
         if (replay != null &&
             page == Page.home &&
+            !_friends.roomActive &&
             P2pTransport.initialLink() == null &&
             P2pTransport.recoverableGuest() == null) {
           resume(automatic: true);

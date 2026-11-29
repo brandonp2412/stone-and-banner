@@ -2,7 +2,7 @@ part of 'p2p_room.dart';
 
 extension _P2pRoomMessages on P2pRoom {
   void _onEvent(String peer, String type, String raw) {
-    if (_disposed) return;
+    if (_disposed || (!isHost && peer != guestPeer)) return;
     if (type != 'message') {
       _recordDiagnostic(
         'transport event $type: ${type == 'ice' || type == 'diagnostic' || type == 'error' ? P2pRoom._redact(raw) : ''}',
@@ -38,12 +38,16 @@ extension _P2pRoomMessages on P2pRoom {
           final wasConnected = connected;
           connected = false;
           pending = false;
-          if (wasConnected) {
+          if (wasConnected && !_guestLeaving) {
             message = null;
             // Run after the transport finishes delivering this close event.
             scheduleMicrotask(reconnectGuest);
-          } else if (_guestToken != null) {
+            _retryGuest();
+          } else if (_guestToken != null &&
+              message != 'Invalid seat credential.' &&
+              message != 'Room has no available player seats.') {
             message ??= 'Could not reconnect to your room.';
+            _retryGuest();
           }
         }
       case 'error':
@@ -112,9 +116,16 @@ extension _P2pRoomMessages on P2pRoom {
           _rejectGuest(peer, 'Invalid seat credential.');
           return;
         }
-        if (msg['reconnect'] == true && _peerSeats.containsValue(number)) {
-          _rejectGuest(peer, P2pRoom._seatStillConnected);
-          return;
+        // Tell a still-live old document to stop attempting reconnection.
+        // Only possession of the original seat token permits replacement.
+        for (final old in _peerSeats.keys.where(
+          (p) => _peerSeats[p] == number,
+        )) {
+          try {
+            _send(old, {'op': 'replaced'});
+          } on Object {
+            // The host may not have received the old channel's close yet.
+          }
         }
         // Invalidate the previous channel before closing it: a late close
         // must not mark the newly authenticated seat disconnected.
@@ -152,6 +163,7 @@ extension _P2pRoomMessages on P2pRoom {
         'room': room.id,
         'seat': number,
         'token': room.seats[number].token,
+        if (_signallingKey != null) 'roomKey': _signallingKey,
       });
       _broadcast();
       _schedule();
@@ -219,6 +231,10 @@ extension _P2pRoomMessages on P2pRoom {
 
   void _guestMessage(Map<String, dynamic> msg) {
     switch (msg['op']) {
+      case 'replaced':
+        _guestLeaving = true;
+        _guestRetry?.cancel();
+        message = 'Your seat was reconnected in another tab.';
       case 'emote':
         final from = msg['seat'];
         final emoji = msg['emoji'];
@@ -227,7 +243,16 @@ extension _P2pRoomMessages on P2pRoom {
         if (msg['room'] != roomId || msg['seat'] is! int) return;
         seat = msg['seat'] as int;
         connected = true;
+        _guestRetry?.cancel();
+        _guestRetry = null;
+        _guestRetryFailures = 0;
         message = null;
+        final recoveryKey = msg['roomKey'];
+        if (_guestRoomKey == null &&
+            recoveryKey is String &&
+            RegExp(r'^[a-f0-9]{32}$').hasMatch(recoveryKey)) {
+          _guestRoomKey = recoveryKey;
+        }
         if (msg['token'] case final String token) {
           _guestToken = token;
           unawaited(_saveGuestSeat(roomId!, token));

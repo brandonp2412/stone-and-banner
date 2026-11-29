@@ -79,6 +79,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   void _updateView(VoidCallback update) => setState(update);
 
   bool _dismissedInitialP2pLink = false;
+  late final bool _hasInitialP2pLink = P2pTransport.initialLink() != null;
   static const _setupKey = 'stone_banner_setup_v1';
   bool _setupEdited = false;
   bool _restoringSetup = false;
@@ -209,6 +210,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     if (mounted &&
         _canRun &&
         page == Page.board &&
+        !_friends.roomActive &&
         !handoff &&
         aiError == null &&
         aiActing &&
@@ -765,10 +767,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         ),
       ),
       themeMode: themeMode,
-      home:
-          kIsWeb &&
-              !_dismissedInitialP2pLink &&
-              P2pTransport.initialLink() != null
+      home: kIsWeb && !_dismissedInitialP2pLink && _hasInitialP2pLink
           ? P2pRoomPage(
               friends: _friends,
               onExitToHome: () =>

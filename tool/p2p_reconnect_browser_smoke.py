@@ -6,6 +6,7 @@ Uses separate fresh browser profiles; does not touch player saves.
 """
 import asyncio
 import os
+import math
 from pathlib import Path
 
 from patchright.async_api import async_playwright
@@ -99,6 +100,68 @@ async def main():
             await wait_text(page, "Realm map.")
         await guest.wait_for_timeout(500)
         await capture(guest, "03-match-before-refresh")
+        # Drive actual board gestures through setup (no state injection).
+        async def instruction(page):
+            return await page.locator('[aria-label^="Realm map."]').first.get_attribute('aria-label') or ''
+
+        async def tap_board(page, x, y):
+            await page.bring_to_front()
+            style = await page.add_style_tag(content="flt-semantics { pointer-events: none !important; }")
+            await page.mouse.click(x, y)
+            await style.evaluate("el => el.remove()")
+            await page.wait_for_timeout(250)
+
+        async def vertices(page):
+            b = await page.locator('[aria-label^="Realm map."]').first.bounding_box()
+            w, h = b['width'], b['height']
+            hf = 1.28 + .2 * max(0, min(1, w/h - 2))
+            vf = .72
+            radius = min(w / (9.2 * hf), max(1, h - 28) / (8 * vf))
+            cx, cy = b['x'] + w/2, b['y'] + h/2
+            pts = set()
+            for r in range(-2, 3):
+                for q in range(-2, 3):
+                    if abs(q+r) > 2: continue
+                    for k in range(6):
+                        a = math.pi / 6 + k * math.pi / 3
+                        x = cx + (math.sqrt(3)*(q+r/2) + math.cos(a)) * radius * hf
+                        y = cy + (1.5*r + math.sin(a)) * radius * vf
+                        pts.add((round(x), round(y)))
+            return sorted(pts, key=lambda xy: (xy[1], xy[0]))
+
+        recovered_second_road = False
+        for step in range(6):
+            active = None
+            for _ in range(30):
+                for page in (host, guest, other):
+                    if 'Place your village' in await instruction(page) or 'Place your town' in await instruction(page):
+                        active = page
+                        break
+                if active: break
+                await host.wait_for_timeout(100)
+            assert active is not None, 'No active setup player'
+            before = await instruction(active)
+            for point in await vertices(active):
+                await tap_board(active, *point)
+                if 'Connect your' in await instruction(active): break
+            else: raise AssertionError('Could not place setup settlement through board gestures')
+            if active is guest and 'Connect your town' in await instruction(guest):
+                await capture(guest, '03-second-road-before-loss')
+                await guest.evaluate('sessionStorage.clear()')
+                await guest.reload(wait_until='domcontentloaded')
+                await enable(guest)
+                await wait_text(guest, 'Connect your town')
+                assert await guest.evaluate("JSON.parse(sessionStorage.getItem('stone-banner-guest-session-v1')).token") == token
+                await capture(guest, '03-second-road-restored')
+                recovered_second_road = True
+            await tap_board(active, *point)
+            for _ in range(20):
+                if 'Connect your' not in await instruction(active): break
+                await active.wait_for_timeout(100)
+            else: raise AssertionError('Could not place starting road')
+            print('PASS setup placement', step + 1, before, flush=True)
+        assert recovered_second_road, 'Guest second-road recovery not exercised'
+        print('PASS guest recovered during second road and completed setup', flush=True)
         # Explicitly leave the running match using the same UI as a real guest.
         await guest.bring_to_front()
         # Own profile is always first in the horizontal player bar.
@@ -135,6 +198,15 @@ async def main():
         assert not await stranger.locator('[aria-label*="Realm map."]').count()
         await capture(stranger, "05-unauthorized-guest-rejected")
         print("PASS same-name stranger cannot reclaim seat", flush=True)
+
+        # Simulate mobile tab-storage eviction during a live match.
+        await guest.evaluate("sessionStorage.clear()")
+        await guest.reload(wait_until="domcontentloaded")
+        await enable(guest)
+        await wait_text(guest, "Realm map.")
+        assert await guest.evaluate("JSON.parse(sessionStorage.getItem('stone-banner-guest-session-v1')).token") == token
+        await capture(guest, "05a-recovered-after-storage-loss")
+        print("PASS live match recovered after tab storage loss", flush=True)
 
         # Repeated refreshes retain identity, score and authoritative state.
         for index in range(2):

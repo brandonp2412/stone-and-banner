@@ -19,6 +19,7 @@
   }
   function rememberGuestSession(key, name, token) {
     const value = JSON.stringify({key, name, token});
+    if (!validGuest({key, name, token})) return;
     try { sessionStorage.setItem(guestSessionKey, value); } catch (_) {}
     try {
       localStorage.setItem(roomCredentialKey(key), value);
@@ -50,7 +51,12 @@
       history.replaceState(history.state, "", location.pathname + location.search);
     }
   }
-  const savedGuest = guestSession();
+  // iOS may discard sessionStorage when restoring a suspended tab. The
+  // durable active-room marker is cleared only on an explicit leave.
+  const navigationType = typeof performance === "undefined" ? null :
+    performance.getEntriesByType("navigation")[0]?.type;
+  const savedGuest = guestSession() ||
+    (["reload", "back_forward"].includes(navigationType) ? recoverableGuest() : null);
   let initialLink = location.hash.startsWith("#p2p=") ? location.href :
     savedGuest ? location.origin + location.pathname + location.search + "#p2p=" +
       btoa(JSON.stringify({v: 2, type: "room", key: savedGuest.key}))
@@ -114,17 +120,25 @@
   window.addEventListener("hashchange", (event) => {
     if (!location.hash.startsWith("#p2p=")) return;
     const link = location.href;
-    let type;
+    let type, key;
     try {
       const encoded = location.hash.substring("#p2p=".length);
       const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
-      type = JSON.parse(atob(base64))?.type;
+      const payload = JSON.parse(atob(base64));
+      type = payload?.type;
+      key = payload?.key;
       if (type !== "offer" && type !== "answer" && type !== "room") return;
     } catch (_) {
       return;
     }
     event?.stopImmediatePropagation?.();
     if (!hosting) {
+      // A repeated invite to the already-active room must not reload the
+      // guest document and destroy its live data channel.
+      if (type === "room" && key === guestSession()?.key && peers.size > 0) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+        return;
+      }
       // Opening a link into an already-open home/guest document is a same-page
       // navigation. Reload so initialLink captures it and Flutter opens P2P.
       location.reload();

@@ -200,6 +200,38 @@ class P2pRoom extends ChangeNotifier {
   Duration _turnAllowance = const Duration(seconds: 150);
   String _guestName = 'Player';
   String? _guestRoomKey, _guestToken;
+  Timer? _guestRetry;
+  int _guestRetryFailures = 0;
+  bool _guestLeaving = false;
+
+  void leaveGuestSession() {
+    _guestLeaving = true;
+    _guestRetry?.cancel();
+    P2pTransport.clearGuestSession(_guestRoomKey);
+  }
+
+  void _retryGuest() {
+    if (_disposed ||
+        _guestLeaving ||
+        isHost ||
+        connected ||
+        _guestRoomKey == null ||
+        _guestToken == null ||
+        _guestRetry?.isActive == true) {
+      return;
+    }
+    final seconds = (1 << _guestRetryFailures.clamp(0, 4)).clamp(1, 16);
+    _guestRetryFailures++;
+    _guestRetry = Timer(Duration(seconds: seconds), () {
+      _guestRetry = null;
+      if (canReconnectGuest) {
+        unawaited(reconnectGuest());
+      } else {
+        _retryGuest();
+      }
+    });
+  }
+
   bool _disposed = false;
 
   bool isHost = false, connected = false, pending = false, preparing = false;
@@ -249,6 +281,8 @@ class P2pRoom extends ChangeNotifier {
         'waitingForResponse':
             isHost && _invited.any((id) => !_answered.contains(id)),
         'guestAnswerGenerated': answerLink != null,
+        'hasSeatCredential': _guestToken != null,
+        'hasRecoveryRoomKey': _guestRoomKey != null,
         'activePeerConnections': ids.length,
         'successfulPeerChannels': _open.length,
         'seatsConnected': connectedPlayers.where((value) => value).length,
@@ -477,6 +511,7 @@ class P2pRoom extends ChangeNotifier {
 
   bool get canReconnectGuest =>
       !_disposed &&
+      !_guestLeaving &&
       !isHost &&
       !connected &&
       !preparing &&
@@ -486,6 +521,8 @@ class P2pRoom extends ChangeNotifier {
 
   Future<void> reconnectGuest() async {
     if (!canReconnectGuest) return;
+    _guestRetry?.cancel();
+    _guestRetry = null;
     final oldPeer = guestPeer;
     guestPeer = null;
     if (oldPeer != null) {
@@ -500,8 +537,9 @@ class P2pRoom extends ChangeNotifier {
       await joinByRoomLink(_guestName, _guestRoomKey!);
     } on Object {
       if (_disposed) return;
-      message = 'Could not reconnect to your room. Try again when the host is online.';
+      message = 'Could not reconnect to your room. Retrying automatically.';
       notifyListeners();
+      _retryGuest();
     }
   }
 
@@ -708,6 +746,8 @@ class P2pRoom extends ChangeNotifier {
       'op': 'hello',
       'name': _guestName,
       if (_friendId != null) 'friendId': _friendId,
+      if (_guestToken != null) 'token': _guestToken,
+      if (seat != null) 'reconnect': true,
     });
     notifyListeners();
   }
@@ -862,6 +902,7 @@ class P2pRoom extends ChangeNotifier {
     _botRecoveryTimer?.cancel();
     _botTradeGraceTimer?.cancel();
     _signallingRetry?.cancel();
+    _guestRetry?.cancel();
     if (isHost) P2pTransport.setHosting(false);
     unawaited(_signalling?.dispose());
     _rtc.dispose();

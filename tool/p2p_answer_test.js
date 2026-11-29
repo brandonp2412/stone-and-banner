@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const bridgeSource = fs.readFileSync(path.join(__dirname, '../web/p2p.js'), 'utf8');
 
-function makeBrowser(bus, local = new Map(), session = new Map()) {
+function makeBrowser(bus, local = new Map(), session = new Map(), navigationType = "navigate") {
   const listeners = new Map();
   const location = {
     origin: 'https://brandonp2412.github.io',
@@ -50,6 +50,7 @@ function makeBrowser(bus, local = new Map(), session = new Map()) {
   const intervals = new Map();
   const context = {
     window: browser, location, history, BroadcastChannel: Channel,
+    performance: {getEntriesByType: () => [{type: navigationType}]},
     crypto: {randomUUID: () => 'receipt-' + Math.random()},
     sessionStorage: {getItem: k => session.get(k) ?? null, setItem: (k,v) => session.set(k,v), removeItem: k => session.delete(k)},
     localStorage: {getItem: k => local.get(k) ?? null, setItem: (k,v) => local.set(k,v), removeItem: k => local.delete(k)},
@@ -167,4 +168,19 @@ test('beforeunload prompts only while a match is active', () => {
   guest.api.trackActiveMatch(false);
   unload();
   assert.equal(prompted, 1);
+});
+
+
+test('reloading after iOS discards tab storage restores the durable room', () => {
+  const bus = new Set(), local = new Map();
+  const key = 'a'.repeat(32), token = 'b'.repeat(64);
+  const guest = makeBrowser(bus, local);
+  guest.api.rememberGuestSession(key, 'Tyla', token);
+  const restored = makeBrowser(bus, local, new Map(), 'reload');
+  const link = restored.api.initialLink();
+  assert.ok(link);
+  assert.deepEqual(JSON.parse(Buffer.from(link.split('#p2p=')[1], 'base64url')), {v:2,type:'room',key});
+  assert.equal(JSON.parse(restored.api.guestSession(key)).token, token);
+  restored.api.clearGuestSession(key);
+  assert.equal(makeBrowser(bus, local, new Map(), 'reload').api.initialLink(), null);
 });
