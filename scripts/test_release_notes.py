@@ -9,7 +9,7 @@ class ReleaseNotesTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             source = root / "source.txt"
-            source.write_text("Fixed reminders after restarting your phone.\n", encoding="utf-8")
+            source.write_text("- Fixed reminders after restarting your phone.\n- Improved the settings screen.\n", encoding="utf-8")
             paths = [root / "github.txt", root / "store" / "default.txt"]
             with patch("sys.argv", ["release_notes.py", str(source), *map(str, paths)]):
                 self.assertEqual(release_notes.main(), 0)
@@ -17,13 +17,20 @@ class ReleaseNotesTests(unittest.TestCase):
                 self.assertEqual(path.read_bytes(), source.read_bytes())
 
     def test_rejects_missing_or_bad_notes(self):
-        for notes in ["", " ", "Bug fixes and improvements", "fix(android): do something", "• chore: cleanup", "x"*501, "😀"*251]:
+        for notes in ["", " ", "- Bug fixes and improvements", "- fix(android): do something", "- chore: cleanup", "- "+"x"*499, "- "+"😀"*250]:
             with self.subTest(notes=notes[:30]):
                 with self.assertRaises(ValueError):
                     release_notes.validate(notes)
 
+    def test_requires_markdown_bullets(self):
+        for notes in ["A paragraph.", "• A bullet", "* A bullet", "-No space", "- ", "- First\nSecond", "- First\n\n- Second", "- First\n  - Nested", "- - Nested"]:
+            with self.subTest(notes=notes):
+                with self.assertRaises(ValueError):
+                    release_notes.validate(notes)
+        self.assertEqual(release_notes.validate("- First\n- Second"), "- First\n- Second\n")
+
     def test_accepts_500_character_limit(self):
-        self.assertEqual(len(release_notes.validate("x"*500).strip()), 500)
+        self.assertEqual(len(release_notes.validate("- "+"x"*498).strip()), 500)
 
 if __name__ == "__main__":
     unittest.main()

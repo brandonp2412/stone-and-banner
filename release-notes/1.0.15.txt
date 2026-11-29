@@ -1,1 +1,6 @@
-See clearer lobby join notifications and more expressive emotes, now shown centrally and available on victory and defeat screens. Browse illustrated rules and realm upgrades with terrain artwork. Tap a match in history to review its board directly. Portrait navigation is more consistent. Android update packages are checked for compatibility with existing installations.
+- Clearer lobby join notifications.
+- More expressive emotes, shown centrally and available on victory and defeat screens.
+- Illustrated rules and terrain artwork for realm upgrades.
+- Tap a match in history to review its board directly.
+- More consistent portrait navigation.
+- Android update packages are checked for compatibility with existing installations.

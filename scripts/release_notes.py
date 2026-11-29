@@ -5,10 +5,13 @@ import re
 import sys
 
 def validate(text):
-    text = text.strip()
+    text = text.strip("\r\n")
     if not text or len(text.encode("utf-16-le")) // 2 > 500:
         raise ValueError("Write 1–500 characters of user-facing release notes.")
-    if text.casefold().strip(" •.-") in {"bug fixes and improvements", "maintenance and internal changes", "release notes", "tbd", "todo"}:
+    lines = text.splitlines()
+    if any(not re.fullmatch(r"- \S.*", line) or re.match(r"^- [-*+]\s", line) for line in lines):
+        raise ValueError("Use one Markdown bullet (- followed by a space) per line.")
+    if any(line[2:].casefold().strip(" •.-") in {"bug fixes and improvements", "maintenance and internal changes", "release notes", "tbd", "todo"} for line in lines):
         raise ValueError("Describe actual changes, not a placeholder.")
     if any(re.match(r"^\s*(?:[-•]\s*)?(?:feat|fix|chore|ci|refactor|test|docs|build|perf|style)(?:\([^)]*\))?:", line, re.I) for line in text.splitlines()):
         raise ValueError("Rewrite commit subjects in plain English.")
