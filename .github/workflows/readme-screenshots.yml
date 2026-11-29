@@ -45,14 +45,23 @@ jobs:
         if: success()
         with:
           name: stone-and-banner-screenshots
-          path: fastlane/metadata/android/en-US/images/*Screenshots/*.png
+          path: |
+            fastlane/metadata/android/en-US/images/*Screenshots/*.png
+            fastlane/screenshots/*.png
           retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stone-and-banner-screenshot-gallery
+          path: build/screenshot-gallery
+          if-no-files-found: error
+          retention-days: 90
       - name: Commit updated screenshots to main
         if: github.ref == 'refs/heads/main'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- fastlane/metadata/android/en-US/images
+          git add -- fastlane/metadata/android/en-US/images fastlane/screenshots
           if git diff --cached --quiet; then exit 0; fi
           git fetch origin main
           if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
@@ -61,3 +70,83 @@ jobs:
           fi
           git commit -m "Refresh generated game screenshots"
           git push origin HEAD:main
+
+  publish-gallery:
+    needs: screenshots
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recover the published web game
+        id: released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release view --json tagName --jq .tagName)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          mkdir -p site "$RUNNER_TEMP/released-pages"
+          run_id=$(gh run list --workflow release.yml --branch "$tag" --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -n "$run_id" ] && gh run download "$run_id" --name github-pages --dir "$RUNNER_TEMP/released-pages"; then
+            tar -xf "$RUNNER_TEMP/released-pages/artifact.tar" -C site
+          fi
+          if [ -s site/index.html ] && [ -s site/flutter_bootstrap.js ]; then
+            echo "rebuild=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "rebuild=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.released.outputs.rebuild == 'true'
+        with:
+          ref: ${{ steps.released.outputs.tag }}
+          path: released-game
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        if: steps.released.outputs.rebuild == 'true'
+        with:
+          flutter-version: '3.47.6'
+          channel: stable
+          cache: true
+      - name: Rebuild only the released tag if necessary
+        if: steps.released.outputs.rebuild == 'true'
+        working-directory: released-game
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /stone-and-banner/
+          sed -i "s|p2p.js?v=5|p2p.js?v=$(git rev-parse HEAD)|" build/web/index.html
+          cp -a build/web/. ../site/
+      - name: Replace the gallery only
+        run: rm -rf site/screenshots
+      - uses: actions/download-artifact@v4
+        with:
+          name: stone-and-banner-screenshot-gallery
+          path: site/screenshots
+      - name: Validate game and gallery
+        run: |
+          test -s site/index.html
+          test -s site/flutter_bootstrap.js
+          test -s site/screenshots/index.html
+          for theme in dark light; do
+            for profile in phoneScreenshots phoneLandscape sevenInchScreenshots tenInchScreenshots desktop; do
+              test "$(find "site/screenshots/$theme/$profile" -name '*.png' | wc -l)" -eq 20
+            done
+          done
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Deploy gallery with the released game
+        id: deployment
+        uses: actions/deploy-pages@v4

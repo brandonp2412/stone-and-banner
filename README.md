@@ -10,6 +10,8 @@ Play offline against bots, pass and play, or play with friends over LAN or P2P. 
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-board.png" alt="Board" width="230"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-trade.png" alt="Trade" width="230"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-realm.png" alt="Realm" width="230">
 
+[View all screenshots — phone portrait and landscape, tablets and desktop](https://brandonp2412.github.io/stone-and-banner/screenshots/) · [Latest screenshot workflow artifacts](https://github.com/brandonp2412/stone-and-banner/actions/workflows/readme-screenshots.yml)
+
 ## Development
 
 ```sh
