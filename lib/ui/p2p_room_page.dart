@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'friends_page.dart';
 
 import '../engine/world_seed.dart';
+import '../engine/match.dart';
 import '../network/p2p_links.dart';
 import '../network/friends.dart';
 import '../network/p2p_room.dart';
@@ -125,6 +126,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       return;
     }
     if (!mounted || room.roomId != null) return;
+    room.setAutoSkipBots(prefs.getBool('onlineAutoSkipBots') ?? false);
     setState(() => _savedHost = prefs.getString(_hostCheckpointKey));
     final savedSeats = prefs.get(_hostSeatsKey);
     if (!_hostSeatsEdited &&
@@ -312,10 +314,38 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     Navigator.of(context).maybePop();
   }
 
+  bool get _showDisconnected =>
+      room.paused &&
+      room.game != null &&
+      room.game!.phase != MatchPhase.finished;
+
+  bool _inlineLeavePrompt = false;
+
+  void _setAutoSkipBots(bool value) {
+    room.setAutoSkipBots(value);
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool('onlineAutoSkipBots', value),
+      ),
+    );
+  }
+
+  String get _leaveMessage => !room.isHost
+      ? 'You can rejoin your seat from the room invitation.'
+      : room.game?.phase == MatchPhase.finished
+      ? 'Leaving closes the completed match.'
+      : room.started
+      ? 'Leaving pauses the match for everyone. You can resume it from Multiplayer.'
+      : 'Leaving closes the lobby for everyone.';
+
   Future<void> _requestLeave() async {
     if (_leavePromptOpen || _leaveApproved) return;
     if (room.roomId == null) {
       _exitRoom();
+      return;
+    }
+    if (_showDisconnected) {
+      setState(() => _inlineLeavePrompt = true);
       return;
     }
     _leavePromptOpen = true;
@@ -323,13 +353,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       context: context,
       builder: (dialogContext) => CompactAlertDialog(
         title: const Text('Leave multiplayer?'),
-        content: Text(
-          !room.isHost
-              ? 'You can rejoin your seat from the room invitation.'
-              : room.started
-              ? 'Leaving pauses the match for everyone. You can resume it from Multiplayer.'
-              : 'Leaving closes the lobby for everyone.',
-        ),
+        content: Text(_leaveMessage),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -344,6 +368,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     );
     _leavePromptOpen = false;
     if (!mounted || leave != true) return;
+    _confirmLeave();
+  }
+
+  void _confirmLeave() {
     _leaveApproved = true;
     _syncBrowserBack();
     if (!room.isHost) room.leaveGuestSession();
@@ -551,7 +579,15 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           viewingSeat: room.seat,
                           computerSeats: room.botSeats,
                           observing: !canPlayTurn,
-                          onFastForward: room.connected && room.botsActing
+                          autoSkipBots: room.autoSkipBots,
+                          onAutoSkipBotsChanged: room.isHost
+                              ? _setAutoSkipBots
+                              : null,
+                          fastForwardingBots: room.isHost && room.skippingBots,
+                          onFastForward:
+                              room.connected &&
+                                  room.botsActing &&
+                                  !(room.isHost && room.autoSkipBots)
                               ? room.fastForwardBots
                               : null,
                           tradeReplyAllowed: canReplyToTrade,
@@ -562,7 +598,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           networkEmoteSerial: room.emoteSerial,
                           onLeaveRoom: _requestLeave,
                         ),
-                        if (room.paused) ...[
+                        if (game.phase != MatchPhase.finished &&
+                            (_showDisconnected || _inlineLeavePrompt)) ...[
                           const Positioned.fill(
                             child: ModalBarrier(
                               dismissible: false,
@@ -571,46 +608,70 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           ),
                           Center(
                             child: BlockSemantics(
-                              child: CompactAlertDialog(
-                                title: const Text('Player disconnected'),
-                                content: Text(
-                                  multiplayerPauseMessage(
-                                    connected: room.connected,
-                                    players: room.players,
-                                    connectedPlayers: room.connectedPlayers,
-                                  ),
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: _requestLeave,
-                                    child: const Text('Leave room'),
-                                  ),
-                                  if (room.isHost && room.roomLink != null)
-                                    TextButton(
-                                      onPressed: () => Clipboard.setData(
-                                        ClipboardData(text: room.roomLink!),
+                              child: _inlineLeavePrompt
+                                  ? CompactAlertDialog(
+                                      title: const Text('Leave multiplayer?'),
+                                      content: Text(_leaveMessage),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => setState(
+                                            () => _inlineLeavePrompt = false,
+                                          ),
+                                          child: const Text('Stay in room'),
+                                        ),
+                                        FilledButton(
+                                          onPressed: _confirmLeave,
+                                          child: const Text('Leave room'),
+                                        ),
+                                      ],
+                                    )
+                                  : CompactAlertDialog(
+                                      title: const Text('Player disconnected'),
+                                      content: Text(
+                                        multiplayerPauseMessage(
+                                          connected: room.connected,
+                                          players: room.players,
+                                          connectedPlayers:
+                                              room.connectedPlayers,
+                                        ),
                                       ),
-                                      child: const Text('Copy room link'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: _requestLeave,
+                                          child: const Text('Leave room'),
+                                        ),
+                                        if (room.isHost &&
+                                            room.roomLink != null)
+                                          TextButton(
+                                            onPressed: () => Clipboard.setData(
+                                              ClipboardData(
+                                                text: room.roomLink!,
+                                              ),
+                                            ),
+                                            child: const Text('Copy room link'),
+                                          ),
+                                        if (room.isHost &&
+                                            room.roomLink == null)
+                                          TextButton(
+                                            onPressed: _showManualRecovery,
+                                            child: const Text(
+                                              'Reconnect a player',
+                                            ),
+                                          ),
+                                        if (room.canReconnectGuest)
+                                          TextButton(
+                                            onPressed: room.reconnectGuest,
+                                            child: const Text('Reconnect'),
+                                          ),
+                                        FilledButton.icon(
+                                          onPressed: _copyingDiagnostics
+                                              ? null
+                                              : _copyDiagnostics,
+                                          icon: const Icon(Icons.copy),
+                                          label: const Text('Copy diagnostics'),
+                                        ),
+                                      ],
                                     ),
-                                  if (room.isHost && room.roomLink == null)
-                                    TextButton(
-                                      onPressed: _showManualRecovery,
-                                      child: const Text('Reconnect a player'),
-                                    ),
-                                  if (room.canReconnectGuest)
-                                    TextButton(
-                                      onPressed: room.reconnectGuest,
-                                      child: const Text('Reconnect'),
-                                    ),
-                                  FilledButton.icon(
-                                    onPressed: _copyingDiagnostics
-                                        ? null
-                                        : _copyDiagnostics,
-                                    icon: const Icon(Icons.copy),
-                                    label: const Text('Copy diagnostics'),
-                                  ),
-                                ],
-                              ),
                             ),
                           ),
                         ],

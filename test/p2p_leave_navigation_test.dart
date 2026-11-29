@@ -1,3 +1,8 @@
+import 'dart:convert';
+
+import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/network/p2p_room.dart';
+import 'package:stone_and_banner/network/room_host.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,6 +27,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {5});
   });
+
+  testWidgets(
+    'disconnect confirmation replaces overlay and never covers results',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const MaterialApp(home: P2pRoomPage()));
+      await tester.pumpAndSettle();
+      final dynamic page = tester.state(find.byType(P2pRoomPage));
+      final P2pRoom room = page.room;
+      final hosted = HostedRoom('ABCD1234', 3, 123);
+      hosted.join('Host').connected = true;
+      hosted.join('Ben').connected = true;
+      hosted.join('Cora').connected = true;
+      hosted.start(0);
+      room.restoreHost(jsonEncode(hosted.toPrivateJson()));
+      await tester.pump();
+      expect(room.paused, isTrue);
+      expect(find.text('Player disconnected'), findsOneWidget);
+      final before = find.byType(ModalBarrier).evaluate().length;
+      await tester.tap(find.text('Leave room').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Player disconnected'), findsNothing);
+      expect(find.text('Leave multiplayer?'), findsOneWidget);
+      expect(find.byType(ModalBarrier).evaluate().length, before);
+      await tester.tap(find.text('Stay in room'));
+      await tester.pumpAndSettle();
+      expect(find.text('Player disconnected'), findsOneWidget);
+      room.replaceHostStateForTest(
+        (s) => s.copyWith(phase: MatchPhase.finished),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Player disconnected'), findsNothing);
+      expect(find.text('Leave multiplayer?'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('back navigation cannot silently terminate an active host room', (
     tester,

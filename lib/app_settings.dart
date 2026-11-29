@@ -107,6 +107,16 @@ extension _AppSettings on _StoneBannerAppState {
                 await prefs.setBool('pauseInBackground', value);
               },
             );
+            final skipBots = SwitchListTile(
+              dense: compact,
+              contentPadding: tilePadding,
+              title: const Text('Auto-skip bot moves'),
+              value: autoSkipBots,
+              onChanged: (value) {
+                _setAutoSkipBots(value);
+                refresh(() {});
+              },
+            );
             final delay = Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -167,6 +177,7 @@ extension _AppSettings on _StoneBannerAppState {
                                     child: ListView(
                                       children: [
                                         background,
+                                        skipBots,
                                         delay,
                                         const AppUpdateSettings(compact: true),
                                       ],
@@ -190,6 +201,7 @@ extension _AppSettings on _StoneBannerAppState {
                         icons,
                         appearance,
                         background,
+                        skipBots,
                         delay,
                         const AppUpdateSettings(compact: false),
                       ],

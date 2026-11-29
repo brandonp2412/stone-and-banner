@@ -11,6 +11,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
             orElse: () => ThemeMode.dark,
           );
           pauseInBackground = prefs.getBool("pauseInBackground") ?? true;
+          autoSkipBots = prefs.getBool('autoSkipBots') ?? false;
           aiDelaySeconds = prefs.getDouble("aiDelaySeconds") ?? 2.4;
           ai.delay = Duration(milliseconds: (aiDelaySeconds * 1000).round());
         });

@@ -40,6 +40,8 @@ class AiTurnCoordinator {
     skipDelay();
   }
 
+  void stopFastForward() => _fastForward = false;
+
   void skipDelay() =>
       _delayGate?.isCompleted == false ? _delayGate!.complete() : null;
 

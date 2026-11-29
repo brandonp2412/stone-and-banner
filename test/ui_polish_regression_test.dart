@@ -1,5 +1,3 @@
-import 'resource_label_finder.dart';
-
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';

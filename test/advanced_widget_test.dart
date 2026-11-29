@@ -70,7 +70,7 @@ void main() {
     await tester.tap(find.text('Realm'));
     await tester.pumpAndSettle();
     await show(ready.copyWith(phase: MatchPhase.roll));
-    expect(find.text('Your realm'), findsOneWidget);
+    expect(find.text('Town Developments'), findsOneWidget);
     expect(find.text('Road'), findsNothing);
   });
 
@@ -96,7 +96,7 @@ void main() {
     );
     await tester.tap(find.text('Actions'));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Your realm');
+    await scrollToAction(tester, 'Town Developments');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Town Developments'));
     expect(find.text('Town Developments'), findsOneWidget);

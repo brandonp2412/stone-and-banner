@@ -59,16 +59,16 @@ void main() {
       expect(find.textContaining('Strategy hand'), findsOneWidget);
       await tester.tap(find.text('Realm').first);
       await tester.pumpAndSettle();
-      expect(find.text('Your realm'), findsOneWidget);
+      expect(find.text('Your realm'), findsNothing);
       expect(find.text('Town Developments'), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('quick-innovation-development')),
+        find.widgetWithText(OutlinedButton, 'Develop innovation'),
         findsOneWidget,
       );
       expect(
         tester
-            .widget<FilledButton>(
-              find.byKey(const ValueKey('quick-innovation-development')),
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Develop innovation'),
             )
             .onPressed,
         isNull,

@@ -71,16 +71,9 @@ class TradeMarket extends StatelessWidget {
     final botsConsidering = outgoing.any(
       (offer) => computerSeats.any(offer.canRespond),
     );
-    final feedback = latestTradeFeedback(state, viewer: viewerSeat);
-    final lastVisibleResponse = state.events.reversed
-        .whereType<RespondTrade>()
-        .where(
-          (reply) =>
-              tradeFeedbackForResponse(state, reply, viewer: viewerSeat) !=
-              null,
-        )
-        .firstOrNull;
-    final acceptedTrade = lastVisibleResponse?.accept == true;
+    final history = onlyIncomingOfferId == null
+        ? recentTradeFeedback(state, viewer: viewerSeat)
+        : <({String message, bool accepted})>[];
     final compactLandscape =
         MediaQuery.sizeOf(context).width < 900 &&
         MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
@@ -184,44 +177,45 @@ class TradeMarket extends StatelessWidget {
           for (final offer in outgoing)
             _offerCard(context, offer, incoming: false, enabled: ownTurn),
         ],
-        if (onlyIncomingOfferId == null && feedback != null) ...[
+        if (history.isNotEmpty) ...[
           SizedBox(height: compactLandscape ? 7 : 14),
           Container(
             key: const ValueKey('trade-result'),
-            padding: EdgeInsets.all(compactLandscape ? 8 : 12),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: acceptedTrade
-                  ? gameColor(context, const Color(0xff153e36))
-                  : gameColor(context, ink),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: acceptedTrade
-                    ? gameColor(context, const Color(0xff6de0ae))
-                    : gameColor(context, border),
-                width: acceptedTrade ? 2 : 1,
-              ),
+              color: gameColor(context, ink),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: gameColor(context, border)),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  acceptedTrade
-                      ? Icons.celebration_rounded
-                      : Icons.receipt_long_outlined,
-                  color: acceptedTrade
-                      ? gameColor(context, const Color(0xff6de0ae))
-                      : gameColor(context, gold),
-                  size: 23,
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    feedback,
-                    style: TextStyle(
-                      color: gameColor(context, const Color(0xffdce8e9)),
-                      fontSize: 12,
-                    ),
+                _heading(context, 'RECENT TRADES', Icons.history),
+                for (final (index, entry) in history.indexed) ...[
+                  if (index > 0) const Divider(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        entry.accepted
+                            ? Icons.check_circle_outline
+                            : Icons.cancel_outlined,
+                        size: 17,
+                        color: gameColor(
+                          context,
+                          entry.accepted ? const Color(0xff6de0ae) : gold,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          entry.message,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
+                ],
               ],
             ),
           ),

@@ -68,13 +68,27 @@ int tradeProposerForEvent(MatchState state, int index) {
   return seat;
 }
 
-String? latestTradeFeedback(MatchState state, {int? viewer}) {
+String? latestTradeFeedback(MatchState state, {int? viewer}) =>
+    recentTradeFeedback(state, viewer: viewer, limit: 1).firstOrNull?.message;
+
+List<({String message, bool accepted})> recentTradeFeedback(
+  MatchState state, {
+  int? viewer,
+  int limit = 5,
+}) {
+  final history = <({String message, bool accepted})>[];
+  final seenBroadcasts = <int>{};
   for (final event in state.events.reversed) {
     if (event is! RespondTrade) continue;
     final message = tradeFeedbackForResponse(state, event, viewer: viewer);
     if (message == null) continue;
     final proposal = proposalForResponse(state, event);
-    if (proposal == null || proposal.target != -1) return message;
+    if (proposal == null || proposal.target != -1) {
+      history.add((message: message, accepted: event.accept));
+      if (history.length >= limit) break;
+      continue;
+    }
+    if (!seenBroadcasts.add(state.events.indexOf(proposal))) continue;
 
     // A broadcast is a single decision for the player, even though each bot
     // records its own replayable response. Show all the answers together.
@@ -82,7 +96,11 @@ String? latestTradeFeedback(MatchState state, {int? viewer}) {
         .whereType<RespondTrade>()
         .where((reply) => reply.offerId == state.events.indexOf(proposal))
         .toList();
-    if (responses.length < 2) return message;
+    if (responses.length < 2) {
+      history.add((message: message, accepted: event.accept));
+      if (history.length >= limit) break;
+      continue;
+    }
     final declines = responses
         .where((reply) => !reply.accept)
         .map((reply) => state.players[reply.player].id)
@@ -93,10 +111,19 @@ String? latestTradeFeedback(MatchState state, {int? viewer}) {
         '${tradeBundleText(proposal.wants)}';
     if (winner != null) {
       final accepted = state.players[winner.player].id;
-      return '$accepted accepted the trade: $terms.'
-          '${declines.isEmpty ? '' : ' ${declines.join(', ')} declined.'}';
+      history.add((
+        message:
+            '$accepted accepted the trade: $terms.'
+            '${declines.isEmpty ? '' : ' ${declines.join(', ')} declined.'}',
+        accepted: true,
+      ));
+    } else {
+      history.add((
+        message: '${declines.join(', ')} declined the trade: $terms.',
+        accepted: false,
+      ));
     }
-    return '${declines.join(', ')} declined the trade: $terms.';
+    if (history.length >= limit) break;
   }
-  return null;
+  return history;
 }

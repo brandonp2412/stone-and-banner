@@ -1,5 +1,3 @@
-import 'resource_label_finder.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,15 +61,15 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Realm'));
     await tester.pumpAndSettle();
-    expect(resourceLabel('$before paper', contains: true), findsOneWidget);
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/realm_developments.png'),
     );
-    expect(find.text('Spend paper on Innovation'), findsOneWidget);
-    await tester.tap(
-      find.byKey(const ValueKey('quick-innovation-development')),
+    expect(find.text('Spend paper on Innovation'), findsNothing);
+    await tester.ensureVisible(
+      find.widgetWithText(OutlinedButton, 'Develop innovation'),
     );
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Develop innovation'));
     await tester.pumpAndSettle();
     expect(state.current.level(StrategyDeck.innovation), 2);
     expect(state.current.stores[Resource.paper], before - 1);

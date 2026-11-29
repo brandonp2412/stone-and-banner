@@ -101,8 +101,8 @@ void main() {
     expect(find.text('Town Developments'), findsOneWidget);
     expect(
       tester
-          .widget<FilledButton>(
-            find.byKey(const ValueKey('quick-innovation-development')),
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Develop innovation'),
           )
           .onPressed,
       isNull,

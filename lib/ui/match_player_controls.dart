@@ -66,6 +66,17 @@ extension _MatchPlayerControls on _MatchViewState {
   );
 
   List<Widget> _matchOptions(BuildContext context) => [
+    if (widget.onAutoSkipBotsChanged != null && widget.computerSeats.isNotEmpty)
+      SwitchListTile(
+        key: const ValueKey('auto-skip-bots'),
+        secondary: const Icon(Icons.fast_forward),
+        title: const Text('Auto-skip bot moves'),
+        value: widget.autoSkipBots,
+        onChanged: (value) {
+          Navigator.of(context).pop();
+          widget.onAutoSkipBotsChanged?.call(value);
+        },
+      ),
     if (widget.onLeaveRoom != null)
       ListTile(
         key: const ValueKey('match-leave-room-menu'),

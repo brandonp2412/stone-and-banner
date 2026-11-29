@@ -112,6 +112,18 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   int? _localTradeOfferId;
   int? _localTradeExpiredId;
   bool _fastForwardingBots = false;
+  bool autoSkipBots = false;
+  bool get _skippingBots => _fastForwardingBots || (autoSkipBots && aiActing);
+  void _setAutoSkipBots(bool value) {
+    setState(() => autoSkipBots = value);
+    _syncAi();
+    unawaited(
+      SharedPreferences.getInstance().then(
+        (prefs) => prefs.setBool('autoSkipBots', value),
+      ),
+    );
+  }
+
   int _localAiFailedVersion = -1;
   int _localAiFailures = 0;
 
@@ -130,7 +142,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
               )
               .firstOrNull
         : null;
-    if (offer == null || _fastForwardingBots) {
+    if (offer == null || _skippingBots) {
       _localTradeGraceTimer?.cancel();
       _localTradeGraceTimer = null;
       _localTradeOfferId = null;
@@ -215,7 +227,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         aiError == null &&
         aiActing &&
         !_waitingOnLocalTrade(match!)) {
-      if (_fastForwardingBots) ai.fastForward();
+      if (_skippingBots) {
+        ai.fastForward();
+      } else {
+        ai.stopFastForward();
+      }
       ai.resume();
     } else {
       _pauseAi();
@@ -247,7 +263,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
           !aiSeats.contains(nextOwner) &&
           !oneHumanMatch;
     });
-    _save(next, previous: expected, batch: _fastForwardingBots && aiActing);
+    _save(next, previous: expected, batch: _skippingBots && aiActing);
     _syncAi();
     if (rollAfterSkip) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -784,6 +800,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                     if (event is KeyDownEvent &&
                         event.logicalKey == LogicalKeyboardKey.space &&
                         aiActing &&
+                        !autoSkipBots &&
                         page == Page.board &&
                         Navigator.of(context).canPop() == false &&
                         FocusManager.instance.primaryFocus?.context?.widget
@@ -920,8 +937,10 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                                         ? 0
                                         : current.actingSeat,
                                     observing: aiActing,
-                                    fastForwardingBots: _fastForwardingBots,
-                                    onFastForward: aiActing
+                                    fastForwardingBots: _skippingBots,
+                                    autoSkipBots: autoSkipBots,
+                                    onAutoSkipBotsChanged: _setAutoSkipBots,
+                                    onFastForward: aiActing && !autoSkipBots
                                         ? _fastForwardBots
                                         : null,
                                     tradeReplyAllowed:

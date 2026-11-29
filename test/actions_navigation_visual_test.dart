@@ -72,14 +72,14 @@ void main() {
     await tester.tap(find.text('Realm'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Your realm'),
+      find.text('Town Developments'),
       100,
       scrollable: find.descendant(
         of: find.byKey(const ValueKey('mobile-action-hub')),
         matching: find.byType(Scrollable),
       ),
     );
-    expect(find.text('Your realm'), findsOneWidget);
+    expect(find.text('Town Developments'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

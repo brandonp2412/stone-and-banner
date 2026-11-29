@@ -35,7 +35,7 @@ Future<void> selectCategory(WidgetTester tester, String category) async {
       'Build': 'Road',
       'Trade': 'Player trade',
       'Cards': 'Cards',
-      'Realm': 'Your realm',
+      'Realm': 'Town Developments',
     }[category]!,
   );
 }

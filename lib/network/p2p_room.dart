@@ -153,6 +153,14 @@ class P2pRoom extends ChangeNotifier {
   int? _botTradeGraceOfferId;
   int? _botTradeGraceExpiredId;
   bool _fastForwardingBots = false;
+  bool autoSkipBots = false;
+  bool get skippingBots => _fastForwardingBots || (autoSkipBots && botsActing);
+  void setAutoSkipBots(bool value) {
+    autoSkipBots = value;
+    _syncAi();
+    notifyListeners();
+  }
+
   int? _fastForwardRequester;
   int _botFailures = 0;
   int _botFailedAtVersion = -1;

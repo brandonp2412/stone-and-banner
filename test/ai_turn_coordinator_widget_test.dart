@@ -112,6 +112,31 @@ void main() {
     expect(find.byTooltip('Choose target'), findsNothing);
   });
 
+  testWidgets('auto-skip persists and automatically completes bot setup', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await startAi(tester);
+    final dynamic app = tester.state(find.byType(StoneBannerApp));
+    await tester.tap(find.byKey(const ValueKey('player-tile-0')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('auto-skip-bots')));
+    await tester.pumpAndSettle();
+    expect(app.autoSkipBots, isTrue);
+    expect(
+      (await SharedPreferences.getInstance()).getBool('autoSkipBots'),
+      isTrue,
+    );
+    await humanSetup(tester);
+    await finishAi(tester);
+    expect(find.byKey(const ValueKey('fast-forward-bots')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('desktop Space shortcut resumes a bot waiting for a trade', (
     tester,
   ) async {
@@ -197,9 +222,7 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
   });
 
-  testWidgets('desktop button fast-forwards and rolls once', (
-    tester,
-  ) async {
+  testWidgets('desktop button fast-forwards and rolls once', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

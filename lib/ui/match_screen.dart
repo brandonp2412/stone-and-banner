@@ -83,6 +83,8 @@ class MatchView extends StatefulWidget {
     this.waitingMessage,
     this.onFastForward,
     this.fastForwardingBots = false,
+    this.autoSkipBots = false,
+    this.onAutoSkipBotsChanged,
     this.onHome,
     this.onPlayAgain,
     this.onLeaveRoom,
@@ -109,6 +111,8 @@ class MatchView extends StatefulWidget {
   final String? waitingMessage;
   final VoidCallback? onFastForward;
   final bool fastForwardingBots;
+  final bool autoSkipBots;
+  final ValueChanged<bool>? onAutoSkipBotsChanged;
   final VoidCallback? onHome, onLeaveRoom, onRules, onPlayAgain;
   final Future<void> Function()? onSettings;
   final bool pauseInBackground;

@@ -92,8 +92,9 @@ void main() {
           findsOneWidget,
         );
         expect(angry, findsOneWidget);
-        if (size.width >= 900)
+        if (size.width >= 900) {
           expect(find.text('Ada: Foiled again!'), findsOneWidget);
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pumpWidget(app(open, {0, 2}));

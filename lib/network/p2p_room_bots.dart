@@ -18,7 +18,7 @@ extension _P2pRoomBots on P2pRoom {
               )
               .firstOrNull
         : null;
-    if (offer == null || _fastForwardingBots) {
+    if (offer == null || skippingBots) {
       _botTradeGraceTimer?.cancel();
       _botTradeGraceTimer = null;
       _botTradeGraceOfferId = null;
@@ -184,6 +184,11 @@ extension _P2pRoomBots on P2pRoom {
     if (botSeats.contains(
       AiTurnCoordinator.actingSeat(state, botSeats.contains),
     )) {
+      if (skippingBots) {
+        _ai.fastForward();
+      } else {
+        _ai.stopFastForward();
+      }
       _ai.resume();
     } else {
       _ai.pause();

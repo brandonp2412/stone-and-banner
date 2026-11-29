@@ -311,7 +311,7 @@ extension _MatchActionPanel on _MatchViewState {
                 _Move.guardMove,
                 Icons.open_with,
                 'Move Guard',
-                'Free · active Guard, once per turn\nOne edge along your road; displace a weaker enemy Guard',
+                'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
                 s.guards.keys.any(
                   (v) =>
                       s.guards[v]!.owner == s.active &&
@@ -403,50 +403,6 @@ extension _MatchActionPanel on _MatchViewState {
       ];
     }
     return [
-      _heading('Your realm', 'Develop Towns to unlock advanced goods.'),
-      Padding(
-        padding: const EdgeInsets.only(bottom: 5),
-        child: ResourceLabel(
-          '${s.players[viewerSeat].stores[Resource.paper] ?? 0} paper · '
-          '${s.players[viewerSeat].stores[Resource.cloth] ?? 0} cloth · '
-          '${s.players[viewerSeat].stores[Resource.coin] ?? 0} coin',
-          adaptive: true,
-          style: TextStyle(
-            fontSize: 12,
-            color: gameColor(context, const Color(0xffbac9cc)),
-          ),
-        ),
-      ),
-      if (s.players[viewerSeat].level(StrategyDeck.innovation) < 5)
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.tonalIcon(
-            key: const ValueKey('quick-innovation-development'),
-            onPressed:
-                !widget.observing &&
-                    s.active == viewerSeat &&
-                    MatchEngine.canDevelop(s, StrategyDeck.innovation)
-                ? () => send(const DevelopTown(StrategyDeck.innovation))
-                : null,
-            icon: const Icon(Icons.auto_awesome_outlined, size: 17),
-            label: Text(
-              s.players[viewerSeat].level(StrategyDeck.innovation) == 0
-                  ? 'Unlock paper production'
-                  : (MatchEngine.developmentCost(
-                              s,
-                              StrategyDeck.innovation,
-                              s.players[viewerSeat].level(
-                                    StrategyDeck.innovation,
-                                  ) +
-                                  1,
-                            )[Resource.paper] ??
-                            0) >
-                        0
-                  ? 'Spend paper on Innovation'
-                  : 'Upgrade Innovation',
-            ),
-          ),
-        ),
       const Padding(
         padding: EdgeInsets.symmetric(vertical: 12),
         child: Text(
