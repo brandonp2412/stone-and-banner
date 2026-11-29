@@ -1,0 +1,1 @@
+Multiplayer now asks before leaving with browser Back and restores your original seat after interruptions. Disconnected players pause the match and show a dialog with copyable diagnostics. Rejoining resumes the same game instead of opening an offline match. Improved automatic reconnection and fixed a native WebRTC cleanup race.
