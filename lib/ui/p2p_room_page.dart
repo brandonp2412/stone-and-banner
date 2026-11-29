@@ -53,6 +53,17 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   bool? responseDelivered;
   bool forwardingResponse = false;
   bool _leaveApproved = false;
+  bool _browserBackProtected = false;
+
+  void _syncBrowserBack() {
+    final protect = room.roomId != null && !_leaveApproved;
+    if (_browserBackProtected == protect) return;
+    _browserBackProtected = protect;
+    P2pTransport.setRoomBackHandler(
+      protect ? () => unawaited(_requestLeave()) : null,
+    );
+  }
+
   bool _leavePromptOpen = false;
   bool _serviceStarted = false;
   bool _hasSavedName = false;
@@ -285,6 +296,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void _refresh() {
     if (!mounted) return;
     _syncBackgroundService();
+    _syncBrowserBack();
     widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;
     setState(() {});
   }
@@ -329,6 +341,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     );
     _leavePromptOpen = false;
     if (!mounted || leave != true) return;
+    _leaveApproved = true;
+    _syncBrowserBack();
     if (!room.isHost) room.leaveGuestSession();
     if (widget.onExitToHome != null) {
       _exitRoom();
@@ -354,6 +368,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     room.removeListener(_refresh);
+    if (_browserBackProtected) P2pTransport.setRoomBackHandler(null);
     if (_serviceStarted) {
       _serviceStarted = false;
       unawaited(_service.invokeMethod<void>('stop').catchError((Object _) {}));
@@ -485,50 +500,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
             : null,
         body: Column(
           children: [
-            if (game != null && room.paused)
-              ListTile(
-                tileColor: Theme.of(context).colorScheme.secondaryContainer,
-                title: Text(
-                  multiplayerPauseMessage(
-                    connected: room.connected,
-                    players: room.players,
-                    connectedPlayers: room.connectedPlayers,
-                  ),
-                ),
-                trailing: room.canReconnectGuest
-                    ? TextButton(
-                        onPressed: room.reconnectGuest,
-                        child: const Text('Reconnect'),
-                      )
-                    : room.isHost
-                    ? PopupMenuButton<String>(
-                        tooltip: 'Reconnect a player',
-                        onSelected: (action) {
-                          if (action == 'copy') {
-                            Clipboard.setData(
-                              ClipboardData(text: room.roomLink!),
-                            );
-                          } else {
-                            _showManualRecovery();
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (room.roomLink != null)
-                            const PopupMenuItem(
-                              value: 'copy',
-                              child: Text('Copy room link'),
-                            ),
-                          const PopupMenuItem(
-                            value: 'manual',
-                            child: Text('Exchange reconnect links'),
-                          ),
-                        ],
-                      )
-                    : null,
-              ),
-            if (parseError != null ||
-                room.message != null ||
-                (game == null && room.seat != null && !room.connected))
+            if (!(game != null && room.paused) &&
+                (parseError != null ||
+                    room.message != null ||
+                    (game == null && room.seat != null && !room.connected)))
               MaterialBanner(
                 content: Text(
                   parseError ??
@@ -584,6 +559,58 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           networkEmoteSerial: room.emoteSerial,
                           onLeaveRoom: _requestLeave,
                         ),
+                        if (room.paused) ...[
+                          const Positioned.fill(
+                            child: ModalBarrier(
+                              dismissible: false,
+                              color: Colors.black54,
+                            ),
+                          ),
+                          Center(
+                            child: BlockSemantics(
+                              child: CompactAlertDialog(
+                                title: const Text('Player disconnected'),
+                                content: Text(
+                                  multiplayerPauseMessage(
+                                    connected: room.connected,
+                                    players: room.players,
+                                    connectedPlayers: room.connectedPlayers,
+                                  ),
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: _requestLeave,
+                                    child: const Text('Leave room'),
+                                  ),
+                                  if (room.isHost && room.roomLink != null)
+                                    TextButton(
+                                      onPressed: () => Clipboard.setData(
+                                        ClipboardData(text: room.roomLink!),
+                                      ),
+                                      child: const Text('Copy room link'),
+                                    ),
+                                  if (room.isHost && room.roomLink == null)
+                                    TextButton(
+                                      onPressed: _showManualRecovery,
+                                      child: const Text('Reconnect a player'),
+                                    ),
+                                  if (room.canReconnectGuest)
+                                    TextButton(
+                                      onPressed: room.reconnectGuest,
+                                      child: const Text('Reconnect'),
+                                    ),
+                                  FilledButton.icon(
+                                    onPressed: _copyingDiagnostics
+                                        ? null
+                                        : _copyDiagnostics,
+                                    icon: const Icon(Icons.copy),
+                                    label: const Text('Copy diagnostics'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
             ),

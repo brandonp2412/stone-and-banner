@@ -147,6 +147,17 @@ async def main():
             else: raise AssertionError('Could not place setup settlement through board gestures')
             if active is guest and 'Connect your town' in await instruction(guest):
                 await capture(guest, '03-second-road-before-loss')
+                # Browser history Back, not a Flutter button, must ask first.
+                await guest.evaluate('history.back()')
+                await wait_text(guest, 'Leave multiplayer?')
+                await capture(guest, '03-browser-back-confirmation')
+                await guest.get_by_text('Stay in room', exact=True).click()
+                await wait_text(guest, 'Connect your town')
+                await guest.evaluate('history.forward()')
+                await guest.wait_for_timeout(400)
+                await wait_text(guest, 'Connect your town')
+                assert await guest.evaluate("JSON.parse(sessionStorage.getItem('stone-banner-guest-session-v1')).token") == token
+                print('PASS browser Back/Forward retained original live match', flush=True)
                 await guest.evaluate('sessionStorage.clear()')
                 await guest.reload(wait_until='domcontentloaded')
                 await enable(guest)
@@ -173,6 +184,14 @@ async def main():
         await capture(guest, "03a-leave-confirmation")
         await guest.get_by_text("Leave room", exact=True).click()
         await wait_text(guest, "Host / join multiplayer")
+        await wait_text(host, 'Player disconnected')
+        await capture(host, '03c-host-disconnect-modal')
+        await host.get_by_text('Copy diagnostics', exact=True).click()
+        await wait_text(host, 'Connection diagnostics copied')
+        import json
+        report = json.loads(await host.evaluate('navigator.clipboard.readText()'))
+        assert report['role'] == 'host' and report['computer']['paused']
+        print('PASS host paused with copyable disconnect diagnostics', flush=True)
         assert await guest.evaluate("sessionStorage.getItem('stone-banner-guest-session-v1')") is None
         await capture(guest, "03b-left-match")
         # A different tab in the same browser must recover the original seat.
@@ -186,6 +205,7 @@ async def main():
         saved = await guest.evaluate("JSON.parse(sessionStorage.getItem('stone-banner-guest-session-v1'))")
         assert saved["token"] == token and saved["name"] == "Guest"
         await capture(guest, "04-rejoined-after-leave")
+        await host.get_by_text('Player disconnected', exact=True).wait_for(state='hidden')
         print("PASS explicit leave, close tab and rejoin original seat from same URL", flush=True)
 
         # An unrelated browser with the public invitation and same name must

@@ -97,6 +97,39 @@
   const pendingForwards = new Map();
   let hosting = false;
   let activeMatches = 0;
+  let roomBackHandler = null;
+  let roomBackUrl = null;
+  let roomBackState = null;
+  let roomBackArmed = false;
+  function armRoomBack() {
+    if (!roomBackHandler || roomBackArmed) return;
+    // Add an in-document history entry; iOS ignores beforeunload and a
+    // browser Back would otherwise leave the Flutter document entirely.
+    roomBackUrl = location.href;
+    roomBackState = history.state;
+    try {
+      history.pushState(roomBackState, "", roomBackUrl);
+      roomBackArmed = true;
+    } catch (_) { /* Browser navigation policy may prohibit pushState. */ }
+  }
+  function setRoomBackHandler(handler) {
+    roomBackHandler = handler || null;
+    if (roomBackHandler) armRoomBack();
+    else roomBackArmed = false;
+  }
+  // Register before Flutter's router. A back/forward traversal must not
+  // replace the multiplayer route or be mistaken for a fresh invite.
+  window.addEventListener("popstate", event => {
+    if (!roomBackHandler || !roomBackArmed) return;
+    event.stopImmediatePropagation();
+    try { history.pushState(roomBackState, "", roomBackUrl); } catch (_) {}
+    roomBackHandler();
+  }, true);
+  // Some browsers skip history entries created before user interaction.
+  // Arm on a genuine interaction too, including automatically joined rooms.
+  window.addEventListener("pointerdown", () => {
+    if (roomBackHandler && !roomBackArmed) armRoomBack();
+  }, true);
 
   function validPrivateIPv4(value) {
     if (typeof value !== "string" || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
@@ -503,7 +536,8 @@
     initialLink() { return initialLink; },
     guestSession(key) { return JSON.stringify(guestSession(key)); },
     recoverableGuest() { return JSON.stringify(recoverableGuest()); },
-    rememberGuestSession, clearGuestSession,
+    rememberGuestSession, clearGuestSession, setRoomBackHandler,
+    isHistoryNavigation() { return navigationType === "back_forward"; },
     trackActiveMatch(active) { activeMatches += active ? 1 : -1; },
     create, offer, answer, accept, diagnostics,
     send(id, message) {

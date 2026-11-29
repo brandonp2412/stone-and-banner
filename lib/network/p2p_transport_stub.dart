@@ -4,6 +4,8 @@ class P2pTransport {
   static Map<String, String>? guestSession([String? key]) => null;
   static void rememberGuestSession(String key, String name, String token) {}
   static Map<String, String>? recoverableGuest() => null;
+  static void setRoomBackHandler(void Function()? handler) {}
+  static bool get isHistoryNavigation => false;
   static void trackActiveMatch(bool active) {}
   static void clearGuestSession([String? key]) {}
   P2pTransport(this.onEvent);

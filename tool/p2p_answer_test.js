@@ -19,6 +19,10 @@ function makeBrowser(bus, local = new Map(), session = new Map(), navigationType
   const history = {
     state: {},
     replaced: [],
+    pushed: [],
+    pushState(state, _title, url) {
+      this.state = state; this.pushed.push(url); location.href = url;
+    },
     replaceState(_state, _title, url) {
       this.replaced.push(url);
       location.hash = '';
@@ -183,4 +187,21 @@ test('reloading after iOS discards tab storage restores the durable room', () =>
   assert.equal(JSON.parse(restored.api.guestSession(key)).token, token);
   restored.api.clearGuestSession(key);
   assert.equal(makeBrowser(bus, local, new Map(), 'reload').api.initialLink(), null);
+});
+
+
+test('browser back while in a multiplayer room requests confirmation and preserves its history entry', () => {
+  const guest = makeBrowser(new Set());
+  let prompts = 0, stopped = 0;
+  guest.api.setRoomBackHandler(() => prompts++);
+  assert.equal(guest.history.pushed.length, 1);
+  const back = () => guest.listeners.get('popstate')({stopImmediatePropagation() { stopped++; }});
+  back(); back();
+  assert.equal(prompts, 2);
+  assert.equal(stopped, 2);
+  assert.equal(guest.history.pushed.length, 3);
+  guest.api.setRoomBackHandler(null);
+  back();
+  assert.equal(prompts, 2);
+  assert.equal(stopped, 2);
 });

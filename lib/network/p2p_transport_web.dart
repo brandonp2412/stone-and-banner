@@ -16,6 +16,10 @@ external void _rememberGuestSession(
 external void _clearGuestSession(JSString? key);
 @JS('stoneP2p.recoverableGuest')
 external JSString _recoverableGuest();
+@JS('stoneP2p.setRoomBackHandler')
+external void _setRoomBackHandler(JSFunction? callback);
+@JS('stoneP2p.isHistoryNavigation')
+external JSBoolean _isHistoryNavigation();
 @JS('stoneP2p.trackActiveMatch')
 external void _trackActiveMatch(JSBoolean active);
 
@@ -77,6 +81,22 @@ class P2pTransport {
       return raw == null ? null : Map<String, String>.from(raw as Map);
     } on Object {
       return null;
+    }
+  }
+
+  static void setRoomBackHandler(void Function()? handler) {
+    try {
+      _setRoomBackHandler(handler?.toJS);
+    } on Object {
+      /* Standalone tests have no browser bridge. */
+    }
+  }
+
+  static bool get isHistoryNavigation {
+    try {
+      return _isHistoryNavigation().toDart;
+    } on Object {
+      return false;
     }
   }
 

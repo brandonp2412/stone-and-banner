@@ -81,6 +81,8 @@ class P2pTransport {
   }
 
   static Map<String, String>? recoverableGuest() => null;
+  static void setRoomBackHandler(void Function()? handler) {}
+  static bool get isHistoryNavigation => false;
   static void trackActiveMatch(bool active) {}
   static void clearGuestSession([String? key]) {}
   static Future<bool> forwardAnswer(String message) async => false;
@@ -427,8 +429,22 @@ class P2pTransport {
     peer.failureTimer?.cancel();
     peer.disconnectTimer?.cancel();
     if (!peer.gathered.isCompleted) peer.gathered.complete();
-    unawaited(peer.channel?.close());
-    unawaited(peer.connection.close());
+    unawaited(_closePeer(peer));
+  }
+
+  Future<void> _closePeer(_NativePeer peer) async {
+    // The native channel belongs to the peer connection. Closing both at
+    // once races the plugin's peer lookup and throws dataChannelCloseFailed.
+    try {
+      await peer.channel?.close();
+    } on Object {
+      // The remote peer may already have closed its channel.
+    }
+    try {
+      await peer.connection.close();
+    } on Object {
+      // A retired peer must not surface an unhandled asynchronous exception.
+    }
   }
 
   void dispose() {
