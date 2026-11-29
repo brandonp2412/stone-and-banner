@@ -458,71 +458,106 @@ extension _MatchActionPanel on _MatchViewState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-            decoration: BoxDecoration(
-              color: Color.alphaBlend(accent.withValues(alpha: .12), surface),
-              border: Border(bottom: BorderSide(color: edge)),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: surface,
-                        border: Border.all(color: edge),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: ExcludeSemantics(
-                        child: ResourceIcon(track.commodity, size: 20),
-                      ),
+          Stack(
+            children: [
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      accent.withValues(alpha: .12),
+                      surface,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        track.name[0].toUpperCase() + track.name.substring(1),
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '$level/${track.tiers.length}',
-                      semanticsLabel: 'Level $level of ${track.tiers.length}',
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-                const SizedBox(height: 8),
-                Row(
+              ),
+              Positioned.fill(
+                left: 80,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _tabletopRevision,
+                  builder: (context, revision, child) => RawImage(
+                    image: _tabletopArt[track.sourceLand.name],
+                    fit: BoxFit.cover,
+                    opacity: const AlwaysStoppedAnimation(.8),
+                    filterQuality: FilterQuality.medium,
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [surface, surface.withValues(alpha: .32)],
+                      stops: const [.24, 1],
+                    ),
+                    border: Border(bottom: BorderSide(color: edge)),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                child: Column(
                   children: [
-                    for (var tier = 0; tier < track.tiers.length; tier++)
-                      Expanded(
-                        child: Container(
-                          height: 4,
-                          margin: EdgeInsets.only(left: tier == 0 ? 0 : 4),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: tier < level ? accent : surface,
-                            border: Border.all(
-                              color: tier < level ? accent : edge,
-                            ),
-                            borderRadius: BorderRadius.circular(2),
+                            color: surface,
+                            border: Border.all(color: edge),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: ExcludeSemantics(
+                            child: ResourceIcon(track.commodity, size: 20),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            track.name[0].toUpperCase() +
+                                track.name.substring(1),
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '$level/${track.tiers.length}',
+                          semanticsLabel:
+                              'Level $level of ${track.tiers.length}',
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        for (var tier = 0; tier < track.tiers.length; tier++)
+                          Expanded(
+                            child: Container(
+                              height: 4,
+                              margin: EdgeInsets.only(left: tier == 0 ? 0 : 4),
+                              decoration: BoxDecoration(
+                                color: tier < level ? accent : surface,
+                                border: Border.all(
+                                  color: tier < level ? accent : edge,
+                                ),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),

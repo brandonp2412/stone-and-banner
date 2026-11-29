@@ -74,6 +74,7 @@ class MatchView extends StatefulWidget {
     required this.state,
     required this.onEvent,
     this.observing = false,
+    this.archivedReplay = false,
     this.tradeReplyAllowed = false,
     this.online = false,
     this.onlineView,
@@ -100,6 +101,7 @@ class MatchView extends StatefulWidget {
   final MatchState state;
   final ValueChanged<MatchEvent> onEvent;
   final bool observing;
+  final bool archivedReplay;
 
   /// Off-turn trade recipients can answer offers without acquiring turn control.
   final bool tradeReplyAllowed;
@@ -1203,15 +1205,19 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                         : math.min(320.0, width * .48);
                                     return Padding(
                                       padding: EdgeInsets.only(right: rail),
-                                      child: DiceRoll(
-                                        first: dice.first,
-                                        second: dice.second,
-                                        onComplete: () {
-                                          if (mounted &&
-                                              identical(_rollingDice, dice)) {
-                                            setState(() => _rollingDice = null);
-                                          }
-                                        },
+                                      child: RepaintBoundary(
+                                        child: DiceRoll(
+                                          first: dice.first,
+                                          second: dice.second,
+                                          onComplete: () {
+                                            if (mounted &&
+                                                identical(_rollingDice, dice)) {
+                                              setState(
+                                                () => _rollingDice = null,
+                                              );
+                                            }
+                                          },
+                                        ),
                                       ),
                                     );
                                   },
@@ -1251,11 +1257,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                 state: s,
                                 viewerSeat: viewerSeat,
                                 computerSeats: widget.computerSeats,
-                                emote: widget.networkEmote ?? _emote,
-                                emoteSerial:
-                                    widget.online && widget.onEmote != null
-                                    ? widget.networkEmoteSerial
-                                    : _emoteSerial,
+                                showEmotes: !_showingFinale,
+                                emote: _currentEmote,
+                                emoteSerial: _currentEmoteSerial,
                                 emoteSeat: widget.networkEmoteSeat,
                               ),
                             ),
@@ -1312,7 +1316,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   label: const Text('Resume trade'),
                 ),
               ),
-            if ((!mobile || _mobilePage == null) &&
+            if (!_showingFinale &&
+                !widget.archivedReplay &&
+                (!mobile || _mobilePage == null) &&
                 !(MediaQuery.sizeOf(context).height >
                         MediaQuery.sizeOf(context).width &&
                     MediaQuery.sizeOf(context).width < 600))
@@ -1359,10 +1365,31 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   child: _gameplayHint(mobile, gameplayHint),
                 ),
               ),
-            if (s.phase == MatchPhase.finished && !_endModalDismissed)
+            if (_showingFinale)
               Positioned.fill(
                 key: ValueKey('match-finale-overlay-${s.seed}'),
-                child: _finishOverlay(),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _finishOverlay(),
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 8,
+                      right: 8,
+                      child: _emoteButton(finale: true),
+                    ),
+                    Positioned.fill(
+                      child: MatchActivity(
+                        emotesOnly: true,
+                        state: s,
+                        viewerSeat: viewerSeat,
+                        computerSeats: widget.computerSeats,
+                        emote: _currentEmote,
+                        emoteSerial: _currentEmoteSerial,
+                        emoteSeat: widget.networkEmoteSeat,
+                      ),
+                    ),
+                  ],
+                ),
               ),
           ],
         ),

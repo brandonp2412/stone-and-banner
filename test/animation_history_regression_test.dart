@@ -193,7 +193,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('reviewing a completed legacy archive displays defeat', (
+  testWidgets('tapping a completed legacy archive opens the board', (
     tester,
   ) async {
     await setup(tester);
@@ -206,19 +206,25 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'NotoSans'),
-        home: RepaintBoundary(
-          key: const ValueKey('capture'),
-          child: MatchHistoryPage(prefs: prefs),
-        ),
+        builder: (_, child) =>
+            RepaintBoundary(key: const ValueKey('capture'), child: child),
+        home: MatchHistoryPage(prefs: prefs),
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Review'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('history-review')));
+    final history = await MatchArchive.list(prefs);
+    if (Platform.environment['STONE_CAPTURE'] == '1') {
+      await capture(tester, '/tmp/stone-five-history.png');
+    }
+    await tester.tap(find.byKey(ValueKey('archived-${history.single.key}')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1500));
-    expect(find.text('DEFEAT'), findsOneWidget);
-    expect(find.text('VICTORY'), findsNothing);
+    expect(find.byType(MatchView), findsOneWidget);
+    expect(find.byType(MatchEndModal), findsNothing);
+    if (Platform.environment['STONE_CAPTURE'] == '1') {
+      await capture(tester, '/tmp/stone-five-review.png');
+    }
+
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

@@ -158,84 +158,45 @@ Rect _siteSpriteBounds(BoardGeometry g, Offset c, Site site) {
   return Rect.fromCenter(center: center, width: width, height: height);
 }
 
-class _Painter extends CustomPainter {
-  _Painter(
-    this.state,
-    this.mode,
-    this.selectedGuard, {
-    required this.devicePixelRatio,
-    required this.boardOrigin,
-    required this.roadReveal,
-    required this.roadBreak,
-    required this.brokenRoads,
-    required this.roadBreakVertex,
-    required this.roadCelebration,
-    required this.highlightedRoads,
-    required this.numberPulse,
-    required this.banditBlock,
-    this.humiliatedBanditTile,
-    this.showTargets = true,
-    this.hoveredRoad,
-    this.cardRoadTargets = const {},
-    this.cardVertexTargets = const {},
-    this.cardTileTargets = const {},
-    this.animatedRoad,
-    this.animatedRoadStart,
-  }) : super(
-         repaint: Listenable.merge([
-           roadReveal,
-           roadCelebration,
-           roadBreak,
-           numberPulse,
-           banditBlock,
-           resourceIconStyle,
-           resourceIconsRevision,
-           _tabletopRevision,
-         ]),
-       );
-  final MatchState state;
-  final double devicePixelRatio;
-  final Offset Function() boardOrigin;
-  final bool showTargets;
-  final int? hoveredRoad;
-  final Set<int> cardRoadTargets, cardVertexTargets, cardTileTargets;
-  final _Move mode;
-  final int? selectedGuard;
-  final int? animatedRoad;
-  final int? animatedRoadStart;
-  final Animation<double> roadReveal;
-  final Animation<double> roadBreak;
-  final List<int> brokenRoads;
-  final int? roadBreakVertex;
-  final Animation<double> roadCelebration;
-  final List<int> highlightedRoads;
-  final Animation<double> numberPulse;
-  final Animation<double> banditBlock;
-  final int? humiliatedBanditTile;
+Path _terrainHex(BoardGeometry g, Offset c) {
+  final radius = g.radius;
+  final hex = Path();
+  for (var n = 0; n < 6; n++) {
+    final angle = (n * 60 - 30) * math.pi / 180;
+    final p =
+        c +
+        Offset(
+          radius * math.cos(angle) * g.horizontalFactor,
+          radius * math.sin(angle) * g.verticalFactor,
+        );
+    if (n == 0) {
+      hex.moveTo(p.dx, p.dy);
+    } else {
+      hex.lineTo(p.dx, p.dy);
+    }
+  }
+  hex.close();
+
+  return hex;
+}
+
+// Dice and piece animations repaint the foreground throughout their ticker.
+// The terrain is stable across those frames and stays in its own layer.
+class _TerrainPainter extends CustomPainter {
+  _TerrainPainter(this.board, this.banditTargeting, this.banditTile)
+    : super(repaint: _tabletopRevision);
+
+  final Board board;
+  final bool banditTargeting;
+  final int banditTile;
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = BoardGeometry(size);
-    for (var i = 0; i < state.board.tiles.length; i++) {
-      final tile = state.board.tiles[i];
-      final c = g.tile(tile.position), radius = g.radius;
-      final hex = Path();
-      for (var n = 0; n < 6; n++) {
-        final angle = (n * 60 - 30) * math.pi / 180;
-        final p =
-            c +
-            Offset(
-              radius * math.cos(angle) * g.horizontalFactor,
-              radius * math.sin(angle) * g.verticalFactor,
-            );
-        if (n == 0) {
-          hex.moveTo(p.dx, p.dy);
-        } else {
-          hex.lineTo(p.dx, p.dy);
-        }
-      }
-      hex.close();
-
+    for (var i = 0; i < board.tiles.length; i++) {
+      final tile = board.tiles[i];
+      final c = g.tile(tile.position);
+      final hex = _terrainHex(g, c);
       final base = landColors[tile.land.index];
       canvas.drawPath(hex, Paint()..color = base);
       final terrain = _tabletopArt[tile.land.name];
@@ -260,7 +221,7 @@ class _Painter extends CustomPainter {
             ..color = const Color(0x88ffffff),
         );
       } else {
-        _terrain(canvas, c, radius, tile.land, g);
+        _Painter._terrain(canvas, c, g.radius, tile.land, g);
       }
       canvas.restore();
       canvas.drawPath(
@@ -270,7 +231,7 @@ class _Painter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.1,
       );
-      if (mode == _Move.bandit && i != state.banditTile) {
+      if (banditTargeting && i != banditTile) {
         canvas.drawPath(
           hex,
           Paint()
@@ -279,11 +240,58 @@ class _Painter extends CustomPainter {
             ..strokeWidth = 2.5,
         );
       }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_TerrainPainter old) =>
+      !identical(old.board, board) ||
+      old.banditTargeting != banditTargeting ||
+      (banditTargeting && old.banditTile != banditTile);
+}
+
+void _paintBoardLabel(
+  Canvas canvas,
+  String value,
+  Offset c,
+  double size,
+  Color color,
+) {
+  final p = TextPainter(
+    text: TextSpan(
+      text: value,
+      style: TextStyle(
+        color: color,
+        fontSize: size,
+        fontFamily: 'NotoSans',
+        fontWeight: FontWeight.w800,
+      ),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
+  p.dispose();
+}
+
+class _ProductionPainter extends CustomPainter {
+  _ProductionPainter(this.state, {this.numberPulse})
+    : super(repaint: numberPulse);
+
+  final MatchState state;
+  final Animation<double>? numberPulse;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = BoardGeometry(size);
+    for (var i = 0; i < state.board.tiles.length; i++) {
+      final tile = state.board.tiles[i];
+      final c = g.tile(tile.position), radius = g.radius;
       if (tile.productionNumber case final int number) {
         final activated =
             tile.productionNumber == state.dice && i != state.banditTile;
-        final pulseProgress = numberPulse.value;
-        final pulse = activated && pulseProgress < 1
+        if (activated != (numberPulse != null)) continue;
+        final pulseProgress = numberPulse?.value ?? 1.0;
+        final pulse = pulseProgress < 1
             ? math.sin(pulseProgress * math.pi).abs()
             : 0.0;
         if (pulse > 0) {
@@ -309,7 +317,7 @@ class _Painter extends CustomPainter {
         final ink = number == 6 || number == 8
             ? const Color(0xffa74637)
             : const Color(0xff23373c);
-        _label(
+        _paintBoardLabel(
           canvas,
           '$number',
           c - Offset(0, radius * .055),
@@ -326,6 +334,71 @@ class _Painter extends CustomPainter {
         }
       }
     }
+  }
+
+  @override
+  bool shouldRepaint(_ProductionPainter old) =>
+      !identical(old.state.board, state.board) ||
+      old.state.dice != state.dice ||
+      old.state.banditTile != state.banditTile ||
+      old.numberPulse != numberPulse;
+}
+
+class _Painter extends CustomPainter {
+  _Painter(
+    this.state,
+    this.mode,
+    this.selectedGuard, {
+    required this.devicePixelRatio,
+    required this.boardOrigin,
+    required this.roadReveal,
+    required this.roadBreak,
+    required this.brokenRoads,
+    required this.roadBreakVertex,
+    required this.roadCelebration,
+    required this.highlightedRoads,
+    required this.banditBlock,
+    this.humiliatedBanditTile,
+    this.showTargets = true,
+    this.hoveredRoad,
+    this.cardRoadTargets = const {},
+    this.cardVertexTargets = const {},
+    this.cardTileTargets = const {},
+    this.animatedRoad,
+    this.animatedRoadStart,
+  }) : super(
+         repaint: Listenable.merge([
+           roadReveal,
+           roadCelebration,
+           roadBreak,
+           banditBlock,
+           resourceIconStyle,
+           resourceIconsRevision,
+           _tabletopRevision,
+         ]),
+       );
+  final MatchState state;
+  final double devicePixelRatio;
+  final Offset Function() boardOrigin;
+  final bool showTargets;
+  final int? hoveredRoad;
+  final Set<int> cardRoadTargets, cardVertexTargets, cardTileTargets;
+  final _Move mode;
+  final int? selectedGuard;
+  final int? animatedRoad;
+  final int? animatedRoadStart;
+  final Animation<double> roadReveal;
+  final Animation<double> roadBreak;
+  final List<int> brokenRoads;
+  final int? roadBreakVertex;
+  final Animation<double> roadCelebration;
+  final List<int> highlightedRoads;
+  final Animation<double> banditBlock;
+  final int? humiliatedBanditTile;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = BoardGeometry(size);
     // Paint the Bandit above every hex, including its humiliation stamp.
     {
       final i = state.banditTile;
@@ -362,7 +435,13 @@ class _Painter extends CustomPainter {
             radius * .22,
             Paint()..color = const Color(0xff262d37),
           );
-          _label(canvas, 'B', Offset.zero, radius * .22, Colors.white);
+          _paintBoardLabel(
+            canvas,
+            'B',
+            Offset.zero,
+            radius * .22,
+            Colors.white,
+          );
         }
         canvas.restore();
         if (humiliation > .03) {
@@ -394,7 +473,7 @@ class _Painter extends CustomPainter {
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.5,
           );
-          _label(
+          _paintBoardLabel(
             canvas,
             'NOPE!',
             stamp.center,
@@ -439,7 +518,7 @@ class _Painter extends CustomPainter {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5,
         );
-        _label(canvas, '+', midpoint, 10, const Color(0xffb3ffe5));
+        _paintBoardLabel(canvas, '+', midpoint, 10, const Color(0xffb3ffe5));
         continue;
       }
       final building = e.id == animatedRoad && roadReveal.value < 1;
@@ -613,7 +692,7 @@ class _Painter extends CustomPainter {
         );
       }
       if (state.reaverScars.contains(v.id)) {
-        _label(
+        _paintBoardLabel(
           canvas,
           '!',
           c + Offset(bounds.width * .45, bounds.height * .2),
@@ -634,7 +713,13 @@ class _Painter extends CustomPainter {
               ? seatColors[guard.owner]
               : const Color(0xff879699),
       );
-      _label(canvas, '${guard.rank.strength}', c, 11, const Color(0xff102028));
+      _paintBoardLabel(
+        canvas,
+        '${guard.rank.strength}',
+        c,
+        11,
+        const Color(0xff102028),
+      );
     }
     // Gold target rings remain visible above the pieces, without obscuring
     // their ownership colours. Only the candidate set is painted.
@@ -742,7 +827,13 @@ class _Painter extends CustomPainter {
 
   // Geometric marks are fixed decorations for each terrain.
   // They never read or advance the match's random event stream.
-  void _terrain(Canvas canvas, Offset c, double r, Land land, BoardGeometry g) {
+  static void _terrain(
+    Canvas canvas,
+    Offset c,
+    double r,
+    Land land,
+    BoardGeometry g,
+  ) {
     final resource = switch (land) {
       Land.woodland => Resource.wood,
       Land.clayBeds => Resource.brick,
@@ -760,22 +851,6 @@ class _Painter extends CustomPainter {
         resource,
       );
     }
-  }
-
-  void _label(Canvas canvas, String value, Offset c, double size, Color color) {
-    final p = TextPainter(
-      text: TextSpan(
-        text: value,
-        style: TextStyle(
-          color: color,
-          fontSize: size,
-          fontFamily: 'NotoSans',
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
   }
 
   @override

@@ -1,8 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
+import 'package:stone_and_banner/ui/match_end_modal.dart';
+import 'package:stone_and_banner/engine/match.dart';
+
+import 'animation_history_regression_test.dart' show capture;
+
 import 'package:stone_and_banner/ui/p2p_room_page.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
@@ -61,6 +68,40 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  testWidgets('reactions appear above the results screen', (tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.runAsync(loadTabletopArt);
+    await tester.pumpWidget(
+      app(
+        RepaintBoundary(
+          key: const ValueKey('capture'),
+          child: MatchView(
+            state: tableWithSupplies().copyWith(phase: MatchPhase.finished),
+            onEvent: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1200));
+    await tester.tap(find.byKey(const ValueKey('match-react')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final option = find.byKey(const ValueKey('emote-😎'));
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(MatchEndModal), findsOneWidget);
+    expect(find.byKey(const ValueKey('center-emote-empty')), findsNothing);
+    if (Platform.environment['STONE_CAPTURE'] == '1') {
+      await capture(tester, '/tmp/stone-five-finale.png');
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets(
     'newly connected lobby player gets a visible, nonblocking alert',
     (tester) async {

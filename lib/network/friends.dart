@@ -37,6 +37,8 @@ class FriendsController extends ChangeNotifier {
 
   final bool networkEnabled;
   final String endpoint;
+  // Keep these persisted keys across releases. The secret determines the
+  // public ID stored by other players, so rotating it breaks their invitations.
   static const _identityKey = 'friends_identity_v2';
   static const _contactsKey = 'friends_contacts_v2';
   static const _legacyKey = 'multiplayer_friends_v1';

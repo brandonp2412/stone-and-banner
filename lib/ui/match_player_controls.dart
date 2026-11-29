@@ -1,6 +1,17 @@
 part of 'match_screen.dart';
 
 extension _MatchPlayerControls on _MatchViewState {
+  bool get _showingFinale =>
+      !widget.archivedReplay &&
+      s.phase == MatchPhase.finished &&
+      !_endModalDismissed;
+
+  String? get _currentEmote => widget.networkEmote ?? _emote;
+
+  int get _currentEmoteSerial => widget.online && widget.onEmote != null
+      ? widget.networkEmoteSerial
+      : _emoteSerial;
+
   Widget _finishOverlay() {
     final champion = MatchEngine.winner(s) ?? s.active;
     // Hot-seat games celebrate every human winner. In solo play, the winner
@@ -123,34 +134,42 @@ extension _MatchPlayerControls on _MatchViewState {
       ),
   ];
 
-  Widget _emoteButton() => PopupMenuButton<String>(
-    key: const ValueKey('match-react'),
-    tooltip: 'React',
-    constraints: const BoxConstraints.tightFor(width: 64),
-    menuPadding: const EdgeInsets.symmetric(vertical: 4),
-    icon: const Text('🙂', style: TextStyle(fontSize: 22)),
-    onSelected: (emoji) {
-      if (widget.online && widget.onEmote != null) {
-        widget.onEmote!(emoji);
-      } else {
-        _updateView(() {
-          _emote = emoji;
-          _emoteSerial++;
-        });
-      }
-    },
-    itemBuilder: (context) => [
-      for (final emoji in gameEmotes)
-        PopupMenuItem(
-          key: ValueKey('emote-$emoji'),
-          value: emoji,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Tooltip(
-            message: emoji == '👉⌚' ? 'Hurry up' : emoji,
-            child: Center(child: GameEmoteIcon(emoji, size: 24)),
+  Widget _emoteButton({bool finale = false}) => Semantics(
+    identifier: 'match-react',
+    child: PopupMenuButton<String>(
+      key: const ValueKey('match-react'),
+      tooltip: 'React',
+      constraints: const BoxConstraints.tightFor(width: 64),
+      menuPadding: const EdgeInsets.symmetric(vertical: 4),
+      icon: finale
+          ? const Icon(Icons.sentiment_satisfied_alt, size: 24)
+          : const Text('🙂', style: TextStyle(fontSize: 22)),
+      onSelected: (emoji) {
+        if (widget.online && widget.onEmote != null) {
+          widget.onEmote!(emoji);
+        } else {
+          _updateView(() {
+            _emote = emoji;
+            _emoteSerial++;
+          });
+        }
+      },
+      itemBuilder: (context) => [
+        for (final emoji in gameEmotes)
+          PopupMenuItem(
+            key: ValueKey('emote-$emoji'),
+            value: emoji,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Tooltip(
+              message: emoji == '👉⌚' ? 'Hurry up' : emoji,
+              child: Semantics(
+                identifier: 'emote-$emoji',
+                child: Center(child: GameEmoteIcon(emoji, size: 24)),
+              ),
+            ),
           ),
-        ),
-    ],
+      ],
+    ),
   );
 
   Widget _playerBar(double availableHeight) => LayoutBuilder(

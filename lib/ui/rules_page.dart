@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../engine/board.dart';
+import '../engine/match.dart';
 import 'compact_layout.dart';
+import 'labels.dart';
+import 'resource_icon.dart';
 import 'rules_reference.dart';
 
 class RulesPage extends StatefulWidget {
@@ -128,45 +132,48 @@ class _RulesPageState extends State<RulesPage> {
                             );
                           }
                           final section = sections[index];
-                          if (searching) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    0,
-                                    12,
-                                    0,
-                                    8,
-                                  ),
-                                  child: Semantics(
-                                    header: true,
-                                    child: Text(
-                                      section.title,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge,
+                          final entries = [
+                            for (final entry in section.entries)
+                              _RuleText(section: section.id, entry: entry),
+                          ];
+                          final icon = _sectionIcon(section.id);
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            clipBehavior: Clip.antiAlias,
+                            child: searching
+                                ? Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      ListTile(
+                                        leading: Icon(icon),
+                                        title: Semantics(
+                                          header: true,
+                                          child: Text(section.title),
+                                        ),
+                                      ),
+                                      ...entries,
+                                    ],
+                                  )
+                                : Semantics(
+                                    identifier: 'rules-section-${section.id}',
+                                    child: ExpansionTile(
+                                      key: PageStorageKey(section.id),
+                                      leading: Icon(icon),
+                                      expandedCrossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      title: Text(
+                                        section.title,
+                                        key: ValueKey(
+                                          'rules-section-${section.id}',
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                      children: entries,
                                     ),
                                   ),
-                                ),
-                                for (final entry in section.entries)
-                                  _RuleText(entry: entry),
-                              ],
-                            );
-                          }
-                          return ExpansionTile(
-                            key: PageStorageKey(section.id),
-                            tilePadding: EdgeInsets.zero,
-                            expandedCrossAxisAlignment:
-                                CrossAxisAlignment.stretch,
-                            title: Text(
-                              section.title,
-                              key: ValueKey('rules-section-${section.id}'),
-                            ),
-                            children: [
-                              for (final entry in section.entries)
-                                _RuleText(entry: entry),
-                            ],
                           );
                         },
                       ),
@@ -182,15 +189,41 @@ class _RulesPageState extends State<RulesPage> {
   }
 }
 
-class _RuleText extends StatelessWidget {
-  const _RuleText({required this.entry});
+IconData _sectionIcon(String id) => switch (id) {
+  'setup' => Icons.flag_outlined,
+  'renown' => Icons.emoji_events_outlined,
+  'harvest' => Icons.casino_outlined,
+  'bandit' => Icons.visibility_off_outlined,
+  'building' => Icons.fort_outlined,
+  'trade' => Icons.swap_horiz_rounded,
+  'developments' => Icons.upgrade_rounded,
+  'guards' => Icons.shield_outlined,
+  'invasions' => Icons.warning_amber_rounded,
+  'reactions' => Icons.sentiment_satisfied_alt,
+  _ => Icons.style_outlined,
+};
 
+class _RuleText extends StatelessWidget {
+  const _RuleText({required this.section, required this.entry});
+
+  final String section;
   final RuleEntry entry;
 
   @override
   Widget build(BuildContext context) {
+    final (building, cost) = section == 'building'
+        ? switch (entry.title) {
+            'Road' => ('road', MatchEngine.roadCost),
+            'Village' => ('village', MatchEngine.villageCost),
+            'Town' => ('town', MatchEngine.townCost),
+            'Capital' => ('capital', MatchEngine.capitalCost),
+            'Fortification' => ('defense', MatchEngine.fortCost),
+            _ => (null, null),
+          }
+        : (null, null);
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -198,11 +231,58 @@ class _RuleText extends StatelessWidget {
             header: true,
             child: Text(
               entry.title,
-              style: Theme.of(context).textTheme.titleMedium,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          const SizedBox(height: 4),
-          Text(entry.text),
+          const SizedBox(height: 6),
+          if (section == 'harvest' &&
+              entry.title == 'What each terrain produces')
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final land in Land.values)
+                  Chip(
+                    avatar: Image.asset(
+                      'assets/art/tabletop/${land.name}.png',
+                      excludeFromSemantics: true,
+                    ),
+                    label: Text(
+                      '${terrainLabel(land)} · ${land.produces?.displayName ?? 'No goods'}',
+                    ),
+                  ),
+              ],
+            )
+          else ...[
+            if (building != null && cost != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Image.asset(
+                      'assets/art/tabletop/$building.png',
+                      width: 44,
+                      height: 36,
+                      excludeFromSemantics: true,
+                    ),
+                    for (final good in cost.entries)
+                      Chip(
+                        avatar: ResourceIcon(good.key, size: 20),
+                        label: Text('${good.value}'),
+                      ),
+                  ],
+                ),
+              ),
+            Text(
+              entry.text,
+              style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+            ),
+          ],
         ],
       ),
     );

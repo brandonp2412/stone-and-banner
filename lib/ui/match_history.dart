@@ -1,11 +1,11 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'game_notice.dart';
 
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/match.dart';
@@ -71,6 +71,7 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
                 state: restored,
                 onEvent: (_) {},
                 observing: true,
+                archivedReplay: true,
                 visibleSeat: 0,
                 computerSeats: entry.computerSeats ?? const {},
                 // Legacy archives did not record bot seats.
@@ -183,17 +184,6 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
                                     entry: entry,
                                     date: _localDate(entry),
                                     onReview: () => _review(entry),
-                                    onCopy: () async {
-                                      final replay = MatchArchive.replay(
-                                        widget.prefs,
-                                        entry,
-                                      );
-                                      if (replay != null) {
-                                        await Clipboard.setData(
-                                          ClipboardData(text: replay),
-                                        );
-                                      }
-                                    },
                                   ),
                                 ],
                               );
@@ -241,12 +231,11 @@ class _HistoryCard extends StatelessWidget {
     required this.entry,
     required this.date,
     required this.onReview,
-    required this.onCopy,
   });
 
   final ArchivedMatch entry;
   final DateTime? date;
-  final VoidCallback onReview, onCopy;
+  final VoidCallback onReview;
 
   @override
   Widget build(BuildContext context) {
@@ -266,85 +255,85 @@ class _HistoryCard extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      child: Semantics(
+        identifier: 'archived-${entry.key}',
+        child: InkWell(
+          onTap: onReview,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 12, 8),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: entry.finished
-                        ? colors.primaryContainer
-                        : colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Icon(
-                      entry.finished
-                          ? Icons.emoji_events_outlined
-                          : Icons.history_rounded,
-                      color: entry.finished
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant,
-                      size: 22,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        outcome,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: entry.finished
+                            ? colors.primaryContainer
+                            : colors.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Icon(
+                          entry.finished
+                              ? Icons.emoji_events_outlined
+                              : Icons.history_rounded,
+                          color: entry.finished
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant,
+                          size: 22,
                         ),
                       ),
-                      const SizedBox(height: 4),
-                      Text(entry.matchup, style: theme.textTheme.bodyMedium),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            outcome,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            entry.matchup,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (time.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        time,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                if (time.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Text(
-                    time,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
+                const SizedBox(height: 4),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Round ${entry.round} · ${entry.eventCount} ${entry.eventCount == 1 ? 'action' : 'actions'}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Round ${entry.round} · ${entry.eventCount} ${entry.eventCount == 1 ? 'action' : 'actions'}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Copy replay',
-                  onPressed: onCopy,
-                  icon: const Icon(Icons.copy_outlined, size: 19),
-                ),
-                TextButton(
-                  key: ValueKey('history-review'),
-                  onPressed: onReview,
-                  child: const Text('Review'),
+                    const Icon(Icons.chevron_right_rounded),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );

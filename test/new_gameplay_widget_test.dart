@@ -143,12 +143,7 @@ void main() {
     );
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
     final boardPaint = tester.widget<CustomPaint>(
-      find
-          .descendant(
-            of: find.byKey(const ValueKey('realm-map')),
-            matching: find.byType(CustomPaint),
-          )
-          .first,
+      find.byKey(const ValueKey('board-interactive-paint')),
     );
     final dynamic painter = boardPaint.painter;
     expect(painter.cardRoadTargets, isNotEmpty);
@@ -380,7 +375,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.textContaining('Ada vs Ben vs Cora'), findsOneWidget);
-      expect(find.text('Review'), findsOneWidget);
+      final history = await MatchArchive.list(prefs);
+      expect(
+        find.byKey(ValueKey('archived-${history.single.key}')),
+        findsOneWidget,
+      );
       if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
         await tester.runAsync(
           () => capture(tester, '/tmp/stone-match-history-ui.png'),

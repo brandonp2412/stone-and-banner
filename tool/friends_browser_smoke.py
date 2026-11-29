@@ -63,6 +63,12 @@ async def main():
             await click(host,'p2p-back')
             await click(host,'p2p-confirm-leave')
             await wait_id(host,'home-multiplayer')
+            # Restart both clients, as an update does. The saved contact and
+            # the recipient's original identity must still work together.
+            for player in (host, guest):
+                await player.reload(wait_until='domcontentloaded')
+                await enable(player)
+                await wait_id(player, 'home-multiplayer')
             await click(host,'home-multiplayer')
             await click(host,'p2p-host')
             await wait_id(host,'p2p-copy-invite')
@@ -84,7 +90,7 @@ async def main():
             await wait_id(host,'p2p-copy-invite')
 
             await save(host,'06-host-lobby')
-            print('PASS: added a real player, left both rooms, hosted a fresh lobby, invited and accepted without copying another link',flush=True)
+            print('PASS: added a real player, restarted both clients, hosted a fresh lobby, invited and accepted without copying another link',flush=True)
             await click(host, 'p2p-fill-bots')
             await wait_id(host,'lobby-bot-2')
             await click(host, 'p2p-start')
