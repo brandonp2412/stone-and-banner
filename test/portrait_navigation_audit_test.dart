@@ -57,8 +57,8 @@ void main() {
       greaterThanOrEqualTo(16),
     );
     await golden(tester, 'p2p_setup');
-    expect(find.text('Direct P2P multiplayer'), findsOneWidget);
-    final advanced = find.textContaining('Advanced: native-app LAN rooms');
+    expect(find.text('Host or join'), findsOneWidget);
+    final advanced = find.text('LAN mode');
     expect(advanced, findsOneWidget);
     await tester.ensureVisible(advanced);
     await tester.tap(advanced);

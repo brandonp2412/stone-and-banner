@@ -197,12 +197,32 @@ void main() {
       await tester.tap(find.text('Actions').first);
       await tester.pumpAndSettle();
     }
-    expect(find.byKey(const ValueKey('mobile-tab-slide-0')), findsOneWidget);
+    final controller = tester.widget<TabBar>(find.byType(TabBar)).controller!;
+    expect(controller.index, 0);
+
+    final gesture = await tester.startGesture(tester.getCenter(actions));
+    await gesture.moveBy(const Offset(-25, 0));
+    await gesture.moveBy(const Offset(-75, 0));
+    await tester.pump();
+    expect(controller.offset, allOf(greaterThan(0), lessThan(.5)));
+    await tester.pump(const Duration(milliseconds: 200));
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(controller.index, 0);
+
     await tester.fling(actions, const Offset(-250, 0), 900);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile-tab-slide-1')), findsOneWidget);
+    expect(controller.index, 1);
+    await tester.fling(actions, const Offset(-250, 0), 900);
+    await tester.pumpAndSettle();
+    expect(controller.index, 2);
+    expect(find.byTooltip('Cards'), findsNothing);
+    expect(find.text('Your realm'), findsOneWidget);
     await tester.fling(actions, const Offset(250, 0), 900);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mobile-tab-slide-0')), findsOneWidget);
+    expect(controller.index, 1);
+    await tester.fling(actions, const Offset(250, 0), 900);
+    await tester.pumpAndSettle();
+    expect(controller.index, 0);
   });
 }

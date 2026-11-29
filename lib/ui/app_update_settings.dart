@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
+import 'game_notice.dart';
+
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -56,7 +59,7 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
     } on PlatformException {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not change automatic updates.')),
+          GameNotice.snackBar(context, 'Could not change automatic updates.'),
         );
       }
     } finally {

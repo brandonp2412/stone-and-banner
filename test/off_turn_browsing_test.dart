@@ -47,7 +47,7 @@ void main() {
       }
 
       await tester.tap(find.text('Trade').first);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.byType(TradeMarket), findsOneWidget);
       expect(find.textContaining('Waiting for Ben'), findsNothing);
       final create = find.byKey(const ValueKey('create-player-offer'));
@@ -55,10 +55,10 @@ void main() {
       expect(tester.widget<FilledButton>(create).onPressed, isNull);
 
       await tester.tap(find.text('Cards').first);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.textContaining('Strategy hand'), findsOneWidget);
       await tester.tap(find.text('Realm').first);
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Your realm'), findsOneWidget);
       expect(find.text('Town Developments'), findsOneWidget);
       expect(
@@ -75,7 +75,7 @@ void main() {
       );
 
       await tester.tap(find.text('Build').first);
-      await tester.pump();
+      await tester.pumpAndSettle();
       final road = find.widgetWithText(OutlinedButton, 'Road');
       expect(road, findsOneWidget);
       expect(tester.widget<OutlinedButton>(road).onPressed, isNull);

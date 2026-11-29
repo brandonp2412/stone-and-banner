@@ -86,12 +86,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsNothing);
     await tester.tap(find.text('Trade').first);
-    await tester.pump();
+    await tester.pumpAndSettle();
     final decline = find.byKey(ValueKey('decline-offer-$offerId'));
     expect(decline, findsOneWidget);
     expect(tester.widget<OutlinedButton>(decline).onPressed, isNotNull);
     final newId = offerId + 30;
     refresh(() => state = offerFrom(2, id: newId));
+    await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsOneWidget);
     expect(
@@ -171,7 +172,7 @@ void main() {
     await tester.tap(find.text('Actions').first);
     await tester.pump();
     await tester.tap(find.text('Trade').first);
-    await tester.pump();
+    await tester.pumpAndSettle();
     final decline = find.byKey(
       ValueKey('decline-offer-${state.offers.single.id}'),
     );

@@ -5,6 +5,7 @@ String _exportReplay(MatchState s) => jsonEncode({
   'invasionInvitesFromEvent': s.invasionInvitesFromEvent,
   'raidPledgeFixFromEvent': s.raidPledgeFixFromEvent,
   'raidTieCardsFromEvent': s.raidTieCardsFromEvent,
+  'knightIsolationFromEvent': s.knightIsolationFromEvent,
   'cardDeckVersion': s.cardDeckVersion,
   'raidInterval': s.raidInterval,
   'turnOrder': s.turnOrder,
@@ -108,6 +109,8 @@ MatchState _importReplay(String json) {
         value['raidPledgeFixFromEvent'] as int? ?? events.length,
     raidTieCardsFromEvent:
         value['raidTieCardsFromEvent'] as int? ?? events.length,
+    knightIsolationFromEvent:
+        value['knightIsolationFromEvent'] as int? ?? events.length,
     cardDeckVersion: value['cardDeckVersion'] as int? ?? 1,
     // Missing on older replays: retain their original three-round rule.
     raidInterval: value['raidInterval'] as int? ?? 3,

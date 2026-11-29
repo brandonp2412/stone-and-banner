@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'game_notice.dart';
+
 import '../network/friends.dart';
 import '../network/p2p_room.dart';
 
@@ -70,12 +72,65 @@ class _FriendsPageState extends State<FriendsPage> {
   void initState() {
     super.initState();
     friends.initialize();
+    friends.startPresence();
+  }
+
+  @override
+  void didUpdateWidget(covariant FriendsPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != friends) {
+      oldWidget.controller.stopPresence();
+      friends.initialize();
+      friends.startPresence();
+    }
+  }
+
+  @override
+  void dispose() {
+    friends.stopPresence();
+    super.dispose();
+  }
+
+  FriendPresence _status(FriendContact friend) => joined.contains(friend.id)
+      ? FriendPresence.online
+      : friends.presenceOf(friend.id);
+
+  Widget _presenceIcon(FriendContact friend) {
+    final status = _status(friend);
+    final color = status == FriendPresence.online
+        ? Colors.green
+        : Theme.of(context).colorScheme.onSurfaceVariant;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        const Icon(Icons.person_outline),
+        Positioned(
+          right: -3,
+          bottom: -2,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: status == FriendPresence.unknown
+                  ? Theme.of(context).colorScheme.surface
+                  : color,
+              border: Border.all(
+                color: status == FriendPresence.unknown
+                    ? color
+                    : Theme.of(context).colorScheme.surface,
+                width: 1.5,
+              ),
+            ),
+            child: const SizedBox(width: 10, height: 10),
+          ),
+        ),
+      ],
+    );
   }
 
   void _notice(String message) {
     if (mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
+          .showSnackBar(GameNotice.snackBar(context, message));
     }
   }
 
@@ -90,7 +145,7 @@ class _FriendsPageState extends State<FriendsPage> {
       _notice(
         delivered
             ? 'Invitation sent to ${friend.name}'
-            : '${friend.name} is offline. Ask them to open Stone & Banner.',
+            : '${friend.name} is offline',
       );
     } on Object catch (error) {
       _notice('$error');
@@ -175,11 +230,17 @@ class _FriendsPageState extends State<FriendsPage> {
                   ),
                 for (final friend in contacts)
                   ListTile(
-                    leading: const Icon(Icons.person_outline),
+                    leading: _presenceIcon(friend),
                     title: Text(friend.name),
-                    subtitle: joined.contains(friend.id)
-                        ? const Text('In this lobby')
-                        : null,
+                    subtitle: Text(
+                      joined.contains(friend.id)
+                          ? 'In this lobby'
+                          : switch (_status(friend)) {
+                              FriendPresence.online => 'Online',
+                              FriendPresence.offline => 'Offline',
+                              FriendPresence.unknown => 'Unknown',
+                            },
+                    ),
                     trailing: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [

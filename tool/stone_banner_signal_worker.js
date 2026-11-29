@@ -14,7 +14,7 @@ async function friendId(secret) {
 }
 
 async function friends(request, env, url) {
-  const match = /^\/friends\/([a-f0-9]{64})(\/invite)?$/.exec(url.pathname);
+  const match = /^\/friends\/([a-f0-9]{64})(\/invite|\/presence)?$/.exec(url.pathname);
   if (!match) return fail('Not found', 404);
   const origin = request.headers.get('Origin');
   if (origin && origin !== ALLOWED_ORIGIN &&
@@ -36,6 +36,28 @@ async function friends(request, env, url) {
   if (request.method !== 'POST') return reply({error:'Method not allowed'}, 405);
   const secret = request.headers.get('Authorization')?.replace(/^Bearer /, '');
   const from = await friendId(secret);
+  if (match[2] === '/presence') {
+    if (from !== match[1]) return reply({error:'Invalid identity'}, 403);
+    let ids;
+    try {
+      const raw = await request.text();
+      if (raw.length > 4000) return reply({error:'Payload too large'}, 413);
+      ids = JSON.parse(raw).ids;
+    } catch (_) { return reply({error:'Invalid request'}, 400); }
+    if (!Array.isArray(ids) || ids.length > 25 ||
+        ids.some(id => typeof id !== 'string' || !FRIEND_KEY.test(id) || id === from))
+      return reply({error:'Invalid friend ids'}, 400);
+    const entries = await Promise.all([...new Set(ids)].map(async id => {
+      try {
+        const friend = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('friend:' + id));
+        const response = await friend.fetch('https://internal/friends/presence');
+        if (!response.ok) return [id, null];
+        const result = await response.json();
+        return [id, typeof result.online === 'boolean' ? result.online : null];
+      } catch (_) { return [id, null]; }
+    }));
+    return reply({presence:Object.fromEntries(entries)});
+  }
   if (!from || from === match[1]) return reply({error:'Invalid sender'}, 403);
   let payload;
   try {
@@ -100,6 +122,14 @@ export class SignalRoom {
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path === '/friends/presence') {
+      const online = this.state.getWebSockets('friend').some(ws => {
+        const info = ws.deserializeAttachment();
+        return ws.readyState === 1 && info?.authenticated &&
+          info.lastSeen > Date.now() - 150000;
+      });
+      return Response.json({online});
+    }
     if (path === '/friends/deliver') {
       const msg = await request.json();
       let delivered = 0, limited = false;
@@ -223,9 +253,12 @@ export class SignalRoom {
         if (msg.op !== 'auth' || await friendId(msg.secret) !== identity.id) {
           ws.close(1008, 'Invalid identity'); return;
         }
-        ws.serializeAttachment({...identity, authenticated:true});
+        ws.serializeAttachment({...identity, authenticated:true, lastSeen:Date.now()});
         this._send(ws, {op:'ready'});
-      } else if (msg.op === 'ping') this._send(ws, {op:'pong'});
+      } else if (msg.op === 'ping') {
+        ws.serializeAttachment({...identity, lastSeen:Date.now()});
+        this._send(ws, {op:'pong'});
+      }
       return;
     }
     if (msg.op === 'ping') {

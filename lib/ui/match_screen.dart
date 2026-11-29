@@ -8,7 +8,6 @@ import 'dart:ui' as ui;
 import 'compact_layout.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/semantics.dart' show SemanticsProperties;
 
@@ -295,11 +294,12 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       onOpen: () {
         unawaited(_dismissGameplayHint(hint));
         if (hint.id == 'town') {
-          setState(() {
-            _tab = 3;
-            if (mobile) _mobilePage = -1;
-            _dismissedHintContext = _hintContext;
-          });
+          if (mobile) {
+            _openMobileCategory(3);
+          } else {
+            _actionTabController.animateTo(_actionTabs.indexOf(3));
+          }
+          setState(() => _dismissedHintContext = _hintContext);
         }
       },
       onDismiss: () => unawaited(_dismissGameplayHint(hint)),
@@ -328,6 +328,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _updateActionTabs();
     if (s.phase != MatchPhase.finished) P2pTransport.trackActiveMatch(true);
     FocusManager.instance.addEarlyKeyEventHandler(_handleMainActionKey);
     _secondsLeft = widget.onlineTurnSeconds ?? (widget.online ? 150 : 90);
@@ -607,64 +608,64 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   // null: map; -1: full-screen actions.
   int? _mobilePage;
 
-  void _openMobileCategory(int tab) {
-    if (tab == 2 && _cardCount == 0) return;
-    // Viewing any category is allowed, even while another player acts.
+  late TabController _actionTabController;
+  List<int> _actionTabs = const [];
+
+  void _updateActionTabs() {
+    final showCards = _cardCount > 0;
+    if (_actionTabs.isNotEmpty && _actionTabs.contains(2) == showCards) {
+      return;
+    }
+    if (_actionTabs.isNotEmpty) _actionTabController.dispose();
+    _actionTabs = [0, 1, if (showCards) 2, 3];
+    if (!_actionTabs.contains(_tab)) _tab = 0;
+    _actionTabController = TabController(
+      length: _actionTabs.length,
+      initialIndex: _actionTabs.indexOf(_tab),
+      vsync: this,
+    )..addListener(_onActionTabChanged);
+  }
+
+  void _onActionTabChanged() {
+    final tab = _actionTabs[_actionTabController.index];
+    if (tab == _tab) return;
     setState(() {
       _tab = tab;
-      _mobilePage = -1;
-    });
-  }
-
-  void _openMobileActions() {
-    setState(() {
-      _tab = 0;
-      _mobilePage = -1;
-    });
-  }
-
-  void _backMobile() => setState(() => _mobilePage = null);
-
-  int _slideDirection = 1;
-
-  void _selectTab(int index) {
-    if (index == _tab || (index == 2 && _cardCount == 0)) return;
-    setState(() {
-      _slideDirection = index > _tab ? 1 : -1;
-      _tab = index;
-      if (index == 2) _unseenCard = false;
-      if (index != 0) {
+      if (tab == 2) _unseenCard = false;
+      if (tab != 0) {
         choice = _Move.inspect;
         selectedGuard = null;
       }
     });
   }
 
-  void _swipeTab(DragEndDetails details) {
-    if (s.tactical != null || _tradeComposerOpen) return;
-    final velocity = details.primaryVelocity ?? 0;
-    if (velocity.abs() < 150) return;
-    final tabs = [0, 1, if (_cardCount > 0) 2, 3];
-    final next = tabs.indexOf(_tab) + (velocity < 0 ? 1 : -1);
-    if (next >= 0 && next < tabs.length) _selectTab(tabs[next]);
+  void _openMobileCategory(int tab) {
+    final index = _actionTabs.indexOf(tab);
+    if (index < 0) return;
+    if (_mobilePage == null) {
+      _actionTabController.index = index;
+    } else {
+      _actionTabController.animateTo(index);
+    }
+    setState(() {
+      _mobilePage = -1;
+      if (tab == 2) _unseenCard = false;
+    });
   }
 
-  Widget _slidingMobileHub() => GestureDetector(
-    behavior: HitTestBehavior.translucent,
-    onHorizontalDragEnd: _swipeTab,
-    child: ClipRect(
-      child: TweenAnimationBuilder<double>(
-        key: ValueKey('mobile-tab-slide-$_tab'),
-        tween: Tween(begin: .16 * _slideDirection, end: 0),
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        child: _mobileActionHub(),
-        builder: (context, offset, child) =>
-            FractionalTranslation(translation: Offset(offset, 0), child: child),
-      ),
-    ),
+  void _openMobileActions() => _openMobileCategory(0);
+
+  void _backMobile() => setState(() => _mobilePage = null);
+
+  Widget _actionTabView(Widget Function(int) buildPage) => TabBarView(
+    key: ValueKey(_actionTabs.length),
+    controller: _actionTabController,
+    physics: s.tactical != null || _tradeComposerOpen
+        ? const NeverScrollableScrollPhysics()
+        : null,
+    children: [
+      for (final tab in _actionTabs) Builder(builder: (_) => buildPage(tab)),
+    ],
   );
 
   @override
@@ -677,6 +678,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     _numberPulseController.dispose();
     _banditBlockController.dispose();
     _cardsTabController.dispose();
+    _actionTabController.dispose();
     _cityFallController.dispose();
     _crownRoadController.dispose();
     _roadBreakController.dispose();
@@ -791,9 +793,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       _endModalDismissed = false;
     }
     if (_cardCount == 0) {
-      if (_tab == 2) _tab = 0;
       _unseenCard = false;
     }
+    _updateActionTabs();
     final skipping =
         _skipBotDice ||
         widget.fastForwardingBots ||
@@ -1142,7 +1144,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                             child: LayoutBuilder(
                               key: _panelHintTarget,
                               builder: (context, bounds) {
-                                if (mobile) return _mobileLayout(phase);
+                                if (mobile) return _mobileLayout();
                                 final desktop =
                                     bounds.maxWidth >= 1200 &&
                                     bounds.maxHeight >= 550;
@@ -1182,36 +1184,12 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                                             online:
                                                                 widget.online,
                                                           )
-                                                        : Scrollbar(
-                                                            controller:
-                                                                _panelScroll[_tab],
-                                                            thumbVisibility:
-                                                                true,
-                                                            interactive: true,
-                                                            child: ListView(
-                                                              controller:
-                                                                  _panelScroll[_tab],
-                                                              key: PageStorageKey(
-                                                                'panel-$_tab',
-                                                              ),
-                                                              padding:
-                                                                  EdgeInsets.symmetric(
-                                                                    horizontal:
-                                                                        _compact
-                                                                        ? 8
-                                                                        : 12,
-                                                                    vertical:
-                                                                        _compact
-                                                                        ? 4
-                                                                        : 12,
-                                                                  ),
-                                                              children: [
-                                                                _waitingStatus(),
-                                                                ..._visiblePanelContents(
+                                                        : _actionTabView(
+                                                            (tab) =>
+                                                                _desktopActionPanel(
                                                                   phase,
+                                                                  tab,
                                                                 ),
-                                                              ],
-                                                            ),
                                                           ),
                                                   ),
                                                 ],
@@ -1396,11 +1374,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                 right: 12,
                 child: FilledButton.tonalIcon(
                   key: const ValueKey('new-card-shortcut'),
-                  onPressed: () => setState(() {
-                    _tab = 2;
-                    _mobilePage = -1;
-                    _unseenCard = false;
-                  }),
+                  onPressed: () => _openMobileCategory(2),
                   icon: const Icon(Icons.auto_awesome),
                   label: const Text('New card!'),
                 ),

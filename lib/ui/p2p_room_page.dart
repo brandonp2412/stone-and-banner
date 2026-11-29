@@ -6,6 +6,9 @@ import 'compact_layout.dart';
 import 'bot_difficulty_picker.dart';
 
 import 'package:flutter/material.dart';
+
+import 'game_notice.dart';
+
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -414,7 +417,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       await Clipboard.setData(ClipboardData(text: report));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Connection diagnostics copied')),
+          GameNotice.snackBar(context, 'Connection diagnostics copied'),
         );
       }
     } on Object catch (error) {

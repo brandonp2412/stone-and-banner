@@ -52,6 +52,7 @@ class MatchEngine {
     int invasionInvitesFromEvent = 0,
     int raidPledgeFixFromEvent = 0,
     int raidTieCardsFromEvent = 0,
+    int knightIsolationFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -78,6 +79,7 @@ class MatchEngine {
       invasionInvitesFromEvent: invasionInvitesFromEvent,
       raidPledgeFixFromEvent: raidPledgeFixFromEvent,
       raidTieCardsFromEvent: raidTieCardsFromEvent,
+      knightIsolationFromEvent: knightIsolationFromEvent,
       board: board,
       topology: BoardTopology(board),
       players: [for (final n in names) PlayerState(id: n)],
@@ -108,6 +110,7 @@ class MatchEngine {
     int invasionInvitesFromEvent = 0,
     int raidPledgeFixFromEvent = 0,
     int raidTieCardsFromEvent = 0,
+    int knightIsolationFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -120,6 +123,7 @@ class MatchEngine {
       invasionInvitesFromEvent: invasionInvitesFromEvent,
       raidPledgeFixFromEvent: raidPledgeFixFromEvent,
       raidTieCardsFromEvent: raidTieCardsFromEvent,
+      knightIsolationFromEvent: knightIsolationFromEvent,
       cardDeckVersion: cardDeckVersion,
       raidInterval: raidInterval,
       turnOrder: turnOrder,
@@ -193,7 +197,47 @@ class MatchEngine {
     if (s.phase != MatchPhase.actions || !affordable(s, villageCost)) {
       return false;
     }
-    return s.topology.vertices[vertex].edges.any((e) => s.roads[e] == s.active);
+    return s.topology.vertices[vertex].edges.any(
+          (e) => s.roads[e] == s.active,
+        ) &&
+        _notIsolatedByOpponent(s, vertex);
+  }
+
+  // Hostile guards and structures cut access to connected stretches of road.
+  // Existing roads are retained, and another owned settlement or alternate
+  // route on the far side keeps that stretch available for construction.
+  static bool _notIsolatedByOpponent(MatchState s, int vertex) {
+    if (s.events.length < s.knightIsolationFromEvent ||
+        (!s.guards.values.any((guard) => guard.owner != s.active) &&
+            !s.sites.values.any((site) => site.owner != s.active))) {
+      return true;
+    }
+    bool reachesSite({required bool blockOpponents}) {
+      final visited = <int>{};
+      final pending = [vertex];
+      while (pending.isNotEmpty) {
+        final current = pending.removeLast();
+        if (!visited.add(current)) continue;
+        if (s.sites[current] case final Site site) {
+          if (site.owner == s.active) return true;
+          if (blockOpponents) continue;
+        }
+        if (blockOpponents &&
+            s.guards[current] != null &&
+            s.guards[current]!.owner != s.active) {
+          continue;
+        }
+        for (final id in s.topology.vertices[current].edges) {
+          if (s.roads[id] != s.active) continue;
+          final edge = s.topology.edges[id];
+          pending.add(edge.a == current ? edge.b : edge.a);
+        }
+      }
+      return false;
+    }
+
+    return reachesSite(blockOpponents: true) ||
+        !reachesSite(blockOpponents: false);
   }
 
   static bool legalRoad(MatchState s, int edge) {
@@ -220,8 +264,9 @@ class MatchEngine {
       }
       if (s.sites[vertex] case final Site site) return site.owner == s.active;
       return s.topology.vertices[vertex].edges.any(
-        (other) => s.roads[other] == s.active,
-      );
+            (other) => s.roads[other] == s.active,
+          ) &&
+          _notIsolatedByOpponent(s, vertex);
     }
 
     return linked(e.a) || linked(e.b);
@@ -345,32 +390,51 @@ class MatchEngine {
         affordable(s, promotionCost(guard.rank));
   }
 
-  static bool legalMoveGuard(MatchState s, int from, int to) {
-    final guard = s.guards[from], occupant = s.guards[to];
+  static bool legalMoveGuard(MatchState s, int from, int to) =>
+      legalGuardDestinations(s, from).contains(to);
+
+  static List<int> legalGuardDestinations(MatchState s, int from) {
+    final guard = s.guards[from];
     if (s.phase != MatchPhase.actions ||
         guard == null ||
         guard.owner != s.active ||
         !guard.active ||
-        guard.actedTurn == s.turnSerial ||
-        to < 0 ||
-        to >= s.topology.vertices.length ||
-        from == to ||
-        s.sites.containsKey(to) ||
-        (occupant != null &&
-            (occupant.owner == s.active ||
-                occupant.rank.strength >= guard.rank.strength))) {
-      return false;
+        guard.actedTurn == s.turnSerial) {
+      return [];
     }
-    return s.topology.vertices[from].edges.any((id) {
-      final edge = s.topology.edges[id];
-      return s.roads[id] == s.active && (edge.a == to || edge.b == to);
-    });
-  }
 
-  static List<int> legalGuardDestinations(MatchState s, int from) => [
-    for (var v = 0; v < s.topology.vertices.length; v++)
-      if (legalMoveGuard(s, from, v)) v,
-  ];
+    final visited = <int>{from};
+    final pending = [from];
+    final destinations = <int>[];
+    while (pending.isNotEmpty) {
+      final current = pending.removeLast();
+      for (final id in s.topology.vertices[current].edges) {
+        if (s.roads[id] != guard.owner) continue;
+        final edge = s.topology.edges[id];
+        final next = edge.a == current ? edge.b : edge.a;
+        if (!visited.add(next)) continue;
+
+        final site = s.sites[next];
+        if (site != null) {
+          // Own structures are passable, but never valid destinations.
+          if (site.owner == guard.owner) pending.add(next);
+          continue;
+        }
+        final occupant = s.guards[next];
+        if (occupant != null) {
+          // A weaker rival can be displaced, but guards block traversal.
+          if (occupant.owner != guard.owner &&
+              occupant.rank.strength < guard.rank.strength) {
+            destinations.add(next);
+          }
+          continue;
+        }
+        destinations.add(next);
+        pending.add(next);
+      }
+    }
+    return destinations..sort();
+  }
 
   /// The fleet is as strong as the number of upgraded villages in play.
   /// Pressure determines *when* it attacks, not how hard it hits; a Village
@@ -518,8 +582,9 @@ class MatchEngine {
       }
       if (s.sites[vertex] case final Site site) return site.owner == s.active;
       return s.topology.vertices[vertex].edges.any(
-        (e) => s.roads[e] == s.active,
-      );
+            (e) => s.roads[e] == s.active,
+          ) &&
+          _notIsolatedByOpponent(s, vertex);
     }
 
     return linked(edge.a) || linked(edge.b);

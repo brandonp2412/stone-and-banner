@@ -56,7 +56,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsNothing);
     await tester.tap(find.text('Trade').first);
-    await tester.pump();
+    await tester.pumpAndSettle();
     final offerId = state.offers.single.id;
     final decline = find.byKey(ValueKey('decline-offer-$offerId'));
     final counter = find.byKey(ValueKey('counter-offer-$offerId'));
@@ -107,7 +107,7 @@ void main() {
     await tester.tap(find.text('Actions').first);
     await tester.pump();
     await tester.tap(find.text('Trade').first);
-    await tester.pump();
+    await tester.pumpAndSettle();
     final decline = find.byKey(
       ValueKey('decline-offer-${state.offers.single.id}'),
     );

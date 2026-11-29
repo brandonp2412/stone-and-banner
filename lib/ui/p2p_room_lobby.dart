@@ -88,12 +88,12 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     const SizedBox(height: 8),
     Text(
       room.isHost
-          ? 'You are hosting. Share one invitation with your friends.'
+          ? 'Hosting'
           : room.connected
           ? 'Connected to host · Seat ${room.seat! + 1}'
           : room.oneLinkGuest
-          ? 'Connecting to the host automatically…'
-          : 'Waiting for the host to apply your response link…',
+          ? 'Connecting…'
+          : 'Waiting for host…',
     ),
     const SizedBox(height: 8),
     if (room.isHost) ...[
@@ -123,16 +123,15 @@ extension _P2pRoomLobby on _P2pRoomPageState {
         ),
       ],
       const SizedBox(height: 8),
-      if (room.signallingPreparing)
-        const Text('Preparing your one-link invitation…'),
+      if (room.signallingPreparing) const Text('Preparing invitation…'),
       if (room.roomLink case final String link) ...[
         FilledButton.icon(
           onPressed: () async {
             await Clipboard.setData(ClipboardData(text: link));
             if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Invitation copied')),
-              );
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(GameNotice.snackBar(context, 'Invitation copied'));
             }
           },
           icon: const Icon(Icons.copy),
@@ -140,11 +139,6 @@ extension _P2pRoomLobby on _P2pRoomPageState {
         ),
       ],
     ] else if (room.oneLinkGuest && !room.connected) ...[
-      const Text(
-        'Not connected yet? If your player name is taken, '
-        'choose another and retry without reopening the invite.',
-      ),
-      const SizedBox(height: 8),
       TextField(
         controller: name,
         decoration: const InputDecoration(
@@ -160,9 +154,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     ] else if (room.answerLink case final String link) ...[
       _copy('response link', link),
       const SizedBox(height: 8),
-      const Text(
-        'Send this link back to the host. Keep both apps or browser tabs open.',
-      ),
+      const Text('Send the response link to the host.'),
       if (!room.connected) ...[
         const SizedBox(height: 8),
         TextField(
@@ -252,40 +244,11 @@ extension _P2pRoomLobby on _P2pRoomPageState {
         _manualPairing()
       else
         ExpansionTile(
-          title: const Text('Advanced: manual pairing fallback'),
+          title: const Text('Manual connection'),
           tilePadding: EdgeInsets.zero,
           children: [_manualPairing()],
         ),
     ],
-    if (room.networkDiagnostic != null) ...[
-      Text(
-        room.networkDiagnostic!,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-      const SizedBox(height: 8),
-    ],
-    if (room.connectionPath != null) ...[
-      Row(
-        children: [
-          const Icon(Icons.lock_outline, size: 16),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              room.connectionPath!,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ),
-        ],
-      ),
-      const SizedBox(height: 8),
-    ],
     _copyDiagnosticsButton(),
-    const SizedBox(height: 8),
-    const Text(
-      'WebRTC tries a direct connection first. Restrictive NATs can use '
-      'the encrypted free TURN relay; if its monthly quota is exhausted, '
-      'only direct connections remain. Your IP may be visible to peers '
-      'and STUN servers.',
-    ),
   ];
 }

@@ -194,6 +194,9 @@ extension _MatchTrade on _MatchViewState {
         _scheduleIncomingTrade();
       });
     });
+    // A turn change can enqueue this from another post-frame callback.
+    // Ensure the next frame runs even when the UI has no active animation.
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 }
 

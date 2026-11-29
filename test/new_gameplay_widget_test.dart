@@ -125,7 +125,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('Cards').last);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Surveyor').last);
     await tester.pump(const Duration(milliseconds: 250));
     expect(
@@ -216,7 +216,7 @@ void main() {
     await tester.pumpWidget(app());
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('Cards').last);
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Surveyor').last);
     await tester.pump(const Duration(milliseconds: 250));
     await tester.tap(find.text('Choose on map'));
@@ -327,7 +327,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.text('Trade').last);
-    await tester.pump(const Duration(milliseconds: 420));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Player trade'));
     await tester.pump(const Duration(milliseconds: 420));
     final segment = find.byWidgetPredicate(

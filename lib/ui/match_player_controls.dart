@@ -597,49 +597,78 @@ extension _MatchPlayerControls on _MatchViewState {
 
   Widget _tabs() => LayoutBuilder(
     builder: (context, bounds) => TweenAnimationBuilder<double>(
-      tween: Tween(end: _cardCount > 0 ? 1.0 : 0.0),
+      tween: Tween(end: _actionTabs.contains(2) ? 1.0 : 0.0),
       duration: MediaQuery.disableAnimationsOf(context)
           ? Duration.zero
           : const Duration(milliseconds: 240),
       curve: Curves.easeInOutCubic,
       builder: (context, visibility, _) {
-        final width = bounds.maxWidth / (3 + visibility);
-        return AnimatedBuilder(
-          animation: _cardsTabController,
-          builder: (context, _) => Row(
-            children: [
-              for (final (index, icon, label) in [
-                (0, Icons.construction_rounded, 'Build'),
-                (1, Icons.swap_horiz_rounded, 'Trade'),
-                (2, Icons.style_outlined, 'Cards'),
-                (3, Icons.castle_outlined, 'Realm'),
-              ])
-                if (index != 2)
-                  SizedBox(width: width, child: _matchTab(index, icon, label))
-                else if (visibility > 0)
-                  SizedBox(
-                    width: width * visibility,
-                    child: ClipRect(
-                      child: OverflowBox(
-                        fit: OverflowBoxFit.deferToChild,
-                        alignment: Alignment.center,
-                        minWidth: width,
-                        maxWidth: width,
-                        child: IgnorePointer(
-                          ignoring: _cardCount == 0,
-                          child: ExcludeSemantics(
-                            excluding: _cardCount == 0,
+        final showCards = _actionTabs.contains(2);
+        final width = bounds.maxWidth / (3 + (showCards ? visibility : 0));
+        final baseHeight =
+            isCompactLandscape(context) &&
+                MediaQuery.sizeOf(context).width < 900
+            ? 44.0
+            : _compact
+            ? 48.0
+            : 54.0;
+        const indicatorWeight = 2.0;
+        final height = math.max(
+          baseHeight,
+          20 +
+              indicatorWeight +
+              MediaQuery.textScalerOf(context).scale(10) * 1.5,
+        );
+        final labelStyle = DefaultTextStyle.of(context).style
+            .copyWith(fontSize: 10);
+        return TabBar(
+          controller: _actionTabController,
+          tabAlignment: showCards && visibility < 1
+              ? TabAlignment.center
+              : TabAlignment.fill,
+          indicatorWeight: indicatorWeight,
+          labelPadding: EdgeInsets.zero,
+          dividerHeight: 0,
+          labelColor: gameColor(context, const Color(0xffefd6a3)),
+          unselectedLabelColor: gameColor(context, const Color(0xffa6b6ba)),
+          labelStyle: labelStyle,
+          unselectedLabelStyle: labelStyle,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicatorAnimation: TabIndicatorAnimation.linear,
+          indicator: BoxDecoration(
+            color: gameColor(context, const Color(0xff2c4145)),
+            border: Border(
+              bottom: BorderSide(
+                width: indicatorWeight,
+                color: gameColor(context, const Color(0xffe5c183)),
+              ),
+            ),
+          ),
+          tabs: [
+            for (final (index, icon, label) in [
+              (0, Icons.construction_rounded, 'Build'),
+              (1, Icons.swap_horiz_rounded, 'Trade'),
+              (2, Icons.style_outlined, 'Cards'),
+              (3, Icons.castle_outlined, 'Realm'),
+            ])
+              if (_actionTabs.contains(index))
+                SizedBox(
+                  width: index == 2 ? width * visibility : width,
+                  height: height - indicatorWeight,
+                  child: index == 2
+                      ? ClipRect(
+                          child: OverflowBox(
+                            minWidth: width,
+                            maxWidth: width,
                             child: Opacity(
                               opacity: visibility,
                               child: _matchTab(index, icon, label),
                             ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-            ],
-          ),
+                        )
+                      : _matchTab(index, icon, label),
+                ),
+          ],
         );
       },
     ),
@@ -648,53 +677,18 @@ extension _MatchPlayerControls on _MatchViewState {
   Widget _matchTab(int index, IconData icon, String label) => Tooltip(
     key: index == 3 ? _realmHintTarget : _tabHintTargets[index],
     message: label,
-    child: InkWell(
-      onTap: () => _selectTab(index),
-      child: Container(
-        constraints: BoxConstraints(
-          minHeight:
-              isCompactLandscape(context) &&
-                  MediaQuery.sizeOf(context).width < 900
-              ? 44
-              : _compact
-              ? 48
-              : 54,
-        ),
-        decoration: BoxDecoration(
-          color: index == 2
-              ? Color.lerp(
-                  _tab == index
-                      ? gameColor(context, const Color(0xff2c4145))
-                      : Colors.transparent,
-                  gameColor(
-                    context,
-                    const Color(0xff786039),
-                    light: const Color(0xffe4cda3),
-                  ),
-                  _cardsTabPulse * 0.7,
-                )
-              : _tab == index
-              ? gameColor(context, const Color(0xff2c4145))
-              : null,
-          border: Border(
-            bottom: BorderSide(
-              width: 2,
-              color: _tab == index
-                  ? gameColor(context, const Color(0xffe5c183))
-                  : Colors.transparent,
-            ),
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Transform.translate(
-              offset: Offset(0, index == 2 ? -3 * _cardsTabPulse : 0),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (index == 2)
+          AnimatedBuilder(
+            animation: _cardsTabController,
+            builder: (context, _) => Transform.translate(
+              offset: Offset(0, -3 * _cardsTabPulse),
               child: Transform.scale(
-                key: index == 2 ? const ValueKey('cards-tab-pulse') : null,
-                scale: index == 2 ? 1 + 0.2 * _cardsTabPulse : 1,
+                key: const ValueKey('cards-tab-pulse'),
+                scale: 1 + 0.2 * _cardsTabPulse,
                 child: Badge(
-                  isLabelVisible: index == 2 && _cardCount > 0,
                   backgroundColor: gameColor(context, const Color(0xffe5c183)),
                   textColor: const Color(0xff28271e),
                   offset: const Offset(8, -3),
@@ -705,27 +699,18 @@ extension _MatchPlayerControls on _MatchViewState {
                   child: Icon(
                     icon,
                     size: 20,
-                    color:
-                        _tab == index ||
-                            (index == 2 && _cardsTabController.isAnimating)
+                    color: _cardsTabController.isAnimating
                         ? gameColor(context, const Color(0xffefd6a3))
-                        : gameColor(context, const Color(0xffa6b6ba)),
+                        : null,
                   ),
                 ),
               ),
             ),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10,
-                color: _tab == index
-                    ? gameColor(context, const Color(0xffefd6a3))
-                    : gameColor(context, const Color(0xffa6b6ba)),
-              ),
-            ),
-          ],
-        ),
-      ),
+          )
+        else
+          Icon(icon, size: 20),
+        Text(label),
+      ],
     ),
   );
 }

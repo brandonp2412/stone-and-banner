@@ -18,7 +18,7 @@ void main() {
     );
     await tester.tap(find.text('Host / join multiplayer'));
     await tester.pumpAndSettle();
-    expect(find.text('Direct P2P multiplayer'), findsOneWidget);
+    expect(find.text('Host or join'), findsOneWidget);
     expect(find.text('Join from invitation'), findsOneWidget);
     expect(find.textContaining('Host game'), findsWidgets);
     await tester.tap(find.text('Back').first);

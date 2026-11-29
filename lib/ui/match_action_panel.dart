@@ -182,18 +182,24 @@ extension _MatchActionPanel on _MatchViewState {
     );
   }
 
-  List<Widget> _visiblePanelContents(MatchPhase phase) {
-    // Keep the whole panel browseable off-turn (including card details,
-    // trades and realm information). Individual gameplay actions enforce
-    // turn ownership; incoming trade replies remain available when allowed.
-    return _panelContents(
-      widget.observing ? MatchPhase.actions : phase,
-      selectedTab: _tab,
-    );
-  }
+  Widget _desktopActionPanel(MatchPhase phase, int tab) => Scrollbar(
+    key: ValueKey(tab),
+    controller: _panelScroll[tab],
+    thumbVisibility: true,
+    interactive: true,
+    child: ListView(
+      controller: _panelScroll[tab],
+      key: PageStorageKey('panel-$tab'),
+      padding: EdgeInsets.symmetric(
+        horizontal: _compact ? 8 : 12,
+        vertical: _compact ? 4 : 12,
+      ),
+      children: [_waitingStatus(), ..._panelContents(phase, tab)],
+    ),
+  );
 
-  List<Widget> _panelContents(MatchPhase phase, {int? selectedTab}) {
-    final tab = selectedTab ?? _tab;
+  List<Widget> _panelContents(MatchPhase phase, int tab) {
+    if (widget.observing) phase = MatchPhase.actions;
     if (tab == 0) {
       return [
         if (phase != MatchPhase.actions && phase != MatchPhase.roll)

@@ -294,9 +294,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     if (!mounted || invite.expired) return;
     if (_friends.roomActive || _inviteDialogOpen) {
       messengerKey.currentState?.showSnackBar(
-        SnackBar(
-          content: Text('${invite.name} invited you. Open Friends to respond.'),
-        ),
+        GameNotice.snackBar(this.context, '${invite.name} invited you'),
       );
       return;
     }
@@ -428,7 +426,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   void fail(String text) {
     messengerKey.currentState
       ?..hideCurrentSnackBar()
-      ..showSnackBar(GameNotice.snackBar(text, error: true));
+      ..showSnackBar(GameNotice.snackBar(context, text));
   }
 
   Future<void> confirmStart(BuildContext dialogContext) async {

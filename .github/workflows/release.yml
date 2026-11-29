@@ -1,8 +1,6 @@
 name: Build releases
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       release_tag:
@@ -19,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ inputs.release_tag || github.ref_name }}
+  group: release-${{ inputs.release_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -32,7 +30,7 @@ jobs:
       - name: Validate release tag
         id: tag
         env:
-          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -192,6 +190,9 @@ jobs:
         run: flutter build web --release --base-href /stone-and-banner/
       - name: Bust browser bridge cache on each deployment
         run: sed -i "s|p2p.js?v=5|p2p.js?v=$(git rev-parse HEAD)|" build/web/index.html
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Generate full screenshot gallery
         run: |
           python -m pip install patchright==1.64.4

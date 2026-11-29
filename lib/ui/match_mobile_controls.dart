@@ -21,7 +21,7 @@ extension _MatchMobileControls on _MatchViewState {
     ),
   );
 
-  Widget _mobileLayout(MatchPhase phase) {
+  Widget _mobileLayout() {
     if (_mobilePage != null) {
       return Column(
         children: [
@@ -40,7 +40,16 @@ extension _MatchMobileControls on _MatchViewState {
               ),
             ),
           if (s.tactical != null && !widget.observing) _backToBoardAction(),
-          Expanded(child: _slidingMobileHub()),
+          Expanded(
+            child: s.tactical != null && !widget.observing
+                ? _mobileActionHub(_tab)
+                : _actionTabView(
+                    (tab) => KeyedSubtree(
+                      key: PageStorageKey('mobile-panel-$tab'),
+                      child: _mobileActionHub(tab),
+                    ),
+                  ),
+          ),
           if (_reviewingFinishedMatch)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -172,8 +181,8 @@ extension _MatchMobileControls on _MatchViewState {
     );
   }
 
-  Widget _mobileActionHub() => ListView(
-    controller: _panelScroll[_tab],
+  Widget _mobileActionHub(int tab) => ListView(
+    controller: _panelScroll[tab],
     key: const ValueKey('mobile-action-hub'),
     padding:
         MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
@@ -208,7 +217,7 @@ extension _MatchMobileControls on _MatchViewState {
         )
       else ...[
         _waitingStatus(),
-        ..._visiblePanelContents(s.phase),
+        ..._panelContents(s.phase, tab),
       ],
     ],
   );

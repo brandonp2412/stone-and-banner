@@ -224,6 +224,91 @@ void main() {
     expect(MatchEngine.crownRoad(twoRoads, 0), 1);
   });
 
+  test(
+    'knights isolate construction beyond a cut until access is restored',
+    () {
+      const track = StrategyDeck.innovation;
+      final base = MatchEngine.newGame(['A', 'B', 'C'], 56);
+      final ring = base.topology.tileVertices.first;
+      final start = ring[0], cut = ring[1], end = ring[2], far = ring[3];
+      int edge(int a, int b) => base.topology.vertices[a].edges.firstWhere(
+        (id) =>
+            base.topology.edges[id].a == b || base.topology.edges[id].b == b,
+      );
+      final first = edge(start, cut), second = edge(cut, end);
+      final extension = edge(end, far);
+      final cardIndex = StrategyCards.deckForVersion(
+        track,
+        1,
+      ).indexWhere((card) => card.power == CardPower.freeRoad);
+      final players = base.players.toList();
+      players[0] = players[0].copyWith(
+        stores: {for (final r in Resource.values) r: 15},
+        cards: [HeldCard(track, cardIndex, deckVersion: 1)],
+      );
+      final open = base.copyWith(
+        phase: MatchPhase.actions,
+        players: players,
+        sites: {start: const Site(0, Structure.village)},
+        roads: {first: 0, second: 0},
+      );
+      bool freeRoad(MatchState s) => MatchEngine.legalCardPlays(
+        s,
+        0,
+      ).any((play) => play.vertex == extension);
+      expect(MatchEngine.legalVillage(open, end), isTrue);
+      expect(MatchEngine.legalRoad(open, extension), isTrue);
+      expect(freeRoad(open), isTrue);
+      for (final active in [false, true]) {
+        final blocked = open.copyWith(
+          guards: {cut: GuardPiece(1, GuardRank.sentinel, active, -1)},
+        );
+        expect(MatchEngine.legalVillage(blocked, end), isFalse);
+        expect(MatchEngine.legalRoad(blocked, extension), isFalse);
+        expect(freeRoad(blocked), isFalse);
+        expect(
+          () => MatchEngine.apply(blocked, PlaceVillage(end)),
+          throwsStateError,
+        );
+        expect(
+          () => MatchEngine.apply(blocked, PlaceRoad(extension)),
+          throwsStateError,
+        );
+        expect(blocked.roads, open.roads);
+        expect(
+          MatchEngine.legalVillage(blocked.copyWith(guards: {}), end),
+          isTrue,
+        );
+        final alternate = blocked.copyWith(
+          roads: {
+            ...blocked.roads,
+            edge(ring[0], ring[5]): 0,
+            edge(ring[5], ring[4]): 0,
+            edge(ring[4], ring[3]): 0,
+            edge(ring[3], ring[2]): 0,
+          },
+        );
+        expect(MatchEngine.legalVillage(alternate, end), isTrue);
+        final anchored = blocked.copyWith(
+          sites: {...blocked.sites, far: const Site(0, Structure.village)},
+          roads: {...blocked.roads, extension: 0},
+        );
+        expect(MatchEngine.legalRoad(anchored, edge(far, ring[4])), isTrue);
+        expect(
+          MatchEngine.legalVillage(
+            blocked.copyWith(knightIsolationFromEvent: 1),
+            end,
+          ),
+          isTrue,
+        );
+        final guest = RoomProtocol.readView(RoomProtocol.view(blocked, 0));
+        expect(MatchEngine.legalVillage(guest, end), isFalse);
+        expect(MatchEngine.legalRoad(guest, extension), isFalse);
+        expect(freeRoad(guest), isFalse);
+      }
+    },
+  );
+
   test('bot trade targets must be able to produce requested goods', () {
     final base = MatchEngine.newGame(['Human', 'Bot', 'Other'], 57);
     final vertex = base.topology.vertices.firstWhere(

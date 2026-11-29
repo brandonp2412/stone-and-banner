@@ -27,10 +27,26 @@ const send = (secret, to=recipient.id) => fetch(endpoint.replace(/^ws/,'http') +
   method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Origin:'https://brandonp2412.github.io'},
   body:JSON.stringify({name:'Host',roomKey,from:'spoofed'}),
 });
+const presence = (ids, secret=sender.secret, id=sender.id) =>
+  fetch(endpoint.replace(/^ws/,'http') + id + '/presence', {
+    method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+    body:JSON.stringify({ids}),
+  });
+const readPresence = async (...ids) => {
+  const result = await presence(ids);
+  assert.equal(result.status,200);
+  return (await result.json()).presence;
+};
 try {
+  assert.deepEqual(await readPresence(recipient.id), {[recipient.id]:false});
+  assert.equal((await presence([recipient.id],recipient.secret)).status,403);
+  assert.equal((await presence(['invalid'])).status,400);
   assert.equal((await send(sender.secret)).status,409);
   const receiver = await connect(recipient.id, recipient.secret);
   assert.equal((await receiver.receive()).op,'ready');
+  const another = identity();
+  assert.deepEqual(await readPresence(recipient.id,another.id),
+    {[recipient.id]:true,[another.id]:false});
   const fake = await connect(recipient.id, sender.secret);
   await new Promise(resolve => {fake.socket.onclose = resolve; if (fake.socket.readyState === WebSocket.CLOSED) resolve();});
   const preflight = await fetch(endpoint.replace(/^ws/,'http')+recipient.id+'/invite',{method:'OPTIONS',headers:{Origin:'https://brandonp2412.github.io'}});
@@ -44,5 +60,15 @@ try {
   assert(message.expires > Date.now());
   for (let i=0;i<4;i++) assert.equal((await send(sender.secret)).status,200);
   assert.equal((await send(sender.secret)).status,429);
-  console.log('PASS authenticated friend delivery, spoof rejection, CORS, offline and rate limit');
+  const second = await connect(recipient.id, recipient.secret);
+  assert.equal((await second.receive()).op,'ready');
+  receiver.socket.close();
+  assert.equal((await readPresence(recipient.id))[recipient.id],true);
+  second.socket.close();
+  for (let i=0;i<20;i++) {
+    if (!(await readPresence(recipient.id))[recipient.id]) break;
+    await new Promise(resolve => setTimeout(resolve,100));
+  }
+  assert.equal((await readPresence(recipient.id))[recipient.id],false);
+  console.log('PASS authenticated friend delivery, spoof rejection, CORS, offline, rate limit, online and disconnect presence');
 } finally { for (const ws of sockets) ws.close(); }

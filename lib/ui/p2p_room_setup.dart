@@ -161,7 +161,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
       ? _compactSetup()
       : _pane([
           Text(
-            'Direct P2P multiplayer',
+            'Host or join',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 8),
@@ -225,7 +225,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                           ? 'Reconnecting…'
                           : 'Joining automatically…')
                     : room.preparing
-                    ? 'Collecting candidates…'
+                    ? 'Connecting…'
                     : incoming?['type'] == 'room'
                     ? (_hasSavedSeat ? 'Reconnect' : 'Join game')
                     : 'Join and create response',
@@ -272,9 +272,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                   MaterialPageRoute<void>(builder: (_) => const LanRoomPage()),
                 ),
                 icon: const Icon(Icons.settings_ethernet),
-                label: const Text(
-                  'Advanced: native-app LAN rooms (Android/Linux only)',
-                ),
+                label: const Text('LAN mode'),
               ),
             ],
           ],
@@ -291,32 +289,19 @@ extension _P2pRoomSetup on _P2pRoomPageState {
       const ListTile(
         leading: CircularProgressIndicator(),
         title: Text('Sending response to your original host tab…'),
-        subtitle: Text(
-          'Switch to the original host tab now. Both tabs must '
-          'be in the same browser; otherwise copy the link below and '
-          'paste it into the host lobby.',
-        ),
+        subtitle: Text('Return to the host tab, or copy the response link.'),
       )
     else if (responseDelivered == true)
       const ListTile(
         leading: Icon(Icons.check_circle_outline),
         title: Text('Response applied to your host lobby'),
-        subtitle: Text(
-          'Return to the original host tab to see your friend join. '
-          'You do not need to host again.',
-        ),
+        subtitle: Text('Return to the host tab.'),
       )
     else
       const ListTile(
         leading: Icon(Icons.info_outline),
         title: Text('Original host tab not found'),
-        subtitle: Text(
-          'This response page cannot become your host room. '
-          'Switch to your existing host tab and paste the link into '
-          '“Response link from friend”. If the host tab was replaced, '
-          'recreate the lobby and send a new invitation. '
-          'Links must open in the same browser, not an in-app browser.',
-        ),
+        subtitle: Text('Paste the response link into the existing host lobby.'),
       ),
     const SizedBox(height: 8),
     OutlinedButton.icon(
@@ -348,7 +333,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
         icon: const Icon(Icons.person_add),
         label: Text(
           room.preparing
-              ? 'Gathering candidates…'
+              ? 'Preparing invitation…'
               : 'Generate invite for next player',
         ),
       ),
@@ -364,12 +349,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
         label: const Text('Replace expired or unused invitations'),
       ),
       const SizedBox(height: 8),
-      const Text(
-        'Your friend must send a response link back because WebRTC needs '
-        'connection details from both devices. Keep this host session open. '
-        'On web, open their response link in another tab in the SAME browser '
-        '(it applies automatically), or paste the response below on any platform.',
-      ),
+      const Text('Paste your friend’s response link below.'),
       const SizedBox(height: 8),
       TextField(
         controller: answerField,

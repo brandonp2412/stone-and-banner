@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+
+import 'game_notice.dart';
+
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,17 +41,16 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
       );
       if (mounted && saved != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Exported ${history.length} ${history.length == 1 ? 'match' : 'matches'}.',
-            ),
+          GameNotice.snackBar(
+            context,
+            'Exported ${history.length} ${history.length == 1 ? 'match' : 'matches'}.',
           ),
         );
       }
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not export match history.')),
+          GameNotice.snackBar(context, 'Could not export match history.'),
         );
       }
     } finally {
@@ -82,7 +84,7 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
     } on Object {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Cannot open this replay.')));
+      ).showSnackBar(GameNotice.snackBar(context, 'Cannot open this replay.'));
     }
   }
 

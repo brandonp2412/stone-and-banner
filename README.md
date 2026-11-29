@@ -6,11 +6,11 @@ A turn-based strategy board game. Build, trade and defend your realm. First to 1
 
 Play offline against bots, pass and play, or play with friends over LAN or P2P. Matches are saved automatically.
 
-![Gameplay](fastlane/metadata/android/en-US/images/tenInchScreenshots/01-board.png)
+![Gameplay](https://brandonp2412.github.io/stone-and-banner/screenshots/dark/tenInchScreenshots/01-board.png)
 
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-board.png" alt="Board" width="230"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-trade.png" alt="Trade" width="230"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-realm.png" alt="Realm" width="230">
+<img src="https://brandonp2412.github.io/stone-and-banner/screenshots/dark/phoneScreenshots/01-board.png" alt="Board" width="230"> <img src="https://brandonp2412.github.io/stone-and-banner/screenshots/dark/phoneScreenshots/02-trade.png" alt="Trade" width="230"> <img src="https://brandonp2412.github.io/stone-and-banner/screenshots/dark/phoneScreenshots/03-realm.png" alt="Realm" width="230">
 
-[View all screenshots — phone portrait and landscape, tablets and desktop](https://brandonp2412.github.io/stone-and-banner/screenshots/) · [Latest screenshot workflow artifacts](https://github.com/brandonp2412/stone-and-banner/actions/workflows/readme-screenshots.yml)
+[View all screenshots — phone portrait and landscape, tablets and desktop](https://brandonp2412.github.io/stone-and-banner/screenshots/)
 
 ## Development
 
@@ -20,4 +20,4 @@ flutter run -d chrome
 flutter test
 ```
 
-[Screenshots](fastlane/metadata/android/en-US/images) are generated on every push to main. [Release builds](https://github.com/brandonp2412/stone-and-banner/actions/workflows/release.yml) are published when you push a version tag or run the workflow manually for an existing tag. The same workflow publishes the Android, Linux and Windows downloads and deploys the web version to GitHub Pages.
+Pushes to `main` run formatting, lint, and test checks. To publish a release, push the version tag and manually run [Build releases](https://github.com/brandonp2412/stone-and-banner/actions/workflows/release.yml) with that tag. The workflow captures screenshots from the tagged web build, attaches them to the release, and publishes the same gallery to GitHub Pages alongside the game.

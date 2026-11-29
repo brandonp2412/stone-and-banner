@@ -13,6 +13,8 @@ import 'p2p_signalling.dart';
 bool validFriendId(Object? value) =>
     value is String && RegExp(r'^[a-f0-9]{64}$').hasMatch(value);
 
+enum FriendPresence { unknown, online, offline }
+
 class FriendContact {
   const FriendContact(this.id, this.name);
   final String id, name;
@@ -45,7 +47,82 @@ class FriendsController extends ChangeNotifier {
   Future<void>? _initializing;
   WebSocketChannel? _socket;
   StreamSubscription<dynamic>? _subscription;
-  Timer? _retry, _heartbeat;
+  Timer? _retry, _heartbeat, _presenceTimer;
+  final Map<String, FriendPresence> _presence = {};
+  int _presenceViews = 0, _presenceGeneration = 0;
+
+  FriendPresence presenceOf(String id) =>
+      _presence[id] ?? FriendPresence.unknown;
+
+  void startPresence() {
+    if (_closed || !networkEnabled || ++_presenceViews != 1) return;
+    _presenceTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(_refreshPresence()),
+    );
+    unawaited(_refreshPresence());
+  }
+
+  void stopPresence() {
+    if (_presenceViews == 0 || --_presenceViews != 0) return;
+    _presenceTimer?.cancel();
+    _presenceGeneration++;
+    _presence.clear();
+  }
+
+  Future<void> _refreshPresence() async {
+    if (_closed ||
+        !_foreground ||
+        !online ||
+        _presenceViews == 0 ||
+        _secret == null ||
+        _contacts.isEmpty) {
+      return;
+    }
+    final generation = ++_presenceGeneration;
+    final ids = _contacts.keys.toList();
+    final result = <String, FriendPresence>{};
+    final uri = Uri.parse(
+      '$endpoint$id/presence'
+          .replaceFirst('wss:', 'https:')
+          .replaceFirst('ws:', 'http:'),
+    );
+    for (var offset = 0; offset < ids.length; offset += 25) {
+      if (_closed || generation != _presenceGeneration) return;
+      final batch = ids.skip(offset).take(25).toList();
+      try {
+        final response = await http
+            .post(
+              uri,
+              headers: {
+                'Authorization': 'Bearer $_secret',
+                'Content-Type': 'application/json',
+              },
+              body: jsonEncode({'ids': batch}),
+            )
+            .timeout(const Duration(seconds: 8));
+        if (response.statusCode != 200) continue;
+        final values = jsonDecode(response.body)['presence'];
+        if (values is! Map) continue;
+        for (final friend in batch) {
+          final value = values[friend];
+          if (value is bool) {
+            result[friend] = value
+                ? FriendPresence.online
+                : FriendPresence.offline;
+          }
+        }
+      } on Object {
+        // A failed lookup is unknown, not evidence of being offline.
+      }
+    }
+    if (_closed || generation != _presenceGeneration) return;
+    _presence
+      ..clear()
+      ..addAll(result);
+    notifyListeners();
+  }
+
   bool _closed = false, _foreground = true, _connecting = false;
   bool online = false;
   bool roomActive = false;
@@ -107,13 +184,21 @@ class FriendsController extends ChangeNotifier {
       (name) => name.toLowerCase() == contact.name.toLowerCase(),
     );
     await _save();
-    if (!_closed) notifyListeners();
+    if (!_closed) {
+      notifyListeners();
+      unawaited(_refreshPresence());
+    }
   }
 
   Future<void> remove(String id) async {
     _contacts.remove(id);
+    _presence.remove(id);
+    _presenceGeneration++;
     await _save();
-    if (!_closed) notifyListeners();
+    if (!_closed) {
+      notifyListeners();
+      unawaited(_refreshPresence());
+    }
   }
 
   Future<void> removeLegacy(String name) async {
@@ -134,6 +219,8 @@ class FriendsController extends ChangeNotifier {
   void _disconnect() {
     _retry?.cancel();
     _heartbeat?.cancel();
+    _presenceGeneration++;
+    _presence.clear();
     final socket = _socket;
     _socket = null;
     unawaited(_subscription?.cancel());
@@ -175,6 +262,7 @@ class FriendsController extends ChangeNotifier {
             if (message['op'] == 'ready') {
               online = true;
               notifyListeners();
+              unawaited(_refreshPresence());
             } else if (message['op'] == 'invite' &&
                 validFriendId(message['from']) &&
                 message['name'] is String &&
@@ -278,6 +366,7 @@ class FriendsController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _presenceTimer?.cancel();
     _disconnect();
     super.dispose();
   }

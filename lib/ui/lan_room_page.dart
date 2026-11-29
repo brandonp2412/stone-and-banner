@@ -387,14 +387,12 @@ class _LanRoomPageState extends State<LanRoomPage> {
           const SizedBox(height: 8),
           if (!isCompactLandscape(context))
             const Text(
-              'Native LAN rooms only: Android and Linux apps can join. '
-              'For an iPhone, iPad, or web browser, return to Multiplayer '
-              'and host a WebRTC game instead.',
+              'Android and Linux only. For iOS or web, use Multiplayer.',
             ),
           if (kIsWeb) ...[
             const SizedBox(height: 8),
             const Text(
-              'To host, use the Android or Linux app. On an HTTPS website, joining LAN requires a trusted wss:// host; use P2P multiplayer for browser-to-browser play.',
+              'Host from Android or Linux. For browser games, use Multiplayer.',
             ),
           ],
           const SizedBox(height: 16),
@@ -445,9 +443,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
               ],
             ),
             const SizedBox(height: 14),
-            const Text(
-              'Your device will host the game automatically. Keep it open while playing.',
-            ),
+            const Text('Keep the host app open.'),
           ] else ...[
             Row(
               children: [
@@ -704,10 +700,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
           else
             const Text('The creator starts once all players join.'),
           const SizedBox(height: 12),
-          const Text(
-            'Seat tokens are stored on this device for reconnection. '
-            'Keep the host running throughout the match.',
-          ),
+          const Text('Keep the host app open.'),
         ],
       ),
     ),
