@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/network/lan_client.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/network/lan_host.dart';
+import 'package:stone_and_banner/network/room_host.dart';
 
 Future<void> until(bool Function() ready) async {
   for (var i = 0; i < 120; i++) {
@@ -15,6 +19,98 @@ Future<void> until(bool Function() ready) async {
 }
 
 void main() {
+  test(
+    'LAN pauses for a missing player and recovers the same seats after restart',
+    () async {
+      Map<String, dynamic>? checkpoint;
+      var server = await LanHostServer.start(
+        bindAddress: '127.0.0.1',
+        advertise: false,
+        shuffleTurns: false,
+        onCheckpoint: (room) => checkpoint = Map<String, dynamic>.from(
+          jsonDecode(jsonEncode(room.toPrivateJson())) as Map,
+        ),
+      );
+      final clients = List.generate(3, (_) => LanRoomClient());
+      addTearDown(() async {
+        for (final client in clients) {
+          client.dispose();
+        }
+        await server.close();
+      });
+      final port = server.port;
+      final url = 'ws://127.0.0.1:$port/room';
+      final host = clients[0];
+      host.host(url, 'Alice', 3, 42);
+      await until(() => host.room != null);
+      clients[1].join(url, 'Bob', host.room!);
+      clients[2].join(url, 'Carol', host.room!);
+      await until(() => host.connectedPlayers.length == 3);
+      host.start();
+      await until(() => clients.every((client) => client.game != null));
+      final first = MatchEngine.legalVertices(host.game!).first;
+      host.dispatch(PlaceVillage(first));
+      await until(() => clients.every((client) => client.version == 1));
+
+      final code = host.room!;
+      final token = clients[2].token!;
+      clients[2].dispose();
+      clients[2] = LanRoomClient();
+      await until(() => host.paused && clients[1].paused);
+      expect(host.turnSecondsRemaining, isNull);
+
+      final wire = WebSocketChannel.connect(Uri.parse(url));
+      addTearDown(() async => wire.sink.close());
+      final welcome = Completer<void>();
+      final ack = Completer<Map<String, dynamic>>();
+      final subscription = wire.stream.listen((raw) {
+        final message = Map<String, dynamic>.from(
+          jsonDecode(raw as String) as Map,
+        );
+        if (message['op'] == 'welcome') welcome.complete();
+        if (message['op'] == 'ack') ack.complete(message);
+      });
+      addTearDown(subscription.cancel);
+      await wire.ready;
+      wire.sink.add(
+        jsonEncode({'op': 'resume', 'room': code, 'token': host.token}),
+      );
+      await welcome.future;
+      final edge = MatchEngine.legalEdges(host.game!).first;
+      wire.sink.add(
+        jsonEncode({
+          'op': 'move',
+          'id': 'paused-move',
+          'base': 1,
+          'event': PlaceRoad(edge).toJson(),
+        }),
+      );
+      expect((await ack.future)['ok'], false);
+      await wire.sink.close();
+
+      final recoveredHost = HostedRoom.fromPrivateJson(checkpoint!);
+      await server.close();
+      await until(() => !clients[1].connected);
+      server = await LanHostServer.start(
+        bindAddress: '127.0.0.1',
+        advertise: false,
+        port: port,
+        restoredRoom: recoveredHost,
+      );
+      host.resume(url, code, recoveredHost.seats.first.token);
+      await until(() => host.connected && host.paused);
+      clients[1].reconnect();
+      clients[2].resume(url, code, token);
+      await until(
+        () => clients.every(
+          (client) => client.connected && !client.paused && client.version == 1,
+        ),
+      );
+      host.dispatch(PlaceRoad(edge));
+      await until(() => clients.every((client) => client.version == 2));
+    },
+  );
+
   for (final difficulty in [BotDifficulty.easy, BotDifficulty.medium]) {
     test('LAN synchronizes and plays ${difficulty.label} bots', () async {
       final server = await LanHostServer.start(

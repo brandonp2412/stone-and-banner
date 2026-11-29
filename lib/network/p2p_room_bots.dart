@@ -56,7 +56,7 @@ extension _P2pRoomBots on P2pRoom {
     _botRecoveryTimer?.cancel();
     _botRecoveryTimer = Timer(const Duration(milliseconds: 400), () {
       _botRecoveryTimer = null;
-      if (_disposed || !started || !isHost) return;
+      if (_disposed || paused || !started || !isHost) return;
       final room = _room;
       final state = room?.state;
       if (room == null || state == null || state.phase == MatchPhase.finished) {
@@ -106,6 +106,7 @@ extension _P2pRoomBots on P2pRoom {
     final room = _room;
     if (_disposed ||
         !isHost ||
+        paused ||
         room?.state != expected ||
         !started ||
         next.events.length != expected.events.length + 1) {
@@ -168,9 +169,11 @@ extension _P2pRoomBots on P2pRoom {
     final state = _room?.state;
     if (_disposed ||
         !isHost ||
+        paused ||
         state == null ||
         state.phase == MatchPhase.finished) {
       _botTradeGraceTimer?.cancel();
+      _botTradeGraceOfferId = null;
       _ai.pause();
       return;
     }

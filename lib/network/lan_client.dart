@@ -39,6 +39,14 @@ class LanRoomClient extends ChangeNotifier {
             .ceil();
   bool connected = false, connecting = false, pending = false, started = false;
 
+  bool get paused =>
+      started && (!connected || connectedPlayers.contains(false));
+
+  void reconnect() {
+    if (connected || connecting || room == null || token == null) return;
+    resume(url, room!, token!);
+  }
+
   void host(String address, String name, int seats, int seed) => _connect(
     address,
     {'op': 'create', 'name': name, 'capacity': seats, 'boardSeed': seed},
@@ -95,7 +103,7 @@ class LanRoomClient extends ChangeNotifier {
       notifyListeners();
       channel.stream.listen(
         (raw) {
-          if (raw is! String || _disposed) return;
+          if (raw is! String || _disposed || channel != _socket) return;
           try {
             _message(Map<String, dynamic>.from(jsonDecode(raw) as Map));
           } on Object catch (_) {
@@ -122,6 +130,7 @@ class LanRoomClient extends ChangeNotifier {
   void _disconnected(WebSocketChannel socket) {
     if (_disposed || _socket != socket) return;
     connected = false;
+    _turnRemainingMs = null;
     connecting = false;
     _socket = null;
     if (socket.closeReason == 'Reconnected') {
@@ -208,7 +217,7 @@ class LanRoomClient extends ChangeNotifier {
       _send({'op': 'setBotDifficulty', 'difficulty': difficulty.name});
 
   void dispatch(MatchEvent event) {
-    if (!connected || pending || game == null) return;
+    if (!connected || paused || pending || game == null) return;
     final random = Random.secure();
     final id = [
       for (var i = 0; i < 16; i++)

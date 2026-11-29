@@ -29,6 +29,7 @@ extension _P2pRoomMessages on P2pRoom {
           peerPaths.remove(peer);
           _room!.seats[seat].connected = false;
           _broadcast();
+          _schedule();
         } else if (isHost) {
           _invited.remove(peer);
           _answered.remove(peer);
@@ -38,7 +39,7 @@ extension _P2pRoomMessages on P2pRoom {
           connected = false;
           pending = false;
           if (wasConnected) {
-            message = 'Connection lost. Keep the host and guest sessions open.';
+            message = null;
             // Run after the transport finishes delivering this close event.
             scheduleMicrotask(reconnectGuest);
           } else if (_guestToken != null) {
@@ -153,6 +154,7 @@ extension _P2pRoomMessages on P2pRoom {
         'token': room.seats[number].token,
       });
       _broadcast();
+      _schedule();
       return;
     }
     final seat = _peerSeats[peer];
@@ -177,6 +179,15 @@ extension _P2pRoomMessages on P2pRoom {
           _stateFor(peer, seat);
           return;
         }
+        if (room.waitingForPlayers) {
+          _send(peer, {
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match paused while players reconnect.',
+          });
+          return;
+        }
         final before = room.version;
         final reply = room.move(
           seat,
@@ -184,6 +195,7 @@ extension _P2pRoomMessages on P2pRoom {
           msg['base'] as int,
           Map<String, dynamic>.from(msg['event'] as Map),
         );
+        if (room.version != before) _saveCheckpoint();
         _send(peer, reply);
         if (room.version != before) {
           _broadcast();
@@ -216,6 +228,13 @@ extension _P2pRoomMessages on P2pRoom {
         seat = msg['seat'] as int;
         connected = true;
         message = null;
+        if (msg['token'] case final String token) {
+          _guestToken = token;
+          unawaited(_saveGuestSeat(roomId!, token));
+          if (_guestRoomKey case final String key) {
+            unawaited(_saveGuestSeat(key, token));
+          }
+        }
         if (msg['token'] is String && _guestRoomKey != null) {
           _guestToken = msg['token'] as String;
           P2pTransport.rememberGuestSession(
@@ -299,6 +318,7 @@ extension _P2pRoomMessages on P2pRoom {
   }
 
   void _broadcast() {
+    _saveCheckpoint();
     _refreshHost();
     for (final peer in _peerSeats.keys) {
       _send(peer, {

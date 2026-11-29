@@ -51,6 +51,7 @@ class MatchEngine {
     MatchBalance balance = MatchBalance.baseline,
     int invasionInvitesFromEvent = 0,
     int raidPledgeFixFromEvent = 0,
+    int raidTieCardsFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -76,6 +77,7 @@ class MatchEngine {
       raidInterval: raidInterval,
       invasionInvitesFromEvent: invasionInvitesFromEvent,
       raidPledgeFixFromEvent: raidPledgeFixFromEvent,
+      raidTieCardsFromEvent: raidTieCardsFromEvent,
       board: board,
       topology: BoardTopology(board),
       players: [for (final n in names) PlayerState(id: n)],
@@ -105,6 +107,7 @@ class MatchEngine {
     MatchBalance balance = MatchBalance.baseline,
     int invasionInvitesFromEvent = 0,
     int raidPledgeFixFromEvent = 0,
+    int raidTieCardsFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -116,6 +119,7 @@ class MatchEngine {
       balance: balance,
       invasionInvitesFromEvent: invasionInvitesFromEvent,
       raidPledgeFixFromEvent: raidPledgeFixFromEvent,
+      raidTieCardsFromEvent: raidTieCardsFromEvent,
       cardDeckVersion: cardDeckVersion,
       raidInterval: raidInterval,
       turnOrder: turnOrder,
@@ -385,7 +389,7 @@ class MatchEngine {
   /// Uses the same immutable resolution as the recorded event. Aid may still
   /// change this forecast while a tactical window is open.
   static String invasionForecast(MatchState s) =>
-      _resolveInvasion(s).lastInvasion;
+      _resolveInvasion(s, preview: true).lastInvasion;
 
   static int defenceStrength(MatchState s) =>
       s.guards.values
@@ -450,43 +454,53 @@ class MatchEngine {
       );
     }
     final track = StrategyDeck.values[event - 1];
-    final players = List<PlayerState>.of(s.players);
-    var pile = List<int>.of(s.drawPiles[track] ?? []);
-    var discards = List<int>.of(s.discardPiles[track] ?? []);
     var draws = 0;
-
     // Rotate the queue with the roller so an exhausted pile never privileges
-    // a fixed seat index. Do not publish other players' private card names.
-    for (var offset = 0; offset < players.length; offset++) {
-      final seat = (s.active + offset) % players.length;
-      final player = players[seat];
-      if (player.level(track) < tier ||
-          player.cards.length >= StrategyCards.handLimit) {
-        continue;
-      }
-      if (pile.isEmpty && discards.isNotEmpty) {
-        pile = _shuffle(
-          discards,
-          s.seed ^ (s.rollCount * 0x51ed270b) ^ track.index,
-        );
-        discards = [];
-      }
-      if (pile.isEmpty) break;
-      final index = pile.removeLast();
-      players[seat] = player.copyWith(
-        cards: [
-          ...player.cards,
-          HeldCard(track, index, deckVersion: s.cardDeckVersion),
-        ],
+    // a fixed seat index.
+    for (var offset = 0; offset < s.players.length; offset++) {
+      final seat = (s.active + offset) % s.players.length;
+      if (s.players[seat].level(track) < tier) continue;
+      final next = _dealStrategyCard(
+        s,
+        seat,
+        track,
+        s.seed ^ (s.rollCount * 0x51ed270b) ^ track.index,
       );
-      draws++;
+      if (!identical(next, s)) draws++;
+      s = next;
     }
-    final outcome = '$draws eligible draw(s)';
+    return s.copyWith(
+      lastCardEvent:
+          '${track.name} · event $event · tier $tier: $draws eligible draw(s).',
+    );
+  }
+
+  static MatchState _dealStrategyCard(
+    MatchState s,
+    int seat,
+    StrategyDeck track,
+    int shuffleSeed,
+  ) {
+    final player = s.players[seat];
+    if (player.cards.length >= StrategyCards.handLimit) return s;
+    var pile = List<int>.of(s.drawPiles[track] ?? []);
+    final discards = s.discardPiles[track] ?? [];
+    final recycle = pile.isEmpty && discards.isNotEmpty;
+    if (recycle) pile = _shuffle(discards, shuffleSeed);
+    if (pile.isEmpty) return s;
+
+    final index = pile.removeLast();
+    final players = List<PlayerState>.of(s.players);
+    players[seat] = player.copyWith(
+      cards: [
+        ...player.cards,
+        HeldCard(track, index, deckVersion: s.cardDeckVersion),
+      ],
+    );
     return s.copyWith(
       players: players,
       drawPiles: {...s.drawPiles, track: pile},
-      discardPiles: {...s.discardPiles, track: discards},
-      lastCardEvent: '${track.name} · event $event · tier $tier: $outcome.',
+      discardPiles: {...s.discardPiles, track: recycle ? <int>[] : discards},
     );
   }
 
@@ -1174,7 +1188,7 @@ class MatchEngine {
     return s.copyWith(players: players, bank: bank);
   }
 
-  static MatchState _resolveInvasion(MatchState s) {
+  static MatchState _resolveInvasion(MatchState s, {bool preview = false}) {
     final strength = defenceStrength(s) + s.invasionAid,
         threat = invasionStrength(s);
     var report = '';
@@ -1206,6 +1220,38 @@ class MatchEngine {
         result = result.copyWith(players: players);
         report =
             'Defended $strength–$threat. ${players[index].id} earns Guardian\'s Honour (+1 Renown).';
+      } else if (leaders.length > 1 &&
+          s.events.length >= s.raidTieCardsFromEvent) {
+        report =
+            'Defended $strength–$threat. Tied Guard leaders get a random Strategy Card if space and cards are available.';
+        if (!preview) {
+          final rewarded = <String>[];
+          for (final seat in s.turnOrder.where(leaders.contains)) {
+            final tracks = StrategyDeck.values
+                .where(
+                  (track) =>
+                      (result.drawPiles[track]?.isNotEmpty ?? false) ||
+                      (result.discardPiles[track]?.isNotEmpty ?? false),
+                )
+                .toList();
+            if (tracks.isEmpty) break;
+            final seed =
+                s.seed ^
+                ((s.invasions + 1) * 0x51ed270b) ^
+                ((seat + 1) * 0x9e3779b9);
+            final track = tracks[_random(seed) % tracks.length];
+            final next = _dealStrategyCard(
+              result,
+              seat,
+              track,
+              seed ^ 0x72f4b619,
+            );
+            if (!identical(next, result)) rewarded.add(s.players[seat].id);
+            result = next;
+          }
+          report =
+              'Defended $strength–$threat. ${rewarded.isEmpty ? 'Tied Guard leaders drew no cards.' : '${rewarded.join(', ')} each drew a Strategy Card for tying for first.'}';
+        }
       } else {
         report = leaders.length == 1
             ? 'Defended $strength–$threat. ${s.players[leaders.single].id} has reached the Guardian\'s Honour limit; no more Renown awarded.'

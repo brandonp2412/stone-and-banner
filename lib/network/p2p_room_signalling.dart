@@ -24,6 +24,7 @@ extension _P2pRoomSignalling on P2pRoom {
     _notifyRoomChanged();
     _signallingKey ??= _randomId(16);
     final key = _signallingKey!;
+    _saveCheckpoint();
     var lostDuringConnect = false;
     try {
       final client = await P2pSignalling.connect(

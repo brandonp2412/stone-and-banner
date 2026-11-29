@@ -1,0 +1,5 @@
+Multiplayer matches pause when a player disconnects. Hosts can resume a saved match, and returning players can rejoin their seats.
+
+Strategy Cards have new illustrations, and the Developments panel shows which rolls produce each commodity. When players tie for the most Guard strength in a successful raid defence, each draws a random Strategy Card if one is available and they have room in hand.
+
+Raid animations now finish even when bots move right away.

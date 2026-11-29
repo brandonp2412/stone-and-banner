@@ -131,6 +131,7 @@ class MatchState {
     this.invasionAid = 0,
     this.invasionInvitesFromEvent = 0,
     this.raidPledgeFixFromEvent = 0,
+    this.raidTieCardsFromEvent = 0,
     Map<int, int> pendingDiscards = const {},
     List<MatchEvent> events = const [],
   }) : pendingDiscards = Map.unmodifiable(pendingDiscards),
@@ -183,6 +184,9 @@ class MatchState {
 
   /// Pre-fix replays may include now-unnecessary raid-response events.
   final int raidPledgeFixFromEvent;
+
+  /// Older recorded raids resolve without the tie reward.
+  final int raidTieCardsFromEvent;
   final int? firstCapitalOwner;
   final String lastInvasion;
   final Map<Resource, int> bank;
@@ -247,6 +251,7 @@ class MatchState {
     int? invasionAid,
     int? invasionInvitesFromEvent,
     int? raidPledgeFixFromEvent,
+    int? raidTieCardsFromEvent,
     Map<int, int>? pendingDiscards,
     List<MatchEvent>? events,
   }) => MatchState(
@@ -297,6 +302,7 @@ class MatchState {
         invasionInvitesFromEvent ?? this.invasionInvitesFromEvent,
     raidPledgeFixFromEvent:
         raidPledgeFixFromEvent ?? this.raidPledgeFixFromEvent,
+    raidTieCardsFromEvent: raidTieCardsFromEvent ?? this.raidTieCardsFromEvent,
     pendingDiscards: pendingDiscards ?? this.pendingDiscards,
     events: events ?? this.events,
   );

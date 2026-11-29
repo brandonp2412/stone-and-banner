@@ -124,6 +124,11 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                         icon: const Icon(Icons.groups),
                         label: const Text('Host game'),
                       ),
+                      if (_savedHost != null)
+                        OutlinedButton(
+                          onPressed: _resumeHostedMatch,
+                          child: const Text('Resume hosted match'),
+                        ),
                       if (!kIsWeb)
                         TextButton.icon(
                           onPressed: () => Navigator.of(context).push(
@@ -255,6 +260,11 @@ extension _P2pRoomSetup on _P2pRoomPageState {
               icon: const Icon(Icons.groups),
               label: const Text('Host game'),
             ),
+            if (_savedHost != null && incoming == null)
+              OutlinedButton(
+                onPressed: _resumeHostedMatch,
+                child: const Text('Resume hosted match'),
+              ),
             if (!kIsWeb) ...[
               const SizedBox(height: 8),
               TextButton.icon(
@@ -326,7 +336,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       FilledButton.tonalIcon(
-        onPressed: room.preparing || room.started
+        onPressed: room.preparing || (room.started && !room.paused)
             ? null
             : () async {
                 try {
@@ -347,7 +357,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
         _copy('invite link', link),
       ],
       TextButton.icon(
-        onPressed: room.preparing || room.started
+        onPressed: room.preparing || (room.started && !room.paused)
             ? null
             : room.clearUnusedInvites,
         icon: const Icon(Icons.refresh),

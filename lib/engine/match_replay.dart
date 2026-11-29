@@ -4,6 +4,7 @@ String _exportReplay(MatchState s) => jsonEncode({
   'format': 'stone-and-banner-replay-v1',
   'invasionInvitesFromEvent': s.invasionInvitesFromEvent,
   'raidPledgeFixFromEvent': s.raidPledgeFixFromEvent,
+  'raidTieCardsFromEvent': s.raidTieCardsFromEvent,
   'cardDeckVersion': s.cardDeckVersion,
   'raidInterval': s.raidInterval,
   'turnOrder': s.turnOrder,
@@ -105,6 +106,8 @@ MatchState _importReplay(String json) {
     // Preserve old recorded pledge responses; apply the fix after import.
     raidPledgeFixFromEvent:
         value['raidPledgeFixFromEvent'] as int? ?? events.length,
+    raidTieCardsFromEvent:
+        value['raidTieCardsFromEvent'] as int? ?? events.length,
     cardDeckVersion: value['cardDeckVersion'] as int? ?? 1,
     // Missing on older replays: retain their original three-round rule.
     raidInterval: value['raidInterval'] as int? ?? 3,

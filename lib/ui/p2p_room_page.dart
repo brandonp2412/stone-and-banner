@@ -15,6 +15,7 @@ import '../engine/world_seed.dart';
 import '../network/p2p_links.dart';
 import '../network/friends.dart';
 import '../network/p2p_room.dart';
+import '../network/room_host.dart';
 import '../network/p2p_transport.dart';
 import 'match_screen.dart';
 import 'lan_room_page.dart';
@@ -78,6 +79,29 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   }
 
   String? receivedResponseLink;
+  String? _savedHost;
+  static const _hostCheckpointKey = 'onlineHostedMatch';
+
+  Future<void> _saveHostedMatch(String checkpoint) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!await prefs.setString(_hostCheckpointKey, checkpoint)) {
+        throw StateError('Could not save the hosted match.');
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => room.message = 'Could not save the hosted match.');
+      }
+    }
+  }
+
+  void _resumeHostedMatch() {
+    try {
+      room.restoreHost(_savedHost!);
+    } on Object {
+      setState(() => room.message = 'Could not restore the saved match.');
+    }
+  }
 
   Future<void> _restorePreferences() async {
     final SharedPreferences prefs;
@@ -87,6 +111,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       return;
     }
     if (!mounted || room.roomId != null) return;
+    setState(() => _savedHost = prefs.getString(_hostCheckpointKey));
     final savedSeats = prefs.get(_hostSeatsKey);
     if (!_hostSeatsEdited &&
         savedSeats is int &&
@@ -188,7 +213,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    room = P2pRoom(shuffleTurns: true)..addListener(_refresh);
+    room = P2pRoom(
+      shuffleTurns: true,
+      onCheckpoint: (checkpoint) => unawaited(_saveHostedMatch(checkpoint)),
+    )..addListener(_refresh);
     final friends = widget.friends;
     if (friends != null) {
       unawaited(
@@ -262,9 +290,6 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   }
 
   void _exitRoom() {
-    if (incoming?['key'] case final String key when !room.isHost) {
-      P2pTransport.clearGuestSession(key);
-    }
     if (widget.onExitToHome case final leaveToHome?) {
       leaveToHome();
       return;
@@ -284,9 +309,11 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       builder: (dialogContext) => CompactAlertDialog(
         title: const Text('Leave multiplayer?'),
         content: Text(
-          room.isHost
-              ? 'Leaving closes the room for everyone.'
-              : 'You can rejoin your seat using the same room invitation.',
+          !room.isHost
+              ? 'You can rejoin your seat from the room invitation.'
+              : room.started
+              ? 'Leaving pauses the match for everyone. You can resume it from Multiplayer.'
+              : 'Leaving closes the lobby for everyone.',
         ),
         actions: [
           TextButton(
@@ -393,6 +420,30 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     ),
   );
 
+  void _showManualRecovery() {
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reconnect a player'),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: ListenableBuilder(
+              listenable: room,
+              builder: (_, _) => _manualPairing(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Done'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final game = room.game;
@@ -400,11 +451,16 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     // Responding to an active player's trade is legal outside your turn.
     // The response sheet must not become read-only for online recipients.
     final canPlayTurn =
-        room.connected && !room.pending && game != null && room.seat == active;
+        room.connected &&
+        !room.paused &&
+        !room.pending &&
+        game != null &&
+        room.seat == active;
     // Responding to a trade is a limited permission, not turn ownership.
     // End turn must remain hidden/disabled until this player's actual turn.
     final canReplyToTrade =
         room.connected &&
+        !room.paused &&
         !room.pending &&
         game != null &&
         room.seat != null &&
@@ -428,9 +484,50 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
             : null,
         body: Column(
           children: [
+            if (game != null && room.paused)
+              ListTile(
+                tileColor: Theme.of(context).colorScheme.secondaryContainer,
+                title: Text(
+                  multiplayerPauseMessage(
+                    connected: room.connected,
+                    players: room.players,
+                    connectedPlayers: room.connectedPlayers,
+                  ),
+                ),
+                trailing: room.canReconnectGuest
+                    ? TextButton(
+                        onPressed: room.reconnectGuest,
+                        child: const Text('Reconnect'),
+                      )
+                    : room.isHost
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Reconnect a player',
+                        onSelected: (action) {
+                          if (action == 'copy') {
+                            Clipboard.setData(
+                              ClipboardData(text: room.roomLink!),
+                            );
+                          } else {
+                            _showManualRecovery();
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (room.roomLink != null)
+                            const PopupMenuItem(
+                              value: 'copy',
+                              child: Text('Copy room link'),
+                            ),
+                          const PopupMenuItem(
+                            value: 'manual',
+                            child: Text('Exchange reconnect links'),
+                          ),
+                        ],
+                      )
+                    : null,
+              ),
             if (parseError != null ||
                 room.message != null ||
-                (room.seat != null && !room.connected))
+                (game == null && room.seat != null && !room.connected))
               MaterialBanner(
                 content: Text(
                   parseError ??
@@ -467,7 +564,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                         MatchView(
                           key: ValueKey(room.generation),
                           state: game,
-                          onPlayAgain: room.isHost ? room.playAgain : null,
+                          onPlayAgain: room.isHost && !room.paused
+                              ? room.playAgain
+                              : null,
                           online: true,
                           onlineView: room.view,
                           viewingSeat: room.seat,
@@ -477,9 +576,6 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                               ? room.fastForwardBots
                               : null,
                           tradeReplyAllowed: canReplyToTrade,
-                          waitingMessage: room.connected
-                              ? null
-                              : 'Direct connection lost',
                           onEvent: room.dispatch,
                           onEmote: room.sendEmote,
                           networkEmote: room.emote,

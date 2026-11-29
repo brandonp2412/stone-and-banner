@@ -306,12 +306,25 @@ extension _MatchBoardView on _MatchViewState {
                                     ),
                                   if (!widget.fastForwardingBots)
                                     BoardEventEffects(
+                                      key: const ValueKey(
+                                        'board-event-effects',
+                                      ),
                                       eventIndex: s.events.length,
-                                      event: s.events.isEmpty
+                                      event:
+                                          s.events.isEmpty ||
+                                              s.events.last is ResolveInvasion
                                           ? null
                                           : s.events.last,
                                       anchor: _eventAnchor(size),
                                     ),
+                                  // Later bot moves must not replace the
+                                  // invasion burst before it finishes.
+                                  BoardEventEffects(
+                                    key: ValueKey(('invasion-effects', s.seed)),
+                                    eventIndex: s.invasions,
+                                    event: const ResolveInvasion(),
+                                    anchor: BoardGeometry(size).center,
+                                  ),
                                 ],
                               ),
                             ),

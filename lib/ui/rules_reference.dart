@@ -299,8 +299,10 @@ final List<RuleSection> rulesReference = [
             'and Observatory, and any emergency aid. Meeting the fleet’s '
             'strength is enough. On a successful defence the player who '
             'contributed the most active Guard strength earns 1 Guardian’s '
-            'Honour, up to 2 total. Ties and defences with no active '
-            'Guards award no Honour.',
+            'Honour, up to 2 total. If players tie for the most active Guard '
+            'strength, each draws a random Strategy Card if they have room '
+            'in hand and a card is available. A defence with no active '
+            'Guards earns no reward.',
       ),
       (
         title: 'What happens if the defence fails',

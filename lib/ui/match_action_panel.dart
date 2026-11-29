@@ -450,93 +450,166 @@ extension _MatchActionPanel on _MatchViewState {
       ),
       AdaptiveActionGrid(
         children: [
-          for (final track in StrategyDeck.values)
-            Builder(
-              builder: (context) {
-                final level = s.players[viewerSeat].level(track);
-                final terrain = terrainLabel(track.sourceLand);
-                final rolls = MatchEngine.developmentHexes(
-                  s,
-                  track,
-                  viewerSeat,
-                ).map((hex) => hex.productionNumber!).toList()..sort();
-                final cost = level == 5
-                    ? <Resource, int>{}
-                    : MatchEngine.developmentCost(s, track, level + 1);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Tooltip(
-                    message: 'Realm upgrades',
-                    child: Card(
-                      margin: EdgeInsets.zero,
-                      child: Padding(
-                        padding: const EdgeInsets.all(10),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text(
-                              '${track.name.toUpperCase()} · $level/5',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              rolls.isEmpty
-                                  ? 'Requires your Town or Capital on a $terrain hex'
-                                  : '$terrain hexes · ${rolls.join(', ')}',
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            Text(
-                              level < 5
-                                  ? 'Next: ${track.tiers[level]}'
-                                  : 'Complete',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                            Text(
-                              _developmentEffect(
-                                s,
-                                track,
-                                level == 5 ? 5 : level + 1,
-                              ),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: gameColor(
-                                  context,
-                                  const Color(0xffadc4c6),
-                                ),
-                              ),
-                            ),
-                            if (level < 5) ...[
-                              const SizedBox(height: 5),
-                              ResourceLabel(
-                                'Cost: ${_costLabel(cost)}',
-                                adaptive: true,
-                                style: TextStyle(fontSize: 12),
-                              ),
-                            ],
-                            const SizedBox(height: 6),
-                            OutlinedButton(
-                              onPressed:
-                                  !widget.observing &&
-                                      s.active == viewerSeat &&
-                                      MatchEngine.canDevelop(s, track)
-                                  ? () => send(DevelopTown(track))
-                                  : null,
-                              child: Text(
-                                level == 5
-                                    ? 'Max level'
-                                    : 'Develop ${track.name}',
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
+          for (final track in StrategyDeck.values) _developmentCard(track),
         ],
       ),
     ];
+  }
+
+  Widget _developmentCard(StrategyDeck track) {
+    final level = s.players[viewerSeat].level(track);
+    final complete = level == track.tiers.length;
+    final terrain = terrainLabel(track.sourceLand);
+    final rolls = MatchEngine.developmentHexes(
+      s,
+      track,
+      viewerSeat,
+    ).map((hex) => hex.productionNumber!).toList()..sort();
+    final accent = switch (track) {
+      StrategyDeck.innovation => gameColor(context, const Color(0xff8ebdff)),
+      StrategyDeck.commerce => gameColor(context, const Color(0xff6de0ae)),
+      StrategyDeck.governance => gameColor(context, const Color(0xffe5c183)),
+    };
+    final surface = gameColor(context, const Color(0xff182a31));
+    final muted = gameColor(context, const Color(0xffadc4c6));
+    final edge = Color.alphaBlend(accent.withValues(alpha: .35), surface);
+    final canDevelop =
+        !widget.observing &&
+        s.active == viewerSeat &&
+        MatchEngine.canDevelop(s, track);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      elevation: 0,
+      color: surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: edge),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(accent.withValues(alpha: .12), surface),
+              border: Border(bottom: BorderSide(color: edge)),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: surface,
+                        border: Border.all(color: edge),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: ExcludeSemantics(
+                        child: ResourceIcon(track.commodity, size: 20),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        track.name[0].toUpperCase() + track.name.substring(1),
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '$level/${track.tiers.length}',
+                      semanticsLabel: 'Level $level of ${track.tiers.length}',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    for (var tier = 0; tier < track.tiers.length; tier++)
+                      Expanded(
+                        child: Container(
+                          height: 4,
+                          margin: EdgeInsets.only(left: tier == 0 ? 0 : 4),
+                          decoration: BoxDecoration(
+                            color: tier < level ? accent : surface,
+                            border: Border.all(
+                              color: tier < level ? accent : edge,
+                            ),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  complete ? 'Complete' : 'Next: ${track.tiers[level]}',
+                  style: TextStyle(
+                    color: gameColor(context, const Color(0xffdce8e9)),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  _developmentEffect(s, track, complete ? level : level + 1),
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  rolls.isEmpty
+                      ? 'Requires your Town or Capital on a $terrain hex'
+                      : '$terrain hexes · ${rolls.join(', ')}',
+                  style: TextStyle(fontSize: 12, color: muted),
+                ),
+                if (!complete) ...[
+                  const SizedBox(height: 8),
+                  ResourceLabel(
+                    'Cost: ${_costLabel(MatchEngine.developmentCost(s, track, level + 1))}',
+                    adaptive: true,
+                    style: TextStyle(
+                      color: gameColor(context, const Color(0xffdce8e9)),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 5),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(color: canDevelop ? accent : edge),
+                  ),
+                  onPressed: canDevelop ? () => send(DevelopTown(track)) : null,
+                  child: Text(
+                    complete ? 'Max level' : 'Develop ${track.name}',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   VoidCallback? get _turnActionCallback =>

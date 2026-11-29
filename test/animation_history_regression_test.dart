@@ -9,6 +9,7 @@ import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/engine/simulation.dart';
 import 'package:stone_and_banner/ui/match_history.dart';
 import 'package:stone_and_banner/match_archive.dart';
+import 'package:stone_and_banner/ui/board_event_effects.dart';
 import 'package:stone_and_banner/ui/dice_roll.dart';
 import 'package:stone_and_banner/ui/match_end_modal.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
@@ -34,6 +35,52 @@ void main() {
       'gameplay_hints_enabled': false,
     }),
   );
+
+  testWidgets('invasion burst survives batched fast-forward moves', (
+    tester,
+  ) async {
+    await setup(tester);
+    var state = tableWithSupplies().copyWith(
+      active: 1,
+      phase: MatchPhase.invasion,
+    );
+    late StateSetter refresh;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, update) {
+              refresh = update;
+              return MatchView(
+                state: state,
+                observing: true,
+                fastForwardingBots: true,
+                computerSeats: const {1, 2, 3},
+                visibleSeat: 0,
+                onEvent: (_) {},
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    final effect = find.descendant(
+      of: find.byType(BoardEventEffects),
+      matching: find.byType(CustomPaint),
+    );
+    expect(effect, paintsExactlyCountTimes(#drawCircle, 0));
+    refresh(() {
+      state = MatchEngine.apply(state, const ResolveInvasion());
+      final (a, b) = MatchEngine.expectedDice(state);
+      state = MatchEngine.apply(state, RollDice(a, b));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(effect, paintsExactlyCountTimes(#drawCircle, 4));
+    await tester.pump(const Duration(milliseconds: 750));
+    expect(effect, paintsExactlyCountTimes(#drawCircle, 0));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
     'skip suppresses bot dice and preserves human dice across handoff',

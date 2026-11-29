@@ -6,6 +6,7 @@ import 'package:stone_and_banner/engine/ai.dart';
 import 'package:stone_and_banner/engine/ai_cards.dart';
 import 'package:stone_and_banner/engine/balance.dart';
 import 'package:stone_and_banner/engine/board.dart';
+import 'package:stone_and_banner/engine/cards.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 
@@ -57,6 +58,62 @@ void main() {
     expect(defended.players[0].guardianHonour, 2);
     expect(defended.lastInvasion, contains('Honour limit'));
     expect(defended.lastInvasion, startsWith('Defended'));
+  });
+
+  test('only tied Guard leaders draw cards after a successful defence', () {
+    final raid = _raid(invasions: 1);
+    final tied = raid.copyWith(
+      guards: {
+        ...raid.guards,
+        2: const GuardPiece(1, GuardRank.sentinel, true, -1),
+        3: const GuardPiece(2, GuardRank.warden, false, -1),
+      },
+    );
+    final result = MatchEngine.apply(tied, const ResolveInvasion());
+    expect(result.players.map((p) => p.cards.length), [1, 1, 0]);
+    expect(result.players.map((p) => p.guardianHonour), [0, 0, 0]);
+    expect(result.lastInvasion, contains('Ada, Ben each drew'));
+    for (final player in result.players.take(2)) {
+      final card = player.cards.single;
+      expect(result.drawPiles[card.track], isNot(contains(card.index)));
+    }
+    expect(
+      MatchEngine.snapshot(MatchEngine.apply(tied, const ResolveInvasion())),
+      MatchEngine.snapshot(result),
+    );
+
+    final oldRaid = MatchEngine.apply(
+      tied.copyWith(raidTieCardsFromEvent: 1),
+      const ResolveInvasion(),
+    );
+    expect(oldRaid.players.every((p) => p.cards.isEmpty), isTrue);
+  });
+
+  test('tied Guard leaders respect the hand limit and recycle discards', () {
+    final raid = _raid();
+    const track = StrategyDeck.innovation;
+    final players = raid.players.toList();
+    players[0] = players[0].copyWith(
+      cards: [
+        for (var i = 0; i < StrategyCards.handLimit; i++)
+          HeldCard(track, i, deckVersion: raid.cardDeckVersion),
+      ],
+    );
+    final tied = raid.copyWith(
+      players: players,
+      guards: {
+        ...raid.guards,
+        2: const GuardPiece(1, GuardRank.sentinel, true, -1),
+      },
+      drawPiles: {},
+      discardPiles: {
+        track: [StrategyCards.handLimit],
+      },
+    );
+    final result = MatchEngine.apply(tied, const ResolveInvasion());
+    expect(result.players[0].cards.length, StrategyCards.handLimit);
+    expect(result.players[1].cards.single.index, StrategyCards.handLimit);
+    expect(result.discardPiles[track], isEmpty);
   });
 
   test('older replays without the two balance fields retain their rules', () {

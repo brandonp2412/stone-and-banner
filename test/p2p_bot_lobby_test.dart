@@ -1,9 +1,46 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/network/p2p_room.dart';
 
 void main() {
+  test('P2P recovers the checkpoint and waits for disconnected humans', () {
+    String? checkpoint;
+    final original = P2pRoom(onCheckpoint: (saved) => checkpoint = saved);
+    addTearDown(original.dispose);
+    original.host('Host', 3, 42);
+    original.setBotCount(2);
+    original.start();
+    original.dispatch(
+      PlaceVillage(MatchEngine.legalVertices(original.game!).first),
+    );
+    final saved = Map<String, dynamic>.from(jsonDecode(checkpoint!) as Map);
+    final restored = P2pRoom();
+    addTearDown(restored.dispose);
+    restored.restoreHost(checkpoint!);
+    expect(restored.roomId, original.roomId);
+    expect(restored.version, 1);
+    expect(restored.botSeats, {1, 2});
+    expect(restored.paused, false);
+
+    final withHuman = P2pRoom();
+    addTearDown(withHuman.dispose);
+    withHuman.restoreHost(
+      jsonEncode({
+        ...saved,
+        'bots': [2],
+      }),
+    );
+    expect(withHuman.connectedPlayers, [true, false, true]);
+    expect(withHuman.paused, true);
+    withHuman.dispatch(
+      PlaceRoad(MatchEngine.legalEdges(withHuman.game!).first),
+    );
+    expect(withHuman.version, 1);
+  });
+
   for (final difficulty in [BotDifficulty.easy, BotDifficulty.medium]) {
     test('P2P host actually plays ${difficulty.label} bot moves', () async {
       final room = P2pRoom(botMoveDelay: const Duration(milliseconds: 2));

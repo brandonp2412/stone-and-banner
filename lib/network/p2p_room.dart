@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/ai_turn_coordinator.dart';
 import '../engine/heuristic_ai.dart';
@@ -38,6 +39,7 @@ class P2pRoom extends ChangeNotifier {
     Duration botMoveDelay = const Duration(milliseconds: 2400),
     this._humanTradeGrace = const Duration(seconds: 12),
     this.shuffleTurns = false,
+    this.onCheckpoint,
     @visibleForTesting AiDecision? botDecisionForTest,
   }) {
     _ai = AiTurnCoordinator(
@@ -73,6 +75,68 @@ class P2pRoom extends ChangeNotifier {
   late final AiTurnCoordinator _ai;
   final Duration _humanTradeGrace;
   final bool shuffleTurns;
+  final void Function(String)? onCheckpoint;
+  String? _checkpointRevision;
+
+  Future<void> _loadGuestSeat(String key) async {
+    if (_guestToken != null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _guestToken ??= prefs.getString('multiplayerSeat.$key');
+    } on Object {
+      // An in-memory seat remains available when local storage is unavailable.
+    }
+  }
+
+  Future<void> _saveGuestSeat(String key, String token) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('multiplayerSeat.$key', token);
+    } on Object {
+      // The live room can still use the in-memory credential.
+    }
+  }
+
+  bool get paused =>
+      started && (!connected || connectedPlayers.contains(false));
+
+  void restoreHost(String checkpoint) {
+    if (_room != null || guestPeer != null) {
+      throw StateError('Already in a room.');
+    }
+    final data = Map<String, dynamic>.from(jsonDecode(checkpoint) as Map);
+    final restored = HostedRoom.fromPrivateJson(data);
+    if (restored.state == null) {
+      throw StateError('Saved match has not started.');
+    }
+    final key = data['signallingKey'] as String?;
+    if (key != null && !RegExp(r'^[0-9a-f]{32}$').hasMatch(key)) {
+      throw const FormatException('Invalid invitation key.');
+    }
+    _room = restored;
+    botSeats.addAll(restored.computerSeats);
+    botCount = botSeats.length;
+    _signallingKey = key;
+    _openHostedRoom();
+    _schedule();
+  }
+
+  void _saveCheckpoint() {
+    final room = _room;
+    if (room?.state == null || onCheckpoint == null) return;
+    final revision =
+        '${room!.id}:${room.generation}:${room.version}:$_signallingKey';
+    if (_checkpointRevision == revision) return;
+    onCheckpoint!(
+      jsonEncode({
+        ...room.toPrivateJson(),
+        'bots': botSeats.toList(),
+        'signallingKey': _signallingKey,
+      }),
+    );
+    _checkpointRevision = revision;
+  }
+
   static const _seatStillConnected =
       'Your seat is still connected. Try reconnecting again.';
 
@@ -132,6 +196,8 @@ class P2pRoom extends ChangeNotifier {
   final Set<String> _open = {};
   Timer? _clock;
   String? _clockKey;
+  final _turnClock = Stopwatch();
+  Duration _turnAllowance = const Duration(seconds: 150);
   String _guestName = 'Player';
   String? _guestRoomKey, _guestToken;
   bool _disposed = false;
@@ -272,6 +338,10 @@ class P2pRoom extends ChangeNotifier {
       name,
       shuffleTurns: shuffleTurns,
     );
+    _openHostedRoom();
+  }
+
+  void _openHostedRoom() {
     _room!.seats[0].connected = true;
     isHost = true;
     _recordDiagnostic('host lobby created');
@@ -306,7 +376,9 @@ class P2pRoom extends ChangeNotifier {
     final saved = P2pTransport.guestSession(key);
     if (_guestRoomKey != key) _guestToken = null;
     _guestRoomKey = key;
-    _guestToken ??= saved != null && saved['key'] == key ? saved['token'] : null;
+    _guestToken ??= saved != null && saved['key'] == key
+        ? saved['token']
+        : null;
     if (_guestToken != null) name = saved?['name'] ?? name;
     joiningOneLink = true;
     preparing = true;
@@ -428,8 +500,7 @@ class P2pRoom extends ChangeNotifier {
       await joinByRoomLink(_guestName, _guestRoomKey!);
     } on Object {
       if (_disposed) return;
-      message =
-          'Could not reconnect to your room. Try again when the host is online.';
+      message = 'Could not reconnect to your room. Try again when the host is online.';
       notifyListeners();
     }
   }
@@ -505,7 +576,7 @@ class P2pRoom extends ChangeNotifier {
   /// One unique invitation per remote participant. Host device must stay online.
   Future<void> invite() async {
     final room = _room;
-    if (!isHost || room == null || started) {
+    if (!isHost || room == null || (started && !paused)) {
       throw StateError('Open a host lobby first.');
     }
     if (_invited.length + 1 + botCount >= capacity) {
@@ -538,7 +609,7 @@ class P2pRoom extends ChangeNotifier {
   /// Release unused invitations so a timed-out or rejected offer can be
   /// replaced without consuming a room seat permanently.
   void clearUnusedInvites() {
-    if (!isHost || started || preparing) return;
+    if (!isHost || (started && !paused) || preparing) return;
     for (final id in _invited.toList()) {
       if (_peerSeats.containsKey(id)) continue;
       _rtc.close(id);
@@ -571,6 +642,9 @@ class P2pRoom extends ChangeNotifier {
     message = null;
     notifyListeners();
     try {
+      if (_guestRoomKey != null) await _loadGuestSeat(_guestRoomKey!);
+      await _loadGuestSeat(roomId!);
+      if (_disposed) return;
       final sdp = await _rtc.answer(guestPeer!, offer['sdp'] as String);
       _recordDiagnostic(
         'guest remote offer applied and local answer generated',
@@ -664,7 +738,7 @@ class P2pRoom extends ChangeNotifier {
   }
 
   void playAgain() {
-    if (!isHost || _room?.state?.phase != MatchPhase.finished) return;
+    if (!isHost || paused || _room?.state?.phase != MatchPhase.finished) return;
     _room!.playAgain(0);
     _botFailedAtVersion = -1;
     _botFailures = 0;
@@ -675,7 +749,8 @@ class P2pRoom extends ChangeNotifier {
 
   bool get botsActing {
     final state = game;
-    return state != null &&
+    return !paused &&
+        state != null &&
         state.phase != MatchPhase.finished &&
         botSeats.contains(
           AiTurnCoordinator.actingSeat(state, botSeats.contains),
@@ -700,7 +775,7 @@ class P2pRoom extends ChangeNotifier {
   }
 
   void dispatch(MatchEvent event) {
-    if (!connected || pending || game == null) return;
+    if (!connected || paused || pending || game == null) return;
     final id = _randomId(16);
     if (isHost) {
       final room = _room!;
@@ -728,8 +803,19 @@ class P2pRoom extends ChangeNotifier {
   void _schedule() {
     final room = _room;
     final state = room?.state;
-    if (state == null || state.phase == MatchPhase.finished) {
+    if (room == null || state == null || state.phase == MatchPhase.finished) {
       _clock?.cancel();
+      _turnClock.reset();
+      _clockKey = null;
+      _syncAi();
+      return;
+    }
+    if (room.waitingForPlayers) {
+      if (_clock?.isActive == true) {
+        _turnAllowance -= _turnClock.elapsed;
+        _clock!.cancel();
+        _turnClock.stop();
+      }
       _syncAi();
       return;
     }
@@ -744,13 +830,19 @@ class P2pRoom extends ChangeNotifier {
       _syncAi();
       return;
     }
+    if (_clockKey != key || _turnClock.isRunning) {
+      _turnAllowance = const Duration(seconds: 150);
+    }
     _clock?.cancel();
     _clockKey = key;
+    _turnClock
+      ..reset()
+      ..start();
     // A human needs enough time to inspect offers and compose a reply before
     // the host automatically advances the match. AI actions do not use this
     // allowance; they run on their own bounded cadence.
-    _clock = Timer(const Duration(seconds: 150), () {
-      final current = room!.state;
+    _clock = Timer(_turnAllowance, () {
+      final current = room.state;
       if (current == null) return;
       final tactical = current.tactical;
       final advanced = tactical != null

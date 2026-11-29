@@ -14,6 +14,23 @@ String _secret(int bytes) {
   ].join();
 }
 
+String multiplayerPauseMessage({
+  required bool connected,
+  required List<String> players,
+  required List<bool> connectedPlayers,
+}) {
+  if (!connected || connectedPlayers.firstOrNull == false) {
+    return 'Host disconnected. Match paused.';
+  }
+  final missing = [
+    for (var i = 0; i < players.length && i < connectedPlayers.length; i++)
+      if (!connectedPlayers[i]) players[i],
+  ];
+  return missing.isEmpty
+      ? ''
+      : '${missing.join(', ')} disconnected. Match paused.';
+}
+
 class RoomSeat {
   RoomSeat(this.name, this.token);
   final String name, token;
@@ -49,6 +66,8 @@ class HostedRoom {
   final bool shuffleTurns;
   final seats = <RoomSeat>[];
   MatchState? state;
+  final computerSeats = <int>{};
+  bool get waitingForPlayers => seats.any((seat) => !seat.connected);
   BotDifficulty _botDifficulty = BotDifficulty.hard;
   BotDifficulty get botDifficulty => _botDifficulty;
 
@@ -325,6 +344,7 @@ class HostedRoom {
     'seats': [
       for (final seat in seats) {'name': seat.name, 'token': seat.token},
     ],
+    'bots': computerSeats.toList(),
     'replay': state == null ? null : privateReplay(),
     'audit': _audit,
     'responses': {
@@ -380,6 +400,14 @@ class HostedRoom {
         throw const FormatException('Invalid LAN room seat.');
       }
       room.seats.add(RoomSeat(name, token)); // All offline on host restart.
+    }
+    for (final bot in (data['bots'] as List? ?? const []).cast<int>()) {
+      if (bot <= 0 ||
+          bot >= room.seats.length ||
+          !room.computerSeats.add(bot)) {
+        throw const FormatException('Invalid computer seat.');
+      }
+      room.seats[bot].connected = true;
     }
     final replay = data['replay'] as String?;
     if (replay != null) {

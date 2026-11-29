@@ -1,3 +1,5 @@
+import 'room_host.dart';
+
 class LanHostServer {
   int get port =>
       throw UnsupportedError('Cannot host a TCP server in a browser.');
@@ -6,6 +8,8 @@ class LanHostServer {
     int port = 0,
     bool advertise = true,
     bool shuffleTurns = true,
+    HostedRoom? restoredRoom,
+    void Function(HostedRoom)? onCheckpoint,
   }) => Future.error(
     UnsupportedError('Host LAN games from the Android or Linux app.'),
   );

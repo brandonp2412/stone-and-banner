@@ -28,9 +28,15 @@ class LanHostServer {
     int port = 0,
     bool advertise = true,
     bool shuffleTurns = true,
+    HostedRoom? restoredRoom,
+    void Function(HostedRoom)? onCheckpoint,
   }) async {
     final http = await HttpServer.bind(InternetAddress(bindAddress), port);
-    final protocol = _LanServerProtocol(shuffleTurns: shuffleTurns);
+    final protocol = _LanServerProtocol(
+      shuffleTurns: shuffleTurns,
+      onCheckpoint: onCheckpoint,
+    );
+    if (restoredRoom != null) protocol.registry.restore(restoredRoom);
     RawDatagramSocket? discovery;
     try {
       if (advertise) {
@@ -267,11 +273,21 @@ class _Connection {
 }
 
 class _LanServerProtocol {
-  _LanServerProtocol({required this.shuffleTurns});
+  _LanServerProtocol({required this.shuffleTurns, this.onCheckpoint});
+  final void Function(HostedRoom)? onCheckpoint;
+  final _savedRevisions = <HostedRoom, (int, int)>{};
+
+  void checkpoint(HostedRoom room) {
+    if (room.state == null || onCheckpoint == null) return;
+    final revision = (room.generation, room.version);
+    if (_savedRevisions[room] == revision) return;
+    onCheckpoint!(room);
+    _savedRevisions[room] = revision;
+  }
+
   final bool shuffleTurns;
   final registry = LanRoomRegistry();
   final botCounts = <HostedRoom, int>{};
-  final botSeats = <HostedRoom, Set<int>>{};
   final botBrains = <HostedRoom, AiTurnCoordinator>{};
   static const botNames = ['Mira', 'Oswin', 'Tamsin', 'Alden', 'Briar'];
 
@@ -295,9 +311,11 @@ class _LanServerProtocol {
   final clocks = <HostedRoom, Timer>{};
   final clockTurns = <HostedRoom, String>{};
   final clockDeadlines = <HostedRoom, int>{};
+  final pausedClockRemaining = <HostedRoom, int>{};
   final clock = Stopwatch()..start();
 
   void attach(WebSocket socket) {
+    socket.pingInterval = const Duration(seconds: 5);
     final conn = _Connection(socket);
     connections.add(conn);
     socket.listen(
@@ -341,7 +359,9 @@ class _LanServerProtocol {
         room = registry.find(msg['room'] as String);
         if (op == 'resume') {
           seat = room.seatFor(msg['token'] as String);
-          if (seat < 0) throw StateError('Invalid recovery token.');
+          if (seat < 0 || room.computerSeats.contains(seat)) {
+            throw StateError('Invalid recovery token.');
+          }
         } else {
           seat = room.seats.length;
           room.join(msg['name'] as String);
@@ -404,7 +424,9 @@ class _LanServerProtocol {
               'Connect players or add computers to fill every seat.',
             );
           }
-          final assigned = <int>{};
+          if (room.waitingForPlayers) {
+            throw StateError('Wait for all players to reconnect.');
+          }
           for (var i = 0; i < count; i++) {
             final index = room.seats.length;
             final name = botNames.firstWhere(
@@ -414,13 +436,13 @@ class _LanServerProtocol {
               orElse: () => 'Computer ${index + 1}',
             );
             room.join(name).connected = true;
-            assigned.add(index);
+            room.computerSeats.add(index);
           }
-          botSeats[room] = assigned;
         }
         room.start(seat);
         broadcast(room);
       case 'playAgain':
+        if (room.waitingForPlayers) return;
         if ((msg['generation'] ?? 0) != room.generation) return;
         room.playAgain(seat);
         broadcast(room);
@@ -435,6 +457,15 @@ class _LanServerProtocol {
           sendState(conn);
           return;
         }
+        if (room.waitingForPlayers) {
+          conn.send({
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match paused while players reconnect.',
+          });
+          return;
+        }
         final before = room.version;
         final reply = room.move(
           seat,
@@ -442,6 +473,7 @@ class _LanServerProtocol {
           msg['base'] as int,
           Map<String, dynamic>.from(msg['event'] as Map),
         );
+        if (room.version != before) checkpoint(room);
         conn.send(reply);
         if (reply['ok'] == true) {
           if (room.version != before) {
@@ -483,13 +515,16 @@ class _LanServerProtocol {
   }
 
   void broadcast(HostedRoom room) {
+    checkpoint(room);
     schedule(room);
     for (final conn in connections) {
       if (conn.room != room) continue;
       conn.send({
         ...room.lobby(),
-        'botCount': botCounts[room] ?? 0,
-        'bots': (botSeats[room] ?? <int>{}).toList(),
+        'botCount': room.state == null
+            ? botCounts[room] ?? 0
+            : room.computerSeats.length,
+        'bots': room.computerSeats.toList(),
       });
       sendState(conn);
     }
@@ -498,9 +533,10 @@ class _LanServerProtocol {
 
   void driveBots(HostedRoom room) {
     final state = room.state;
-    final computer = botSeats[room] ?? <int>{};
+    final computer = room.computerSeats;
     final existing = botBrains[room];
     if (state == null ||
+        room.waitingForPlayers ||
         state.phase == MatchPhase.finished ||
         computer.isEmpty ||
         !computer.contains(
@@ -519,7 +555,8 @@ class _LanServerProtocol {
             HeuristicAi(difficulty: room.botDifficulty).choose(state),
         delay: const Duration(milliseconds: 450),
         commit: (previous, next) {
-          if (!identical(room.state, previous) ||
+          if (room.waitingForPlayers ||
+              !identical(room.state, previous) ||
               next.events.length != previous.events.length + 1) {
             return false;
           }
@@ -566,6 +603,15 @@ class _LanServerProtocol {
       clocks.remove(room)?.cancel();
       clockTurns.remove(room);
       clockDeadlines.remove(room);
+      pausedClockRemaining.remove(room);
+      return;
+    }
+    if (room.waitingForPlayers) {
+      clocks.remove(room)?.cancel();
+      if (clockDeadlines.remove(room) case final int deadline) {
+        pausedClockRemaining[room] = (deadline - clock.elapsedMilliseconds)
+            .clamp(0, 90000);
+      }
       return;
     }
     final key =
@@ -573,9 +619,11 @@ class _LanServerProtocol {
     // Offers and other actions must not renew a player's turn allowance.
     if (clockTurns[room] == key && clocks[room]?.isActive == true) return;
     clocks.remove(room)?.cancel();
+    final remaining = pausedClockRemaining.remove(room);
+    final duration = clockTurns[room] == key ? remaining ?? 90000 : 90000;
     clockTurns[room] = key;
-    clockDeadlines[room] = clock.elapsedMilliseconds + 90000;
-    clocks[room] = Timer(const Duration(seconds: 90), () {
+    clockDeadlines[room] = clock.elapsedMilliseconds + duration;
+    clocks[room] = Timer(Duration(milliseconds: duration), () {
       final current = room.state;
       if (current == null) return;
       final window = current.tactical;

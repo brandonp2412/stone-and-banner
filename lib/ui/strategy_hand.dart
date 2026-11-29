@@ -9,6 +9,7 @@ import 'compact_layout.dart';
 import 'package:flutter/material.dart';
 
 import 'game_colors.dart';
+import 'strategy_card_art.dart';
 
 import '../engine/cards.dart';
 import '../engine/game.dart';
@@ -19,111 +20,6 @@ const _trackColors = <StrategyDeck, Color>{
   StrategyDeck.commerce: Color(0xffad8121),
   StrategyDeck.governance: Color(0xff4279b9),
 };
-
-/// An original drawn motif: no external or game-source card artwork.
-class _CardMotif extends CustomPainter {
-  const _CardMotif(this.track, this.seed);
-  final StrategyDeck track;
-  final int seed;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final base = _trackColors[track]!;
-    final bounds = Offset.zero & size;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds, const Radius.circular(11)),
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [base, Color.lerp(base, Colors.black, .47)!],
-        ).createShader(bounds),
-    );
-    final stroke = Paint()
-      ..color = Colors.white.withValues(alpha: .78)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.1
-      ..strokeCap = StrokeCap.round;
-    final cx = size.width / 2;
-    final cy = size.height / 2;
-    final v = (seed % 7) + 3;
-    final r = math.min(size.width, size.height) * .27;
-    final star = Path();
-    for (var i = 0; i <= 6; i++) {
-      final a = -math.pi / 2 + i * math.pi / 3;
-      final radius = i.isEven ? r : r * (.60 + v / 40);
-      final point = Offset(
-        cx + radius * math.cos(a),
-        cy + radius * math.sin(a),
-      );
-      if (i == 0) {
-        star.moveTo(point.dx, point.dy);
-      } else {
-        star.lineTo(point.dx, point.dy);
-      }
-    }
-    canvas.drawPath(star, stroke);
-    canvas.drawCircle(Offset(cx, cy), r * .26, stroke);
-    canvas.drawLine(
-      Offset(cx - r * 1.35, cy + r * .8),
-      Offset(cx + r * 1.35, cy + r * .8),
-      stroke,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_CardMotif old) => old.track != track || old.seed != seed;
-}
-
-class _CardArt extends StatelessWidget {
-  const _CardArt(this.held);
-
-  final HeldCard held;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = held.definition;
-    if (held.deckVersion < StrategyCards.currentVersion) {
-      return CustomPaint(
-        painter: _CardMotif(
-          card.track,
-          card.id.codeUnits.fold<int>(0, (value, unit) => value * 31 + unit),
-        ),
-      );
-    }
-    final icon = switch (card.power) {
-      CardPower.fixedGoods ||
-      CardPower.chooseBasic => Icons.inventory_2_outlined,
-      CardPower.chooseCommodity => Icons.diamond_outlined,
-      CardPower.freeRoad => Icons.alt_route,
-      CardPower.freeFort => Icons.castle_outlined,
-      CardPower.swap ||
-      CardPower.portSwap ||
-      CardPower.leverageSwap => Icons.swap_horiz,
-      CardPower.activate => Icons.shield_outlined,
-      CardPower.promote => Icons.military_tech,
-      CardPower.exhaust => Icons.hotel,
-      CardPower.moveBandit => Icons.signpost_outlined,
-      CardPower.seizeGood =>
-        card.id == 'sheep-napping' ? Icons.gavel : Icons.back_hand_outlined,
-      CardPower.massRaid => Icons.receipt_long,
-      CardPower.massExhaust => Icons.group_off_outlined,
-    };
-    final color = _trackColors[card.track]!;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [color, Color.lerp(color, Colors.black, .60)!],
-        ),
-        border: Border.all(color: Colors.white38),
-        borderRadius: BorderRadius.circular(9),
-      ),
-      child: Center(child: Icon(icon, color: const Color(0xffffedd2))),
-    );
-  }
-}
 
 class StrategyHand extends StatelessWidget {
   const StrategyHand({
@@ -260,7 +156,7 @@ class StrategyHand extends StatelessWidget {
                 SizedBox(
                   height: isCompactLandscape(sheetContext) ? 56 : 92,
                   width: isCompactLandscape(sheetContext) ? 46 : 72,
-                  child: _CardArt(state.current.cards[handIndex]),
+                  child: StrategyCardArt(card: card),
                 ),
                 SizedBox(height: isCompactLandscape(sheetContext) ? 4 : 12),
                 Text(
@@ -514,148 +410,163 @@ class StrategyHand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Strategy hand · ${state.current.cards.length}/${StrategyCards.handLimit}',
-              style: Theme.of(context).textTheme.titleSmall,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              state.lastCardEvent.isEmpty
-                  ? 'Develop Town tracks to qualify for event-die draws.'
-                  : state.lastCardEvent,
-              style: const TextStyle(fontSize: 11),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (state.current.cards.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: gameColor(context, const Color(0xff20343c)),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: gameColor(context, const Color(0xff40565b)),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.style_outlined,
-                        size: 28,
-                        color: gameColor(context, const Color(0xffe5c183)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'No strategy cards yet',
-                              style: TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                            Text(
-                              'Develop Town tracks to unlock card draws.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: gameColor(
-                                  context,
-                                  const Color(0xffabbfc2),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (onOpenRealm != null) ...[
-                        const SizedBox(width: 8),
-                        OutlinedButton(
-                          onPressed: onOpenRealm,
-                          child: const Text('Develop'),
-                        ),
-                      ],
-                    ],
-                  ),
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final cards = state.current.cards;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Strategy hand',
+                  style: theme.textTheme.titleMedium,
                 ),
               ),
-            for (var i = 0; i < state.current.cards.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Semantics(
-                  label:
-                      '${state.current.cards[i].definition.track.name} card: '
-                      '${state.current.cards[i].definition.name}',
-                  child: OutlinedButton(
-                    onPressed: () => _showCard(context, i, forceDetails: true),
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 6,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 43,
-                          height: 56,
-                          child: _CardArt(state.current.cards[i]),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                state.current.cards[i].definition.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                state.current.cards[i].definition.description,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xffc2d2d2),
-                                  ),
-                                ),
-                              ),
-                              Text(
-                                state.current.cards[i].track.name,
-                                style: TextStyle(
-                                  color: gameColor(
-                                    context,
-                                    _trackColors[state.current.cards[i].track]!,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Tooltip(
-                          message: 'Card details and discard',
-                          excludeFromSemantics: true,
-                          child: const Padding(
-                            padding: EdgeInsets.all(12),
-                            child: Icon(Icons.chevron_right, size: 20),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+              Text(
+                '${cards.length} / ${StrategyCards.handLimit}',
+                semanticsLabel:
+                    '${cards.length} of ${StrategyCards.handLimit} cards held',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: colors.onSurfaceVariant,
                 ),
               ),
-          ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Divider(height: 1, color: colors.outlineVariant),
+          if (state.lastCardEvent.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                state.lastCardEvent,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+          if (cards.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 22, bottom: 8),
+              child: Column(
+                children: [
+                  Icon(Icons.style_outlined, color: colors.primary, size: 32),
+                  const SizedBox(height: 10),
+                  Text(
+                    'No strategy cards yet',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Develop Town tracks to unlock card draws.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  if (onOpenRealm != null) ...[
+                    const SizedBox(height: 10),
+                    FilledButton.tonal(
+                      onPressed: onOpenRealm,
+                      child: const Text('Develop'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          for (final (index, held) in cards.indexed)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: _HandCard(
+                card: held.definition,
+                onTap: () => _showCard(context, index, forceDetails: true),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HandCard extends StatelessWidget {
+  const _HandCard({required this.card, required this.onTap});
+
+  final StrategyCard card;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final trackColor = _trackColors[card.track]!;
+    final dark = theme.brightness == Brightness.dark;
+    final deckInk = dark
+        ? Color.lerp(trackColor, const Color(0xfffff1d9), .48)!
+        : gameColor(context, trackColor);
+    return Material(
+      color: Color.alphaBlend(
+        trackColor.withValues(alpha: dark ? .13 : .08),
+        colors.surfaceContainer,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: trackColor.withValues(alpha: dark ? .55 : .4)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 45,
+                height: 60,
+                child: StrategyCardArt(card: card),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      card.track.name.toUpperCase(),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: deckInk,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: .6,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      card.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      card.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );

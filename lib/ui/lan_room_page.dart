@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'compact_layout.dart';
 import 'bot_difficulty_picker.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../network/lan_client.dart';
 import '../network/lan_host.dart';
+import '../network/room_host.dart';
 import '../engine/world_seed.dart';
 import 'match_screen.dart';
 
@@ -27,6 +29,8 @@ class _LanRoomPageState extends State<LanRoomPage> {
   final name = TextEditingController(text: 'Player');
   final roomCode = TextEditingController();
   String? savedRoom, savedToken;
+  String? _savedHost;
+  static const _hostCheckpointKey = 'lanHostedMatch';
   bool _edited = false;
   bool _restoring = false;
   Future<void> _settingsTail = Future<void>.value();
@@ -75,6 +79,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
         if (count != null && count >= 3 && count <= 6) seats = count;
         _restoring = false;
       }
+      _savedHost = prefs.getString(_hostCheckpointKey);
       savedRoom = prefs.getString('lanRoom');
       savedToken = prefs.getString('lanToken');
     });
@@ -167,7 +172,22 @@ class _LanRoomPageState extends State<LanRoomPage> {
     return ('${secure ? 'wss' : 'ws'}://${uri.host}:$port/room', code);
   }
 
-  Future<void> _createOrJoin() async {
+  Future<void> _saveHostedMatch(
+    SharedPreferences prefs,
+    String checkpoint,
+  ) async {
+    try {
+      if (!await prefs.setString(_hostCheckpointKey, checkpoint)) {
+        throw StateError('Could not save the hosted match.');
+      }
+    } on Object {
+      if (mounted) {
+        setState(() => client.error = 'Could not save the hosted match.');
+      }
+    }
+  }
+
+  Future<void> _createOrJoin({bool recover = false}) async {
     if (_starting) return;
     setState(() {
       _starting = true;
@@ -175,7 +195,24 @@ class _LanRoomPageState extends State<LanRoomPage> {
     });
     try {
       if (host) {
-        final server = await LanHostServer.start();
+        final prefs = await SharedPreferences.getInstance();
+        final saved = recover
+            ? Map<String, dynamic>.from(jsonDecode(_savedHost!) as Map)
+            : null;
+        final restored = saved == null
+            ? null
+            : HostedRoom.fromPrivateJson(saved);
+        final server = await LanHostServer.start(
+          port: (saved?['port'] as int?) ?? 0,
+          restoredRoom: restored,
+          onCheckpoint: (room) {
+            final checkpoint = jsonEncode({
+              ...room.toPrivateJson(),
+              'port': _localHost!.port,
+            });
+            unawaited(_saveHostedMatch(prefs, checkpoint));
+          },
+        );
         if (!mounted) {
           await server.close();
           return;
@@ -187,12 +224,12 @@ class _LanRoomPageState extends State<LanRoomPage> {
           _localAddresses = ips;
           _inviteIp = ips.isEmpty ? null : ips.first;
         });
-        client.host(
-          'ws://127.0.0.1:${server.port}/room',
-          name.text,
-          seats,
-          randomWorldSeed(),
-        );
+        final url = 'ws://127.0.0.1:${server.port}/room';
+        if (restored != null) {
+          client.resume(url, restored.id, restored.seats[0].token);
+        } else {
+          client.host(url, name.text, seats, randomWorldSeed());
+        }
       } else {
         final (url, code) = _joinDetails();
         client.join(url, name.text, code);
@@ -236,20 +273,20 @@ class _LanRoomPageState extends State<LanRoomPage> {
     final activeSeat = state?.actingSeat;
     final canAct =
         client.connected &&
+        !client.paused &&
         !client.pending &&
         state != null &&
         seat == activeSeat;
     final canReplyToTrade =
         client.connected &&
+        !client.paused &&
         !client.pending &&
         state != null &&
         seat != null &&
         state.offers.any(
           (offer) => offer.proposer == state.active && offer.canRespond(seat),
         );
-    final wait = !client.connected
-        ? 'Reconnecting to LAN host…'
-        : client.pending
+    final wait = client.pending
         ? 'Waiting for the host to confirm your move…'
         : null;
     return Scaffold(
@@ -258,6 +295,23 @@ class _LanRoomPageState extends State<LanRoomPage> {
           : null,
       body: Column(
         children: [
+          if (state != null && client.paused)
+            ListTile(
+              tileColor: Theme.of(context).colorScheme.secondaryContainer,
+              title: Text(
+                multiplayerPauseMessage(
+                  connected: client.connected,
+                  players: client.players,
+                  connectedPlayers: client.connectedPlayers,
+                ),
+              ),
+              trailing: !client.connected
+                  ? TextButton(
+                      onPressed: client.connecting ? null : client.reconnect,
+                      child: const Text('Reconnect'),
+                    )
+                  : null,
+            ),
           if (client.error != null)
             MaterialBanner(
               content: Text(client.error!),
@@ -279,7 +333,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
                   MatchView(
                     key: ValueKey(client.generation),
                     state: state,
-                    onPlayAgain: seat == 0 && client.connected
+                    onPlayAgain: seat == 0 && client.connected && !client.paused
                         ? client.playAgain
                         : null,
                     online: true,
@@ -462,6 +516,13 @@ class _LanRoomPageState extends State<LanRoomPage> {
                   : 'Join LAN game',
             ),
           ),
+          if (host && _savedHost != null)
+            OutlinedButton(
+              onPressed: _starting || client.connecting
+                  ? null
+                  : () => _createOrJoin(recover: true),
+              child: const Text('Resume hosted match'),
+            ),
           if (!host && savedRoom != null && savedToken != null) ...[
             const SizedBox(height: 18),
             AdaptiveActionRow(
@@ -469,9 +530,12 @@ class _LanRoomPageState extends State<LanRoomPage> {
                 OutlinedButton.icon(
                   onPressed: client.connecting
                       ? null
-                      : () {
+                      : () async {
                           try {
-                            final (url, _) = _joinDetails();
+                            final prefs = await SharedPreferences.getInstance();
+                            if (!mounted) return;
+                            final url =
+                                prefs.getString('lanUrl') ?? _joinDetails().$1;
                             client.resume(url, savedRoom!, savedToken!);
                           } on Object catch (e) {
                             setState(() => client.error = '$e');
