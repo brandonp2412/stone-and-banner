@@ -1,8 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/p2p_room_page.dart';
 
 void main() {
+  testWidgets('host player count is restored when multiplayer reopens', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const MaterialApp(home: P2pRoomPage()));
+    await tester.pumpAndSettle();
+    final playerCount = find.byType(SegmentedButton<int>);
+    expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {3});
+
+    await tester.tap(find.text('5 players'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {5});
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpWidget(const MaterialApp(home: P2pRoomPage()));
+    await tester.pumpAndSettle();
+    expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {5});
+  });
+
   testWidgets('back navigation cannot silently terminate an active host room', (
     tester,
   ) async {

@@ -1,0 +1,5 @@
+On the web, guests can rejoin a recent multiplayer room from the home screen. The game asks before leaving an active match when the browser allows it.
+
+Settings now shows the app version. On Android 12 and later, you can opt in to automatic updates for installs outside Google Play.
+
+The website has a screenshot gallery for phones, tablets and desktop.

@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+
+import '../engine/board.dart';
+import '../engine/match.dart';
+import 'compact_layout.dart';
+import 'game_colors.dart';
+import 'invasion_meter.dart';
+import 'labels.dart';
+import 'resource_label.dart';
+
+/// Only the public map and this responder’s choices remain visible.
+class TacticalPanel extends StatelessWidget {
+  const TacticalPanel({
+    super.key,
+    required this.state,
+    required this.onEvent,
+    required this.online,
+  });
+  final MatchState state;
+  final ValueChanged<MatchEvent> onEvent;
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = state.tactical!;
+    final responder = w.responder;
+    final label = switch (w.kind) {
+      TacticalKind.bandit => 'Bandit interception',
+      TacticalKind.governance => 'Governance challenge',
+      TacticalKind.invasion => 'Invasion emergency aid',
+    };
+    final detail = switch (w.kind) {
+      TacticalKind.bandit =>
+        'An opponent is trying to steal a random good. '
+            'Exhaust one active Guard to prevent the theft.',
+      TacticalKind.governance =>
+        'A targeted Governance card is pending. '
+            'Spend the matching countercard to cancel it.',
+      TacticalKind.invasion when state.balance.raidAidCap > 0 =>
+        'The table can pledge up to ${state.balance.raidAidCap} defence per raid. '
+            'Wheat adds 1 and ore adds up to 2.',
+      TacticalKind.invasion =>
+        'One wheat gives +1 defence; one ore gives +2. '
+            'Both go to the bank. The aid lasts for this invasion only.',
+    };
+    return ListView(
+      key: ValueKey('response-${w.id}-$responder'),
+      padding: const EdgeInsets.all(12),
+      children: [
+        Text(
+          'Response for ${state.players[responder].id}',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: TextStyle(
+            color: gameColor(context, const Color(0xffe5c183)),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(detail, style: TextStyle(fontSize: 12)),
+        const SizedBox(height: 8),
+        if (w.kind == TacticalKind.invasion)
+          InvasionMeter(
+            state: state,
+            compact: MediaQuery.sizeOf(context).width < 900,
+          ),
+        if (w.kind == TacticalKind.invasion &&
+            MediaQuery.sizeOf(context).width >= 900)
+          Text('Expected outcome: ${MatchEngine.invasionForecast(state)}'),
+        AdaptiveActionRow(
+          children: [
+            if (w.kind == TacticalKind.bandit &&
+                MatchEngine.canIntercept(state, responder))
+              FilledButton.icon(
+                onPressed: () => onEvent(
+                  RespondTactical(w.id, responder, TacticalChoice.intercept),
+                ),
+                icon: const Icon(Icons.shield_outlined),
+                label: const Text('Intercept with Guard'),
+              ),
+            if (w.kind == TacticalKind.governance)
+              for (final i in MatchEngine.counterCards(
+                state,
+                responder,
+                w.card!,
+              ))
+                FilledButton.icon(
+                  onPressed: () => onEvent(
+                    RespondTactical(
+                      w.id,
+                      responder,
+                      TacticalChoice.counter,
+                      cardIndex: i,
+                    ),
+                  ),
+                  icon: const Icon(Icons.gavel_outlined),
+                  label: Text(
+                    'Counter: ${state.players[responder].cards[i].definition.name}',
+                  ),
+                ),
+            if (w.kind == TacticalKind.invasion)
+              for (final good in [Resource.wheat, Resource.ore])
+                if ((state.players[responder].stores[good] ?? 0) > 0)
+                  FilledButton.icon(
+                    onPressed: () => onEvent(
+                      RespondTactical(
+                        w.id,
+                        responder,
+                        TacticalChoice.aid,
+                        good: good,
+                      ),
+                    ),
+                    icon: const Icon(Icons.volunteer_activism_outlined),
+                    label: ResourceLabel(
+                      'Pledge 1 ${good.displayName}',
+                      showNames: true,
+                    ),
+                  ),
+            OutlinedButton(
+              onPressed: () => onEvent(
+                RespondTactical(w.id, responder, TacticalChoice.pass),
+              ),
+              child: const Text('Pass'),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'Response allowance: ${state.reactionsUsed.contains(responder) ? 'spent' : 'available'}',
+          style: TextStyle(fontSize: 11),
+        ),
+        if (!online)
+          TextButton(
+            onPressed: () => onEvent(TimeoutTactical(w.id, responder)),
+            child: const Text('Skip / timeout fallback'),
+          ),
+      ],
+    );
+  }
+}

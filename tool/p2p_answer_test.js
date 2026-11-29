@@ -52,7 +52,7 @@ function makeBrowser(bus, local = new Map(), session = new Map()) {
     window: browser, location, history, BroadcastChannel: Channel,
     crypto: {randomUUID: () => 'receipt-' + Math.random()},
     sessionStorage: {getItem: k => session.get(k) ?? null, setItem: (k,v) => session.set(k,v), removeItem: k => session.delete(k)},
-    localStorage: {getItem: k => local.get(k) ?? null, setItem: (k,v) => local.set(k,v)},
+    localStorage: {getItem: k => local.get(k) ?? null, setItem: (k,v) => local.set(k,v), removeItem: k => local.delete(k)},
     atob, btoa, setTimeout, clearTimeout,
     setInterval(fn) {const id = ++nextTimer; intervals.set(id, fn); return id;},
     clearInterval(id) { intervals.delete(id); },
@@ -138,4 +138,33 @@ test('legacy active token is retained when leaving after upgrade', () => {
   assert.match(guest.api.initialLink(), /#p2p=/);
   guest.api.clearGuestSession();
   assert.equal(JSON.parse(guest.api.guestSession(key)).token, token);
+});
+
+test('a new tab can offer the saved seat without automatically taking it over', () => {
+  const bus = new Set(), local = new Map();
+  const key = 'a'.repeat(32), token = 'b'.repeat(64);
+  const guest = makeBrowser(bus, local);
+  guest.api.rememberGuestSession(key, 'Guest', token);
+  const reopened = makeBrowser(bus, local);
+  assert.equal(reopened.api.initialLink(), null);
+  assert.deepEqual(JSON.parse(reopened.api.recoverableGuest()), {key, name:'Guest', token});
+  reopened.api.clearGuestSession(key);
+  assert.equal(JSON.parse(makeBrowser(bus, local).api.recoverableGuest()), null);
+  assert.equal(JSON.parse(reopened.api.guestSession(key)).token, token);
+});
+
+test('beforeunload prompts only while a match is active', () => {
+  const guest = makeBrowser(new Set());
+  let prompted = 0;
+  const unload = () => guest.listeners.get('beforeunload')({
+    preventDefault() { prompted++; },
+  });
+  unload();
+  assert.equal(prompted, 0);
+  guest.api.trackActiveMatch(true);
+  unload();
+  assert.equal(prompted, 1);
+  guest.api.trackActiveMatch(false);
+  unload();
+  assert.equal(prompted, 1);
 });

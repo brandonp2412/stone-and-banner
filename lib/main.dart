@@ -31,6 +31,14 @@ import 'ui/friends_page.dart';
 import 'network/p2p_transport.dart';
 import 'network/friends.dart';
 
+import 'ui/landing_hall.dart';
+
+import 'ui/replay_import_dialog.dart';
+
+part 'app_setup.dart';
+part 'app_settings.dart';
+part 'app_local_storage.dart';
+
 MatchEvent? _chooseComputerEvent((MatchState, BotDifficulty) input) =>
     HeuristicAi(difficulty: input.$2).choose(input.$1);
 
@@ -68,6 +76,8 @@ class StoneBannerApp extends StatefulWidget {
 
 class _StoneBannerAppState extends State<StoneBannerApp>
     with WidgetsBindingObserver {
+  void _updateView(VoidCallback update) => setState(update);
+
   bool _dismissedInitialP2pLink = false;
   static const _setupKey = 'stone_banner_setup_v1';
   bool _setupEdited = false;
@@ -361,232 +371,6 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     unawaited(_loadSaved());
   }
 
-  Future<void> _loadSaved() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (mounted) {
-        setState(() {
-          themeMode = ThemeMode.values.firstWhere(
-            (m) => m.name == prefs.getString("themeMode"),
-            orElse: () => ThemeMode.dark,
-          );
-          pauseInBackground = prefs.getBool("pauseInBackground") ?? true;
-          aiDelaySeconds = prefs.getDouble("aiDelaySeconds") ?? 2.4;
-          ai.delay = Duration(milliseconds: (aiDelaySeconds * 1000).round());
-        });
-      }
-      if (mounted && !_setupEdited) {
-        try {
-          final raw = prefs.getString(_setupKey);
-          if (raw != null) {
-            final data = jsonDecode(raw) as Map<String, dynamic>;
-            _restoringSetup = true;
-            setState(() {
-              if (data['seats'] is int &&
-                  data['seats'] >= 3 &&
-                  data['seats'] <= 6) {
-                seats = data['seats'] as int;
-              }
-              if (data['computerOpponents'] is bool) {
-                computerOpponents = data['computerOpponents'] as bool;
-              }
-              botDifficulty = BotDifficulty.parse(data['botDifficulty']);
-              final count = data['aiOpponentCount'];
-              if (count is int && count > 0 && count < seats) {
-                aiOpponentCount = count;
-              }
-              final storedNames = data['names'];
-              if (storedNames is List) {
-                for (
-                  var i = 0;
-                  i < names.length && i < storedNames.length;
-                  i++
-                ) {
-                  if (storedNames[i] is String) names[i].text = storedNames[i];
-                }
-              }
-            });
-          }
-        } on Object {
-          // Invalid setup preferences must not prevent match recovery.
-        } finally {
-          _restoringSetup = false;
-        }
-      }
-      var replay = prefs.getString(_savedMatchKey);
-      var restoredAiSeats = <int>{};
-      var restoredDifficulty = BotDifficulty.hard;
-      final session = prefs.getString(_savedSessionKey);
-      if (session != null) {
-        try {
-          final data = jsonDecode(session) as Map<String, dynamic>;
-          final encoded = data['replay'];
-          final ids = data['computerSeats'];
-          if (data['version'] == 2 &&
-              encoded is String &&
-              ids is List &&
-              ids.every((id) => id is int && id >= 0)) {
-            replay = encoded;
-            restoredDifficulty = BotDifficulty.parse(data['botDifficulty']);
-            restoredAiSeats = ids.cast<int>().toSet();
-          }
-        } on Object {
-          // Legacy replay remains available if this metadata was damaged.
-        }
-      }
-      if (mounted && match == null) {
-        setState(() {
-          savedReplay = replay;
-          savedAiSeats = restoredAiSeats;
-          savedBotDifficulty = restoredDifficulty;
-        });
-        // Do not interrupt navigation if storage finishes loading late.
-        if (replay != null && page == Page.home) resume(automatic: true);
-      }
-    } on Object {
-      if (mounted) fail('Could not load the saved local match.');
-    }
-  }
-
-  void _updateSetup(VoidCallback update) {
-    setState(update);
-    _saveSetup();
-  }
-
-  void _saveSetup() {
-    if (_restoringSetup) return;
-    _setupEdited = true;
-    final encoded = jsonEncode({
-      'names': [for (final name in names) name.text],
-      'seats': seats,
-      'computerOpponents': computerOpponents,
-      'aiOpponentCount': aiOpponentCount,
-      'botDifficulty': botDifficulty.name,
-    });
-    _saveTail = _saveTail.then((_) async {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        if (!await prefs.setString(_setupKey, encoded)) {
-          throw StateError('Storage rejected settings.');
-        }
-      } on Object {
-        if (mounted) fail('Could not save game settings.');
-      }
-    });
-  }
-
-  void _save(MatchState state, {MatchState? previous, bool batch = false}) {
-    if (kDebugMode && previous != null) {
-      _debugEventsToSave.add((previous, state));
-    }
-    // Fast-forward can commit several moves between display frames.
-    // Checkpoint a burst once, then save immediately when control returns.
-    if (batch) {
-      _fastForwardCheckpoint = state;
-      _fastForwardSaveTimer ??= Timer(
-        const Duration(milliseconds: 150),
-        _flushFastForwardSave,
-      );
-      return;
-    }
-    _fastForwardSaveTimer?.cancel();
-    _fastForwardSaveTimer = null;
-    _fastForwardCheckpoint = null;
-    _writeSave(state);
-  }
-
-  void _writeSave(MatchState state) {
-    final debugEvents = _debugEventsToSave.toList();
-    _debugEventsToSave.clear();
-    final replay = MatchEngine.exportReplay(state);
-    savedReplay = replay;
-    savedAiSeats = {...aiSeats};
-    savedBotDifficulty = matchBotDifficulty;
-    final archivedComputerSeats = {...aiSeats};
-    final archivedBotDifficulty = matchBotDifficulty;
-    final session = jsonEncode({
-      'version': 2,
-      'replay': replay,
-      'computerSeats': (aiSeats.toList()..sort()),
-      'botDifficulty': matchBotDifficulty.name,
-    });
-    // Serialize writes: a slower prior event must never replace a newer replay.
-    _saveTail = _saveTail.then((_) async {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        if (!await prefs.setString(_savedSessionKey, session) ||
-            !await prefs.setString(_savedMatchKey, replay)) {
-          throw StateError('Storage rejected the replay.');
-        }
-        for (final (before, after) in debugEvents) {
-          await DebugMatchLog.append(prefs, before, after);
-        }
-        if (state.phase == MatchPhase.finished) {
-          await MatchArchive.save(
-            prefs,
-            state,
-            replay: replay,
-            computerSeats: archivedComputerSeats,
-            botDifficulty: archivedComputerSeats.isEmpty
-                ? null
-                : archivedBotDifficulty,
-          );
-        }
-      } on Object {
-        if (mounted) {
-          fail('Autosave failed. Copy the replay to preserve this match.');
-        }
-      }
-    });
-  }
-
-  // Preserve replaced matches before their autosaves are overwritten.
-  void _archiveReplacedMatch() {
-    final prior = match;
-    final replay = savedReplay;
-    final archivedComputerSeats = {...(prior == null ? savedAiSeats : aiSeats)};
-    final archivedBotDifficulty = prior == null
-        ? savedBotDifficulty
-        : matchBotDifficulty;
-    if (prior == null && replay == null) return;
-    _saveTail = _saveTail.then((_) async {
-      try {
-        final prefs = await SharedPreferences.getInstance();
-        if (prior != null) {
-          await MatchArchive.save(
-            prefs,
-            prior,
-            computerSeats: archivedComputerSeats,
-            botDifficulty: archivedComputerSeats.isEmpty
-                ? null
-                : archivedBotDifficulty,
-          );
-        } else if (replay != null) {
-          await MatchArchive.save(
-            prefs,
-            MatchEngine.importReplay(replay),
-            replay: replay,
-            computerSeats: archivedComputerSeats,
-            botDifficulty: archivedComputerSeats.isEmpty
-                ? null
-                : archivedBotDifficulty,
-          );
-        }
-      } on Object {
-        if (mounted) fail('Could not archive the previous match.');
-      }
-    });
-  }
-
-  Future<void> _showMatchHistory(BuildContext context) async {
-    await _saveTail;
-    final prefs = await SharedPreferences.getInstance();
-    if (!context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => MatchHistoryPage(prefs: prefs)),
-    );
-  }
-
   void resume({bool automatic = false}) {
     final replay = savedReplay;
     if (replay == null) return;
@@ -878,7 +662,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   Future<void> importMatch(BuildContext dialogContext) async {
     final raw = await showDialog<String>(
       context: dialogContext,
-      builder: (context) => const _ReplayImportDialog(),
+      builder: (context) => const ReplayImportDialog(),
     );
     if (raw == null || !mounted || !dialogContext.mounted) return;
     try {
@@ -925,457 +709,42 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     }
   }
 
-  Widget _setupContent(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      final optionList = ListView(
-        padding: EdgeInsets.all(isCompactLandscape(context) ? 8 : 20),
-        children: [
-          if (!isCompactLandscape(context))
-            Text(
-              'Match setup',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'Choose who plays. All opponents run locally.',
-            style: TextStyle(
-              fontSize: 12,
-              color: gameColor(context, const Color(0xffabbfc2)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Game options',
-            style: TextStyle(
-              color: gameColor(context, const Color(0xffefd6a3)),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              ChoiceChip(
-                label: const Text('Hot-seat'),
-                selected: !computerOpponents,
-                onSelected: (_) =>
-                    _updateSetup(() => computerOpponents = false),
-              ),
-              ChoiceChip(
-                label: const Text('Vs bots'),
-                selected: computerOpponents,
-                onSelected: (_) => _updateSetup(() => computerOpponents = true),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final count in [3, 4, 5, 6])
-                ChoiceChip(
-                  label: Text('$count players'),
-                  selected: seats == count,
-                  onSelected: (_) => _updateSetup(() {
-                    seats = count;
-                    if (aiOpponentCount >= seats) aiOpponentCount = seats - 1;
-                  }),
-                ),
-            ],
-          ),
-        ],
-      );
-      final options = isCompactLandscape(context)
-          ? Column(
-              children: [
-                CompactPageHeader(
-                  title: 'Match setup',
-                  onBack: () => setState(() => page = Page.home),
-                  backTooltip: 'Back to Home',
-                ),
-                Expanded(child: optionList),
-              ],
-            )
-          : optionList;
-      final players = Column(
-        children: [
-          Expanded(
-            child: ListView(
-              padding: isCompactLandscape(context)
-                  ? const EdgeInsets.fromLTRB(10, 8, 10, 4)
-                  : const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              children: [
-                if (isCompactLandscape(context)) ...[
-                  Text(
-                    'Player names',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  if (computerOpponents) ...[
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Computer opponents',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    Text(
-                      '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: gameColor(context, const Color(0xffabbfc2)),
-                      ),
-                    ),
-                  ],
-                ] else
-                  Text(
-                    computerOpponents ? 'Computer opponents' : 'Your table',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                if (computerOpponents) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (var i = 1; i < seats; i++)
-                        ChoiceChip(
-                          label: Text('$i ${i == 1 ? 'bot' : 'bots'}'),
-                          selected: aiOpponentCount == i,
-                          onSelected: (_) =>
-                              _updateSetup(() => aiOpponentCount = i),
-                        ),
-                    ],
-                  ),
-                ],
-                if (computerOpponents) ...[
-                  const SizedBox(height: 12),
-                  const Text('Bot difficulty'),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final level in BotDifficulty.values)
-                        ChoiceChip(
-                          label: Text(level.label),
-                          selected: botDifficulty == level,
-                          onSelected: (_) =>
-                              _updateSetup(() => botDifficulty = level),
-                        ),
-                    ],
-                  ),
-                  Text(switch (botDifficulty) {
-                    BotDifficulty.easy =>
-                      'Relaxed play with fewer actions per turn.',
-                    BotDifficulty.medium =>
-                      'More active play with less precise planning.',
-                    BotDifficulty.hard =>
-                      'Full strategy and longer action sequences.',
-                  }),
-                ],
-                if (!isCompactLandscape(context)) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    computerOpponents
-                        ? '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}'
-                        : '$seats humans · pass the device between turns',
-                    style: TextStyle(
-                      color: gameColor(context, const Color(0xffabbfc2)),
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Player names',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Choose names for human players'),
-                  const SizedBox(height: 16),
-                ] else
-                  const SizedBox(height: 6),
-                for (var i = 0; i < humanSeats; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: isCompactLandscape(context) ? 4 : 10,
-                    ),
-                    child: TextField(
-                      controller: names[i],
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: 'Player ${i + 1}',
-                        isDense: isCompactLandscape(context),
-                        contentPadding: isCompactLandscape(context)
-                            ? const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 9,
-                              )
-                            : null,
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (savedReplay != null &&
-                    MatchEngine.importReplay(savedReplay!).phase !=
-                        MatchPhase.finished)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      'Replaces your saved match',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  ),
-                FilledButton.icon(
-                  onPressed: () => confirmStart(context),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(
-                    savedReplay == null ? 'Start match' : 'Start new match',
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-      return Material(
-        key: const ValueKey('stone-setup-page'),
-        color: gameColor(context, const Color(0xff101e25)),
-        child: SafeArea(
-          child: bounds.maxWidth >= 600
-              ? Row(
-                  children: [
-                    Expanded(child: options),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: players),
-                  ],
-                )
-              : Column(
-                  children: [
-                    // Two option chips should not take half of a portrait screen.
-                    if (bounds.maxHeight > bounds.maxWidth)
-                      SizedBox(
-                        height: math.min(276, bounds.maxHeight * .39),
-                        child: options,
-                      )
-                    else
-                      Expanded(child: options),
-                    Expanded(child: players),
-                  ],
-                ),
-        ),
-      );
-    },
-  );
+  bool _exitMatchPromptOpen = false;
 
-  Future<void> _showSettings(BuildContext context) async {
-    final preferences = SharedPreferences.getInstance();
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => StatefulBuilder(
-          builder: (context, refresh) {
-            final compact = isCompactLandscape(context);
-            final tilePadding = compact
-                ? const EdgeInsets.symmetric(horizontal: 10)
-                : null;
-            final hints = FutureBuilder<SharedPreferences>(
-              future: preferences,
-              builder: (_, snapshot) {
-                final prefs = snapshot.data;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SwitchListTile(
-                      dense: compact,
-                      contentPadding: tilePadding,
-                      title: const Text('Gameplay hints'),
-                      value: prefs?.getBool('gameplay_hints_enabled') ?? true,
-                      onChanged: prefs == null
-                          ? null
-                          : (value) async {
-                              await prefs.setBool(
-                                'gameplay_hints_enabled',
-                                value,
-                              );
-                              if (context.mounted) refresh(() {});
-                            },
-                    ),
-                    if (prefs
-                            ?.getStringList('gameplay_hints_seen_v1')
-                            ?.isNotEmpty ??
-                        false)
-                      TextButton.icon(
-                        onPressed: () async {
-                          await prefs!.remove('gameplay_hints_seen_v1');
-                          if (context.mounted) refresh(() {});
-                        },
-                        icon: const Icon(Icons.replay, size: 18),
-                        label: const Text('Show first-time hints again'),
-                      ),
-                  ],
-                );
-              },
-            );
-            final icons = ValueListenableBuilder<ResourceIconStyle>(
-              valueListenable: resourceIconStyle,
-              builder: (context, style, _) => ListTile(
-                dense: compact,
-                contentPadding: tilePadding,
-                title: const Text('Resource icons'),
-                trailing: DropdownButton<ResourceIconStyle>(
-                  value: style,
-                  isDense: compact,
-                  items: [
-                    for (final option in ResourceIconStyle.values)
-                      DropdownMenuItem(
-                        value: option,
-                        child: Text(option.label),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) selectResourceIconStyle(value);
-                  },
-                ),
-              ),
-            );
-            final appearance = ListTile(
-              dense: compact,
-              contentPadding: tilePadding,
-              title: const Text('Appearance'),
-              trailing: DropdownButton<ThemeMode>(
-                value: themeMode,
-                isDense: compact,
-                items: [
-                  for (final mode in ThemeMode.values)
-                    DropdownMenuItem(value: mode, child: Text(mode.name)),
-                ],
-                onChanged: (value) async {
-                  if (value == null) return;
-                  setState(() => themeMode = value);
-                  refresh(() {});
-                  final prefs = await SharedPreferences.getInstance();
-                  await prefs.setString('themeMode', value.name);
-                },
-              ),
-            );
-            final background = SwitchListTile(
-              dense: compact,
-              contentPadding: tilePadding,
-              title: const Text('Pause offline games in background'),
-              subtitle: compact
-                  ? null
-                  : const Text('Online games always continue.'),
-              value: pauseInBackground,
-              onChanged: (value) async {
-                setState(() => pauseInBackground = value);
-                refresh(() {});
-                _syncAi();
-                final prefs = await SharedPreferences.getInstance();
-                await prefs.setBool('pauseInBackground', value);
-              },
-            );
-            final delay = Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ListTile(
-                  dense: compact,
-                  contentPadding: tilePadding,
-                  title: const Text('Computer action delay'),
-                  trailing: compact
-                      ? Text('${aiDelaySeconds.toStringAsFixed(1)}s')
-                      : null,
-                  subtitle: compact
-                      ? null
-                      : Text(
-                          '${aiDelaySeconds.toStringAsFixed(1)} seconds · press Space to finish computer turns immediately',
-                        ),
-                ),
-                Slider(
-                  value: aiDelaySeconds,
-                  min: 0.2,
-                  max: 5,
-                  divisions: 24,
-                  onChanged: (value) async {
-                    setState(() => aiDelaySeconds = value);
-                    ai.delay = Duration(milliseconds: (value * 1000).round());
-                    refresh(() {});
-                    final prefs = await SharedPreferences.getInstance();
-                    await prefs.setDouble('aiDelaySeconds', value);
-                  },
-                ),
-              ],
-            );
-            return Scaffold(
-              appBar: compact || MediaQuery.sizeOf(context).width < 900
-                  ? null
-                  : AppBar(title: const Text('Settings')),
-              body: compact
-                  ? SafeArea(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Column(
-                          children: [
-                            CompactPageHeader(
-                              title: 'Settings',
-                              onBack: () => Navigator.of(context).pop(),
-                            ),
-                            const Divider(height: 1),
-                            Expanded(
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: ListView(
-                                      children: [hints, icons, appearance],
-                                    ),
-                                  ),
-                                  const VerticalDivider(width: 1),
-                                  Expanded(
-                                    child: ListView(
-                                      children: [
-                                        background,
-                                        delay,
-                                        const AppUpdateSettings(compact: true),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : ListView(
-                      children: [
-                        if (MediaQuery.sizeOf(context).width < 900)
-                          CompactPageHeader(
-                            title: 'Settings',
-                            onBack: () => Navigator.of(context).pop(),
-                          ),
-                        hints,
-                        icons,
-                        appearance,
-                        background,
-                        delay,
-                        const AppUpdateSettings(compact: false),
-                      ],
-                    ),
-            );
-          },
+  Future<void> _backFromPage(BuildContext context) async {
+    if (kIsWeb &&
+        page == Page.board &&
+        match != null &&
+        match!.phase != MatchPhase.finished) {
+      if (_exitMatchPromptOpen) return;
+      _exitMatchPromptOpen = true;
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => CompactAlertDialog(
+          title: const Text('Leave match?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Stay in match'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Leave match'),
+            ),
+          ],
         ),
-      ),
-    );
+      );
+      _exitMatchPromptOpen = false;
+      if (!mounted || leave != true) return;
+    }
+    _pauseAi();
+    setState(() => page = Page.home);
   }
 
   @override
   Widget build(BuildContext context) {
     final current = match;
+    final recoveryRoomKey = P2pTransport.recoverableGuest()?['key'];
     return MaterialApp(
       title: 'Stone & Banner',
       scaffoldMessengerKey: messengerKey,
@@ -1409,10 +778,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
               builder: (context) => PopScope(
                 canPop: page == Page.home,
                 onPopInvokedWithResult: (didPop, result) {
-                  if (!didPop) {
-                    _pauseAi();
-                    setState(() => page = Page.home);
-                  }
+                  if (!didPop) unawaited(_backFromPage(context));
                 },
                 child: Focus(
                   autofocus: true,
@@ -1474,10 +840,23 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                       fit: StackFit.expand,
                       children: [
                         switch (page) {
-                          Page.home => _LandingHall(
+                          Page.home => LandingHall(
                             onSettings: () => _showSettings(context),
                             onNew: () => setState(() => page = Page.setup),
                             onContinue: savedReplay == null ? null : resume,
+                            onReconnect: recoveryRoomKey == null
+                                ? null
+                                : () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute<void>(
+                                        builder: (_) => P2pRoomPage(
+                                          friends: _friends,
+                                          initialRoomKey: recoveryRoomKey,
+                                        ),
+                                      ),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
                             onRules: () => setState(() => page = Page.rules),
                             onImport: () => importMatch(context),
                             onHistory: () => _showMatchHistory(context),
@@ -1681,306 +1060,4 @@ class _StoneBannerAppState extends State<StoneBannerApp>
             ),
     );
   }
-}
-
-/// Owns the controller until the dialog's exit animation has finished.
-class _ReplayImportDialog extends StatefulWidget {
-  const _ReplayImportDialog();
-
-  @override
-  State<_ReplayImportDialog> createState() => _ReplayImportDialogState();
-}
-
-class _ReplayImportDialogState extends State<_ReplayImportDialog> {
-  final controller = TextEditingController();
-
-  @override
-  void dispose() {
-    controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => CompactAlertDialog(
-    title: const Text('Import replay'),
-    scrollable: true,
-    insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-    content: TextField(
-      controller: controller,
-      minLines: 1,
-      maxLines: 3,
-      autocorrect: false,
-      enableSuggestions: false,
-      keyboardType: TextInputType.visiblePassword,
-      decoration: const InputDecoration(
-        labelText: 'Paste replay JSON',
-        helperText: 'Compact share codes also work',
-        border: OutlineInputBorder(),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, controller.text),
-        child: const Text('Load'),
-      ),
-    ],
-  );
-}
-
-class _LandingHall extends StatelessWidget {
-  const _LandingHall({
-    required this.onNew,
-    required this.onSettings,
-    required this.onContinue,
-    required this.onRules,
-    required this.onImport,
-    required this.onHistory,
-    required this.onLan,
-    required this.onP2p,
-    required this.onFriends,
-  });
-  final VoidCallback onNew, onRules, onImport, onHistory, onLan, onSettings;
-  final VoidCallback? onP2p;
-  final VoidCallback onFriends;
-  final VoidCallback? onContinue;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) {
-      final compactLandscape =
-          box.maxWidth > box.maxHeight && box.maxHeight < 560;
-      final artwork = Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/art/stone_banner_crest.jpg',
-            fit: BoxFit.cover,
-            semanticLabel: 'Original Stone & Banner emblem: a standing stone and gold banner',
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00101e25), Color(0xee101e25)],
-              ),
-            ),
-          ),
-          const Positioned(
-            left: 24,
-            right: 24,
-            bottom: 22,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'A REALM OF YOUR OWN',
-                  style: TextStyle(
-                    color: Color(0xffefd6a3),
-                    fontSize: 11,
-                    letterSpacing: 2.5,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  'Raise a town.\nShape a realm.',
-                  style: TextStyle(
-                    fontSize: 30,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xfffff0d0),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-      final menu = Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: compactLandscape ? 16 : 24,
-            vertical: compactLandscape ? 8 : 24,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Stone & Banner',
-                  style: TextStyle(
-                    fontSize: compactLandscape ? 23 : 27,
-                    fontWeight: FontWeight.w700,
-                    color: gameColor(context, const Color(0xffefd6a3)),
-                  ),
-                ),
-                SizedBox(height: compactLandscape ? 4 : 8),
-                Text(
-                  'Build, trade and defend your way to 15 Renown.',
-                  style: TextStyle(
-                    color: gameColor(context, const Color(0xffabbfc2)),
-                    fontSize: 13,
-                  ),
-                ),
-                SizedBox(height: compactLandscape ? 10 : 20),
-                if (onContinue != null) ...[
-                  FilledButton.icon(
-                    onPressed: onContinue,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Continue saved match'),
-                  ),
-                  SizedBox(height: compactLandscape ? 4 : 8),
-                ],
-                FilledButton.tonalIcon(
-                  onPressed: onNew,
-                  icon: const Icon(Icons.add),
-                  label: const Text('New local match'),
-                ),
-                SizedBox(height: compactLandscape ? 4 : 8),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  children: [
-                    TextButton.icon(
-                      onPressed: onRules,
-                      icon: const Icon(Icons.menu_book_outlined, size: 18),
-                      label: const Text('Learn the rules'),
-                    ),
-                    if (onP2p != null)
-                      TextButton.icon(
-                        onPressed: onP2p,
-                        icon: const Icon(Icons.link, size: 18),
-                        label: const Text('P2P multiplayer'),
-                      ),
-                    TextButton.icon(
-                      onPressed: onLan,
-                      icon: const Icon(Icons.groups_outlined, size: 18),
-                      label: const Text('Host / join multiplayer'),
-                    ),
-                    TextButton.icon(
-                      onPressed: onFriends,
-                      icon: const Icon(Icons.people_outline, size: 18),
-                      label: const Text('Friends'),
-                    ),
-                    TextButton.icon(
-                      onPressed: onImport,
-                      icon: const Icon(Icons.history, size: 18),
-                      label: const Text('Import replay'),
-                    ),
-                    TextButton.icon(
-                      onPressed: onHistory,
-                      icon: const Icon(Icons.history_toggle_off, size: 18),
-                      label: const Text('Match history'),
-                    ),
-                    Tooltip(
-                      message: 'Settings',
-                      child: TextButton.icon(
-                        onPressed: onSettings,
-                        icon: const Icon(Icons.settings_outlined, size: 18),
-                        label: const Text('Settings'),
-                      ),
-                    ),
-                  ],
-                ),
-                if (!compactLandscape) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'OFFLINE PLAY  ·  LOCAL BOTS  ·  3–6 SEATS',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      letterSpacing: 1.3,
-                      color: gameColor(context, const Color(0xff8fa9ac)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
-      final desktop = box.maxWidth >= 1200 && box.maxHeight >= 650;
-      return Material(
-        key: const ValueKey('stone-home-page'),
-        color: gameColor(context, const Color(0xff101e25)),
-        child: SafeArea(
-          child: desktop
-              ? Padding(
-                  padding: const EdgeInsets.all(48),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: artwork,
-                        ),
-                      ),
-                      const SizedBox(width: 48),
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text(
-                                'WELCOME TO THE TABLE',
-                                style: TextStyle(
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xff8fa9ac),
-                                  ),
-                                  letterSpacing: 2,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                            Expanded(child: menu),
-                            Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.save_outlined, size: 20),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      'Your match saves automatically on this device.',
-                                      style: TextStyle(
-                                        color: gameColor(
-                                          context,
-                                          const Color(0xffabbfc2),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                )
-              : box.maxWidth > box.maxHeight
-              ? Row(
-                  children: [
-                    Expanded(flex: 5, child: artwork),
-                    Expanded(flex: 6, child: menu),
-                  ],
-                )
-              : menu,
-        ),
-      );
-    },
-  );
 }

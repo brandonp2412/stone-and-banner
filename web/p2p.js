@@ -3,6 +3,7 @@
   "use strict";
   // Flutter may rewrite hash routes, so retain the signalling fragment first.
   const guestSessionKey = "stone-banner-guest-session-v1";
+  const lastGuestRoomKey = "stone-banner-last-guest-room-v1";
   const roomCredentialKey = key => `${guestSessionKey}:${key}`;
   const validGuest = value => value && /^[a-f0-9]{32}$/.test(value.key) &&
     /^[a-f0-9]{64}$/.test(value.token) && typeof value.name === "string";
@@ -19,15 +20,31 @@
   function rememberGuestSession(key, name, token) {
     const value = JSON.stringify({key, name, token});
     try { sessionStorage.setItem(guestSessionKey, value); } catch (_) {}
-    try { localStorage.setItem(roomCredentialKey(key), value); } catch (_) {}
+    try {
+      localStorage.setItem(roomCredentialKey(key), value);
+      localStorage.setItem(lastGuestRoomKey, key);
+    } catch (_) {}
   }
-  function clearGuestSession() {
+  function recoverableGuest() {
+    try {
+      const key = localStorage.getItem(lastGuestRoomKey);
+      return key ? guestSession(key) : null;
+    } catch (_) { return null; }
+  }
+  function clearGuestSession(key) {
     // Leaving stops automatic resume, but must not revoke the reserved seat.
     const active = guestSession();
-    if (active) {
+    if (active && (!key || active.key === key)) {
       try { localStorage.setItem(roomCredentialKey(active.key), JSON.stringify(active)); } catch (_) {}
     }
-    try { sessionStorage.removeItem(guestSessionKey); } catch (_) {}
+    if (!key || active?.key === key) {
+      try { sessionStorage.removeItem(guestSessionKey); } catch (_) {}
+    }
+    try {
+      if (localStorage.getItem(lastGuestRoomKey) === (key || active?.key)) {
+        localStorage.removeItem(lastGuestRoomKey);
+      }
+    } catch (_) {}
     initialLink = null;
     if (location.hash.startsWith("#p2p=")) {
       history.replaceState(history.state, "", location.pathname + location.search);
@@ -73,6 +90,7 @@
   const responses = new Set();
   const pendingForwards = new Map();
   let hosting = false;
+  let activeMatches = 0;
 
   function validPrivateIPv4(value) {
     if (typeof value !== "string" || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
@@ -133,9 +151,9 @@
   });
 
   window.addEventListener("beforeunload", (event) => {
-    if (!hosting || peers.size === 0) return;
+    if (activeMatches === 0 && (!hosting || peers.size === 0)) return;
     // Browser may ignore this prompt (especially iOS), but when supported it
-    // protects the in-memory WebRTC host from an accidental page replacement.
+    // protects the active game from an accidental page replacement.
     event.preventDefault();
     event.returnValue = "";
   });
@@ -470,7 +488,9 @@
   window.stoneP2p = {
     initialLink() { return initialLink; },
     guestSession(key) { return JSON.stringify(guestSession(key)); },
+    recoverableGuest() { return JSON.stringify(recoverableGuest()); },
     rememberGuestSession, clearGuestSession,
+    trackActiveMatch(active) { activeMatches += active ? 1 : -1; },
     create, offer, answer, accept, diagnostics,
     send(id, message) {
       const channel = peers.get(id)?.channel;

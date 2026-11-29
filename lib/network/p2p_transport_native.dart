@@ -80,7 +80,9 @@ class P2pTransport {
     _guestSessions[key] = {'key': key, 'name': name, 'token': token};
   }
 
-  static void clearGuestSession() {}
+  static Map<String, String>? recoverableGuest() => null;
+  static void trackActiveMatch(bool active) {}
+  static void clearGuestSession([String? key]) {}
   static Future<bool> forwardAnswer(String message) async => false;
   static void acknowledgeAnswer(String id, bool accepted) {}
   static void setHosting(bool hosting) {}

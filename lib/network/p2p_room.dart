@@ -15,6 +15,10 @@ import 'p2p_transport.dart';
 import 'room_host.dart';
 import 'room_protocol.dart';
 
+part 'p2p_room_signalling.dart';
+part 'p2p_room_bots.dart';
+part 'p2p_room_messages.dart';
+
 MatchEvent? _chooseMultiplayerBotEvent((MatchState, BotDifficulty) input) =>
     HeuristicAi(difficulty: input.$2).choose(input.$1);
 
@@ -28,6 +32,8 @@ String _randomId(int bytes) {
 
 /// One authoritative host device, with private views sent over WebRTC.
 class P2pRoom extends ChangeNotifier {
+  void _notifyRoomChanged() => notifyListeners();
+
   P2pRoom({
     Duration botMoveDelay = const Duration(milliseconds: 2400),
     this._humanTradeGrace = const Duration(seconds: 12),
@@ -67,6 +73,8 @@ class P2pRoom extends ChangeNotifier {
   late final AiTurnCoordinator _ai;
   final Duration _humanTradeGrace;
   final bool shuffleTurns;
+  static const _seatStillConnected =
+      'Your seat is still connected. Try reconnecting again.';
 
   /// Bot seats run exclusively on the host with the local-game AI strategy.
   final Set<int> botSeats = {};
@@ -291,158 +299,14 @@ class P2pRoom extends ChangeNotifier {
     }
   }
 
-  void _retrySignalling() {
-    if (_disposed || !isHost || _signallingRetry?.isActive == true) return;
-    final seconds = (2 << _signallingFailures.clamp(0, 6)).clamp(2, 32);
-    _signallingFailures++;
-    _signallingRetry = Timer(Duration(seconds: seconds), () {
-      _signallingRetry = null;
-      ensureInvitesConnected();
-    });
-  }
-
-  Future<void> _activateOneLink() async {
-    if (!isHost ||
-        _disposed ||
-        roomId == null ||
-        _signalling != null ||
-        signallingPreparing) {
-      return;
-    }
-    signallingPreparing = true;
-    signallingError = roomLink == null ? null : 'Reconnecting invitations…';
-    notifyListeners();
-    _signallingKey ??= _randomId(16);
-    final key = _signallingKey!;
-    var lostDuringConnect = false;
-    try {
-      final client = await P2pSignalling.connect(
-        key,
-        host: true,
-        onDiagnostic: _recordSignalling,
-        onMessage: (message) {
-          if (_disposed) return;
-          final op = message['op'];
-          final peer = message['peer'];
-          if (peer is! String || peer.length > 64) return;
-          if (op == 'join') {
-            unawaited(_offerSignalledPeer(peer));
-          } else if (op == 'answer' && message['sdp'] is String) {
-            unawaited(_applySignalledAnswer(peer, message['sdp'] as String));
-          } else if (op == 'left') {
-            if (!_peerSeats.containsKey(peer)) {
-              _rtc.close(peer);
-              _invited.remove(peer);
-              _answered.remove(peer);
-              notifyListeners();
-            }
-          }
-        },
-        onError: (error) {
-          if (_disposed || !isHost) return;
-          _recordDiagnostic('host signalling connection interrupted');
-          final previous = _signalling;
-          if (previous == null) lostDuringConnect = true;
-          _signalling = null;
-          if (previous != null) unawaited(previous.dispose());
-          signallingError = 'Invitation service disconnected; reconnecting…';
-          _retrySignalling();
-          notifyListeners();
-        },
-      );
-      if (_disposed) {
-        await client.dispose();
-        return;
-      }
-      if (lostDuringConnect) {
-        await client.dispose();
-        throw StateError('Signalling closed during initial connection.');
-      }
-      _signalling = client;
-      roomLink ??= P2pLinks.roomLink(
-        kIsWeb
-            ? Uri.base
-            : Uri.parse('https://brandonp2412.github.io/stone-and-banner/'),
-        key,
-      );
-      _signallingFailures = 0;
-      _signallingRetry?.cancel();
-      _signallingRetry = null;
-      signallingError = null;
-      client.send({'op': 'host_ready'});
-      _recordDiagnostic('host invitation signalling ready');
-    } on Object catch (error) {
-      _recordDiagnostic('host signalling failed: ${error.runtimeType}');
-      signallingError = roomLink == null
-          ? 'Online invitations unavailable. Retrying; manual pairing still works.'
-          : 'Invitation service reconnecting automatically…';
-      _retrySignalling();
-    } finally {
-      signallingPreparing = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  Future<void> _offerSignalledPeer(String peer) async {
-    final room = _room;
-    final signalling = _signalling;
-    if (_disposed || room == null || signalling == null) return;
-    // Full/started rooms still negotiate a bounded number of channels so
-    // a returning guest can authenticate with their original seat token.
-    if (_invited.contains(peer) || pendingInvites >= 5) {
-      signalling.send({'op': 'reject', 'peer': peer});
-      return;
-    }
-    _invited.add(peer); // Reserve before asynchronously gathering candidates.
-    notifyListeners();
-    try {
-      final sdp = await _rtc.offer(peer);
-      if (_disposed || !_invited.contains(peer)) {
-        _rtc.close(peer);
-        return;
-      }
-      _recordDiagnostic('host signalled offer generated');
-      signalling.send({
-        'op': 'offer',
-        'peer': peer,
-        'room': room.id,
-        'sdp': sdp,
-      });
-    } on Object catch (error) {
-      _rtc.close(peer);
-      _invited.remove(peer);
-      signalling.send({'op': 'reject', 'peer': peer});
-      _recordDiagnostic('signalled offer failed: ${error.runtimeType}');
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  Future<void> _applySignalledAnswer(String peer, String sdp) async {
-    if (!isHost || roomId == null || !_invited.contains(peer)) return;
-    try {
-      await acceptAnswer(
-        P2pLinks.link(
-          Uri.parse('https://brandonp2412.github.io/stone-and-banner/'),
-          {'type': 'answer', 'room': roomId, 'peer': peer, 'sdp': sdp},
-        ),
-      );
-    } on Object catch (error) {
-      _recordDiagnostic('signalled answer rejected: ${error.runtimeType}');
-      if (!_disposed) {
-        message = 'Could not connect invited guest: $error';
-        notifyListeners();
-      }
-    }
-  }
-
-  /// One shared link for all guests. Offer and answer never leave their apps.
   Future<void> joinByRoomLink(String name, String key) async {
     if (_room != null || guestPeer != null || joiningOneLink) {
       throw StateError('Already joining or in a room.');
     }
-    _guestRoomKey = key;
     final saved = P2pTransport.guestSession(key);
-    _guestToken = saved != null && saved['key'] == key ? saved['token'] : null;
+    if (_guestRoomKey != key) _guestToken = null;
+    _guestRoomKey = key;
+    _guestToken ??= saved != null && saved['key'] == key ? saved['token'] : null;
     if (_guestToken != null) name = saved?['name'] ?? name;
     joiningOneLink = true;
     preparing = true;
@@ -492,6 +356,10 @@ class P2pRoom extends ChangeNotifier {
           }
         },
       );
+      if (_disposed) {
+        await client.dispose();
+        return;
+      }
       _signalling = client;
       final offer = await offerReady.future.timeout(
         const Duration(seconds: 35),
@@ -500,12 +368,14 @@ class P2pRoom extends ChangeNotifier {
           'Copy diagnostics to see the server state, or retry joining.',
         ),
       );
+      if (_disposed) return;
       await join(name, {
         'type': 'offer',
         'room': offer['room'],
         'peer': offer['peer'],
         'sdp': offer['sdp'],
       });
+      if (_disposed) return;
       if (guestPeer == null || answerLink == null) {
         throw StateError(message ?? 'Could not answer host invitation.');
       }
@@ -530,6 +400,37 @@ class P2pRoom extends ChangeNotifier {
       joiningOneLink = false;
       preparing = false;
       if (!_disposed) notifyListeners();
+    }
+  }
+
+  bool get canReconnectGuest =>
+      !_disposed &&
+      !isHost &&
+      !connected &&
+      !preparing &&
+      !joiningOneLink &&
+      _guestToken != null &&
+      _guestRoomKey != null;
+
+  Future<void> reconnectGuest() async {
+    if (!canReconnectGuest) return;
+    final oldPeer = guestPeer;
+    guestPeer = null;
+    if (oldPeer != null) {
+      _open.remove(oldPeer);
+      peerPaths.remove(oldPeer);
+      _rtc.close(oldPeer);
+    }
+    final previous = _signalling;
+    _signalling = null;
+    unawaited(previous?.dispose());
+    try {
+      await joinByRoomLink(_guestName, _guestRoomKey!);
+    } on Object {
+      if (_disposed) return;
+      message =
+          'Could not reconnect to your room. Try again when the host is online.';
+      notifyListeners();
     }
   }
 
@@ -599,192 +500,6 @@ class P2pRoom extends ChangeNotifier {
     }
     _room!.setBotDifficulty(0, difficulty);
     _broadcast();
-  }
-
-  /// Give human recipients time to answer a computer's trade without
-  /// suspending the bot until the 90-second turn timeout.
-  bool _waitingOnBotOffer(MatchState state) {
-    final offer =
-        state.phase == MatchPhase.actions &&
-            state.tactical == null &&
-            botSeats.contains(state.active)
-        ? state.offers
-              .where(
-                (o) =>
-                    o.proposer == state.active &&
-                    List.generate(state.players.length, (seat) => seat).any(
-                      (seat) => !botSeats.contains(seat) && o.canRespond(seat),
-                    ),
-              )
-              .firstOrNull
-        : null;
-    if (offer == null || _fastForwardingBots) {
-      _botTradeGraceTimer?.cancel();
-      _botTradeGraceTimer = null;
-      _botTradeGraceOfferId = null;
-      return false;
-    }
-    if (_botTradeGraceExpiredId == offer.id) return false;
-    if (_botTradeGraceOfferId != offer.id) {
-      _botTradeGraceTimer?.cancel();
-      _botTradeGraceOfferId = offer.id;
-      _recordDiagnostic('bot offered trade; bounded human response window');
-      _botTradeGraceTimer = Timer(_humanTradeGrace, () {
-        if (_disposed) return;
-        _botTradeGraceExpiredId = offer.id;
-        _recordDiagnostic('bot trade response window elapsed; bot continues');
-        _syncAi();
-      });
-    }
-    return true;
-  }
-
-  void _handleBotFailure(Object error) {
-    if (_disposed || !isHost) return;
-    final currentVersion = _room?.version ?? -1;
-    if (currentVersion != _botFailedAtVersion) {
-      _botFailedAtVersion = currentVersion;
-      _botFailures = 0;
-    }
-    _botFailures++;
-    aiError = '$error';
-    final detail = _redact('$error') ?? '${error.runtimeType}';
-    _recordDiagnostic(
-      'bot decision failed (attempt $_botFailures): '
-      '${detail.substring(0, min(detail.length, 240))}',
-    );
-    _botRecoveryTimer?.cancel();
-    _botRecoveryTimer = Timer(const Duration(milliseconds: 400), () {
-      _botRecoveryTimer = null;
-      if (_disposed || !started || !isHost) return;
-      final room = _room;
-      final state = room?.state;
-      if (room == null || state == null || state.phase == MatchPhase.finished) {
-        return;
-      }
-      final seat = AiTurnCoordinator.actingSeat(state, botSeats.contains);
-      if (!botSeats.contains(seat)) return;
-      if (_botFailures <= 2) {
-        _recordDiagnostic('restarting bot decision automatically');
-        _syncAi();
-        return;
-      }
-      MatchEvent? fallback;
-      if (seat != state.actingSeat) {
-        final offer = state.offers
-            .where((o) => o.proposer == state.active && o.canRespond(seat))
-            .firstOrNull;
-        if (offer != null) {
-          fallback = RespondTrade(seat, false, offerId: offer.id);
-        }
-      } else {
-        fallback = MatchEngine.idleEvent(state);
-      }
-      if (fallback != null) {
-        final result = room.move(
-          seat,
-          _randomId(16),
-          room.version,
-          fallback.toJson(),
-        );
-        if (result['ok'] == true) {
-          _recordDiagnostic('bot recovered with validated idle move');
-          aiError = null;
-          _botFailures = 0;
-          _broadcast();
-          _schedule();
-          return;
-        }
-        _recordDiagnostic('bot fallback rejected: ${result['error']}');
-      }
-      notifyListeners();
-    });
-    notifyListeners();
-  }
-
-  bool _commitBotMove(MatchState expected, MatchState next) {
-    final room = _room;
-    if (_disposed ||
-        !isHost ||
-        room?.state != expected ||
-        !started ||
-        next.events.length != expected.events.length + 1) {
-      return false;
-    }
-    final event = next.events.last;
-    // Broadcast responses are evaluated in one batch: declines are committed
-    // before a possible acceptance. Their order may differ from the first
-    // eligible bot in actingSeat(), so authorize the actual responder seat.
-    final bot = event is RespondTrade
-        ? event.player
-        : AiTurnCoordinator.actingSeat(expected, botSeats.contains);
-    if (!botSeats.contains(bot)) return false;
-    final result = room!.move(bot, _randomId(16), room.version, event.toJson());
-    if (result['ok'] != true) {
-      _handleBotFailure(
-        StateError(
-          '${result['error'] ?? 'Computer move rejected.'}; '
-          'seat=$bot active=${expected.active} acting=${expected.actingSeat} '
-          'phase=${expected.phase.name} event=${next.events.last.toJson()['type']} '
-          'offers=${expected.offers.map((o) => '${o.id}:${o.proposer}->${o.target}').join(',')}',
-        ),
-      );
-      return false;
-    }
-    aiError = null;
-    _botFailures = 0;
-    _botRecoveryTimer?.cancel();
-    aiMoveCount++;
-    final after = room.state!;
-    final requester = _fastForwardRequester;
-    final rollAfterSkip =
-        _fastForwardingBots &&
-        requester != null &&
-        after.phase == MatchPhase.roll &&
-        after.tactical == null &&
-        after.actingSeat == requester;
-    _broadcast();
-    _schedule();
-    if (rollAfterSkip && !_disposed && room.state == after) {
-      final result = room.move(
-        requester,
-        _randomId(16),
-        room.version,
-        const RollDice(0, 0).toJson(),
-      );
-      if (result['ok'] == true) {
-        _broadcast();
-        _schedule();
-      }
-    }
-    return true;
-  }
-
-  void _syncAi() {
-    if (!botsActing) {
-      _fastForwardingBots = false;
-      _fastForwardRequester = null;
-    }
-    final state = _room?.state;
-    if (_disposed ||
-        !isHost ||
-        state == null ||
-        state.phase == MatchPhase.finished) {
-      _botTradeGraceTimer?.cancel();
-      _ai.pause();
-      return;
-    }
-    if (_waitingOnBotOffer(state)) {
-      _ai.pause();
-      return;
-    }
-    if (botSeats.contains(
-      AiTurnCoordinator.actingSeat(state, botSeats.contains),
-    )) {
-      _ai.resume();
-    } else {
-      _ai.pause();
-    }
   }
 
   /// One unique invitation per remote participant. Host device must stay online.
@@ -905,306 +620,6 @@ class P2pRoom extends ChangeNotifier {
         _acceptingAnswers.remove(id);
       }
     }
-  }
-
-  void _onEvent(String peer, String type, String raw) {
-    if (_disposed) return;
-    if (type != 'message') {
-      _recordDiagnostic(
-        'transport event $type: ${type == 'ice' || type == 'diagnostic' || type == 'error' ? _redact(raw) : ''}',
-      );
-    }
-    switch (type) {
-      case 'open':
-        _open.add(peer);
-        if (!isHost && peer == guestPeer) {
-          _send(peer, {
-            'op': 'hello',
-            'name': _guestName,
-            if (_friendId != null) 'friendId': _friendId,
-            if (_guestToken != null) 'token': _guestToken,
-          });
-        }
-      case 'close':
-        _open.remove(peer);
-        if (isHost && _peerSeats.containsKey(peer)) {
-          final seat = _peerSeats.remove(peer)!;
-          _invited.remove(peer);
-          _answered.remove(peer);
-          peerPaths.remove(peer);
-          _room!.seats[seat].connected = false;
-          _broadcast();
-        } else if (isHost) {
-          _invited.remove(peer);
-          _answered.remove(peer);
-          peerPaths.remove(peer);
-        } else if (!isHost && peer == guestPeer) {
-          final wasConnected = connected;
-          connected = false;
-          pending = false;
-          if (wasConnected) {
-            message = 'Connection lost. Keep the host and guest sessions open.';
-          }
-        }
-      case 'error':
-        // A retired channel may report errors after its replacement is open.
-        if (isHost && !_invited.contains(peer)) return;
-        if (!isHost && peer != guestPeer) return;
-        message ??= raw;
-      case 'ice':
-        networkDiagnostic = 'ICE: $raw';
-      case 'diagnostic':
-        networkDiagnostic = raw;
-      case 'path':
-        connectionPath = raw;
-        peerPaths[peer] = raw;
-      case 'message':
-        try {
-          if (raw.length > 131072) {
-            throw const FormatException('Oversized peer message.');
-          }
-          final msg = Map<String, dynamic>.from(jsonDecode(raw) as Map);
-          if (isHost) {
-            _hostMessage(peer, msg);
-          } else if (peer == guestPeer) {
-            _guestMessage(msg);
-          }
-        } on Object catch (e) {
-          message = 'Peer message rejected: $e';
-        }
-    }
-    notifyListeners();
-  }
-
-  void _send(String peer, Map<String, Object?> msg) {
-    if (_open.contains(peer)) _rtc.send(peer, jsonEncode(msg));
-  }
-
-  void _rejectGuest(String peer, String reason) {
-    _send(peer, {'op': 'error', 'message': reason});
-    _invited.remove(peer);
-    _answered.remove(peer);
-    // Let the reliable channel flush the rejection before tearing it down.
-    Timer(const Duration(seconds: 1), () {
-      if (!_disposed && !_peerSeats.containsKey(peer)) _rtc.close(peer);
-    });
-  }
-
-  void _hostMessage(String peer, Map<String, dynamic> msg) {
-    final room = _room!;
-    if (msg['op'] == 'hello') {
-      // The channel can open before setRemoteDescription's Future completes.
-      // That first hello must not be discarded: it is the only greeting the
-      // guest sends until an explicit name retry.
-      if (!_invited.contains(peer) ||
-          !_open.contains(peer) ||
-          _peerSeats.containsKey(peer)) {
-        return;
-      }
-      if (msg['name'] is! String) {
-        throw const FormatException('Invalid player name.');
-      }
-      final token = msg['token'];
-      final int number;
-      if (token != null) {
-        number = token is String ? room.seatFor(token) : -1;
-        if (number <= 0 || botSeats.contains(number)) {
-          _rejectGuest(peer, 'Invalid seat credential.');
-          return;
-        }
-        // Invalidate the previous channel before closing it: a late close
-        // must not mark the newly authenticated seat disconnected.
-        for (final old
-            in _peerSeats.keys.where((p) => _peerSeats[p] == number).toList()) {
-          _peerSeats.remove(old);
-          _open.remove(old);
-          _invited.remove(old);
-          _answered.remove(old);
-          peerPaths.remove(old);
-          _rtc.close(old);
-        }
-      } else {
-        if (started || room.seats.length + botCount >= capacity) {
-          _rejectGuest(peer, 'Room has no available player seats.');
-          return;
-        }
-        number = room.seats.length;
-        try {
-          room.join(msg['name'] as String);
-        } on StateError catch (error) {
-          _send(peer, {'op': 'error', 'message': error.message});
-          return;
-        }
-      }
-      room.seats[number].connected = true;
-      // Mark this invitation as fulfilled before counting unused invitations,
-      // or the newly connected guest incorrectly evicts a reserved bot.
-      _peerSeats[peer] = number;
-      _recordFriend(number, msg['friendId']);
-      if (!started) _planBotSeats();
-      message = null;
-      _send(peer, {
-        'op': 'welcome',
-        'room': room.id,
-        'seat': number,
-        'token': room.seats[number].token,
-      });
-      _broadcast();
-      return;
-    }
-    final seat = _peerSeats[peer];
-    if (seat == null) return;
-    switch (msg['op']) {
-      case 'friend_identity':
-        _recordFriend(seat, msg['id']);
-        _broadcast();
-      case 'move':
-        if (msg['id'] is! String ||
-            msg['base'] is! int ||
-            msg['event'] is! Map) {
-          return;
-        }
-        if ((msg['generation'] ?? 0) != room.generation) {
-          _send(peer, {
-            'op': 'ack',
-            'id': msg['id'],
-            'ok': false,
-            'error': 'Match changed; resynchronise.',
-          });
-          _stateFor(peer, seat);
-          return;
-        }
-        final before = room.version;
-        final reply = room.move(
-          seat,
-          msg['id'] as String,
-          msg['base'] as int,
-          Map<String, dynamic>.from(msg['event'] as Map),
-        );
-        _send(peer, reply);
-        if (room.version != before) {
-          _broadcast();
-          _schedule();
-        } else {
-          _stateFor(peer, seat);
-        }
-      case 'fastForwardBots':
-        _fastForwardFor(seat);
-      case 'emote':
-        if (msg['emoji'] is String) {
-          // Identify the sender from the authenticated peer, never the payload.
-          _publishEmote(seat, msg['emoji'] as String);
-        }
-      case 'sync':
-        _stateFor(peer, seat);
-      default:
-        message = 'Unknown peer operation.';
-    }
-  }
-
-  void _guestMessage(Map<String, dynamic> msg) {
-    switch (msg['op']) {
-      case 'emote':
-        final from = msg['seat'];
-        final emoji = msg['emoji'];
-        if (from is int && emoji is String) _publishEmote(from, emoji);
-      case 'welcome':
-        if (msg['room'] != roomId || msg['seat'] is! int) return;
-        seat = msg['seat'] as int;
-        connected = true;
-        message = null;
-        if (msg['token'] is String && _guestRoomKey != null) {
-          _guestToken = msg['token'] as String;
-          P2pTransport.rememberGuestSession(
-            _guestRoomKey!,
-            _guestName,
-            _guestToken!,
-          );
-        }
-        // SDP exchange is finished. Release the signalling socket; gameplay
-        // remains on the data channel and other guests can join/reconnect.
-        final signalling = _signalling;
-        _signalling = null;
-        unawaited(signalling?.dispose());
-      case 'lobby':
-        capacity = msg['capacity'] as int;
-        players = (msg['players'] as List).cast<String>();
-        connectedPlayers = (msg['connected'] as List).cast<bool>();
-        friendIds.clear();
-        final ids = msg['friendIds'];
-        if (ids is Map) {
-          for (final entry in ids.entries) {
-            final index = int.tryParse(entry.key.toString());
-            if (index != null && index >= 0 && index < players.length) {
-              _recordFriend(index, entry.value);
-            }
-          }
-        }
-
-        started = msg['started'] as bool;
-        botSeats
-          ..clear()
-          ..addAll((msg['bots'] as List? ?? const []).cast<int>());
-        botCount = botSeats.length;
-        _guestBotDifficulty = BotDifficulty.parse(msg['botDifficulty']);
-      case 'state':
-        version = msg['version'] as int;
-        generation = (msg['generation'] as int?) ?? 0;
-        view = Map<String, dynamic>.from(msg['view'] as Map);
-        game = RoomProtocol.readView(view!);
-        pending = false;
-      case 'ack':
-        pending = false;
-        if (msg['ok'] != true) {
-          message = msg['error'] as String? ?? 'Move rejected.';
-        }
-      case 'error':
-        message = msg['message'] as String? ?? 'Peer error.';
-        if (!connected &&
-            (message == 'Invalid seat credential.' ||
-                message == 'Room has no available player seats.')) {
-          final signalling = _signalling;
-          _signalling = null;
-          unawaited(signalling?.dispose());
-        }
-    }
-  }
-
-  void _stateFor(String peer, int seat) {
-    final state = _room?.state;
-    if (state != null) {
-      _send(peer, {
-        'op': 'state',
-        'version': _room!.version,
-        'generation': _room!.generation,
-        'view': RoomProtocol.view(state, seat),
-      });
-    }
-  }
-
-  void _refreshHost() {
-    final room = _room!;
-    started = room.state != null;
-    players = [for (final s in room.seats) s.name];
-    connectedPlayers = [for (final s in room.seats) s.connected];
-    capacity = room.capacity;
-    version = room.version;
-    generation = room.generation;
-    view = room.state == null ? null : RoomProtocol.view(room.state!, 0);
-    game = view == null ? null : RoomProtocol.readView(view!);
-  }
-
-  void _broadcast() {
-    _refreshHost();
-    for (final peer in _peerSeats.keys) {
-      _send(peer, {
-        ..._room!.lobby(),
-        'bots': botSeats.toList()..sort(),
-        'friendIds': {for (final e in friendIds.entries) '${e.key}': e.value},
-      });
-      _stateFor(peer, _peerSeats[peer]!);
-    }
-    notifyListeners();
   }
 
   /// Retry joining with a different unique name over the existing data channel.

@@ -1,0 +1,313 @@
+part of 'p2p_room.dart';
+
+extension _P2pRoomMessages on P2pRoom {
+  void _onEvent(String peer, String type, String raw) {
+    if (_disposed) return;
+    if (type != 'message') {
+      _recordDiagnostic(
+        'transport event $type: ${type == 'ice' || type == 'diagnostic' || type == 'error' ? P2pRoom._redact(raw) : ''}',
+      );
+    }
+    switch (type) {
+      case 'open':
+        _open.add(peer);
+        if (!isHost && peer == guestPeer) {
+          _send(peer, {
+            'op': 'hello',
+            'name': _guestName,
+            if (_friendId != null) 'friendId': _friendId,
+            if (_guestToken != null) 'token': _guestToken,
+            if (seat != null) 'reconnect': true,
+          });
+        }
+      case 'close':
+        _open.remove(peer);
+        if (isHost && _peerSeats.containsKey(peer)) {
+          final seat = _peerSeats.remove(peer)!;
+          _invited.remove(peer);
+          _answered.remove(peer);
+          peerPaths.remove(peer);
+          _room!.seats[seat].connected = false;
+          _broadcast();
+        } else if (isHost) {
+          _invited.remove(peer);
+          _answered.remove(peer);
+          peerPaths.remove(peer);
+        } else if (!isHost && peer == guestPeer) {
+          final wasConnected = connected;
+          connected = false;
+          pending = false;
+          if (wasConnected) {
+            message = 'Connection lost. Keep the host and guest sessions open.';
+            // Run after the transport finishes delivering this close event.
+            scheduleMicrotask(reconnectGuest);
+          } else if (_guestToken != null) {
+            message ??= 'Could not reconnect to your room.';
+          }
+        }
+      case 'error':
+        // A retired channel may report errors after its replacement is open.
+        if (isHost && !_invited.contains(peer)) return;
+        if (!isHost && peer != guestPeer) return;
+        message ??= raw;
+      case 'ice':
+        networkDiagnostic = 'ICE: $raw';
+      case 'diagnostic':
+        networkDiagnostic = raw;
+      case 'path':
+        connectionPath = raw;
+        peerPaths[peer] = raw;
+      case 'message':
+        try {
+          if (raw.length > 131072) {
+            throw const FormatException('Oversized peer message.');
+          }
+          final msg = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+          if (isHost) {
+            _hostMessage(peer, msg);
+          } else if (peer == guestPeer) {
+            _guestMessage(msg);
+          }
+        } on Object catch (e) {
+          message = 'Peer message rejected: $e';
+        }
+    }
+    _notifyRoomChanged();
+  }
+
+  void _send(String peer, Map<String, Object?> msg) {
+    if (_open.contains(peer)) _rtc.send(peer, jsonEncode(msg));
+  }
+
+  void _rejectGuest(String peer, String reason) {
+    _send(peer, {'op': 'error', 'message': reason});
+    _invited.remove(peer);
+    _answered.remove(peer);
+    // Let the reliable channel flush the rejection before tearing it down.
+    Timer(const Duration(seconds: 1), () {
+      if (!_disposed && !_peerSeats.containsKey(peer)) _rtc.close(peer);
+    });
+  }
+
+  void _hostMessage(String peer, Map<String, dynamic> msg) {
+    final room = _room!;
+    if (msg['op'] == 'hello') {
+      // The channel can open before setRemoteDescription's Future completes.
+      // That first hello must not be discarded: it is the only greeting the
+      // guest sends until an explicit name retry.
+      if (!_invited.contains(peer) ||
+          !_open.contains(peer) ||
+          _peerSeats.containsKey(peer)) {
+        return;
+      }
+      if (msg['name'] is! String) {
+        throw const FormatException('Invalid player name.');
+      }
+      final token = msg['token'];
+      final int number;
+      if (token != null) {
+        number = token is String ? room.seatFor(token) : -1;
+        if (number <= 0 || botSeats.contains(number)) {
+          _rejectGuest(peer, 'Invalid seat credential.');
+          return;
+        }
+        if (msg['reconnect'] == true && _peerSeats.containsValue(number)) {
+          _rejectGuest(peer, P2pRoom._seatStillConnected);
+          return;
+        }
+        // Invalidate the previous channel before closing it: a late close
+        // must not mark the newly authenticated seat disconnected.
+        for (final old
+            in _peerSeats.keys.where((p) => _peerSeats[p] == number).toList()) {
+          _peerSeats.remove(old);
+          _open.remove(old);
+          _invited.remove(old);
+          _answered.remove(old);
+          peerPaths.remove(old);
+          _rtc.close(old);
+        }
+      } else {
+        if (started || room.seats.length + botCount >= capacity) {
+          _rejectGuest(peer, 'Room has no available player seats.');
+          return;
+        }
+        number = room.seats.length;
+        try {
+          room.join(msg['name'] as String);
+        } on StateError catch (error) {
+          _send(peer, {'op': 'error', 'message': error.message});
+          return;
+        }
+      }
+      room.seats[number].connected = true;
+      // Mark this invitation as fulfilled before counting unused invitations,
+      // or the newly connected guest incorrectly evicts a reserved bot.
+      _peerSeats[peer] = number;
+      _recordFriend(number, msg['friendId']);
+      if (!started) _planBotSeats();
+      message = null;
+      _send(peer, {
+        'op': 'welcome',
+        'room': room.id,
+        'seat': number,
+        'token': room.seats[number].token,
+      });
+      _broadcast();
+      return;
+    }
+    final seat = _peerSeats[peer];
+    if (seat == null) return;
+    switch (msg['op']) {
+      case 'friend_identity':
+        _recordFriend(seat, msg['id']);
+        _broadcast();
+      case 'move':
+        if (msg['id'] is! String ||
+            msg['base'] is! int ||
+            msg['event'] is! Map) {
+          return;
+        }
+        if ((msg['generation'] ?? 0) != room.generation) {
+          _send(peer, {
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match changed; resynchronise.',
+          });
+          _stateFor(peer, seat);
+          return;
+        }
+        final before = room.version;
+        final reply = room.move(
+          seat,
+          msg['id'] as String,
+          msg['base'] as int,
+          Map<String, dynamic>.from(msg['event'] as Map),
+        );
+        _send(peer, reply);
+        if (room.version != before) {
+          _broadcast();
+          _schedule();
+        } else {
+          _stateFor(peer, seat);
+        }
+      case 'fastForwardBots':
+        _fastForwardFor(seat);
+      case 'emote':
+        if (msg['emoji'] is String) {
+          // Identify the sender from the authenticated peer, never the payload.
+          _publishEmote(seat, msg['emoji'] as String);
+        }
+      case 'sync':
+        _stateFor(peer, seat);
+      default:
+        message = 'Unknown peer operation.';
+    }
+  }
+
+  void _guestMessage(Map<String, dynamic> msg) {
+    switch (msg['op']) {
+      case 'emote':
+        final from = msg['seat'];
+        final emoji = msg['emoji'];
+        if (from is int && emoji is String) _publishEmote(from, emoji);
+      case 'welcome':
+        if (msg['room'] != roomId || msg['seat'] is! int) return;
+        seat = msg['seat'] as int;
+        connected = true;
+        message = null;
+        if (msg['token'] is String && _guestRoomKey != null) {
+          _guestToken = msg['token'] as String;
+          P2pTransport.rememberGuestSession(
+            _guestRoomKey!,
+            _guestName,
+            _guestToken!,
+          );
+        }
+        // SDP exchange is finished. Release the signalling socket; gameplay
+        // remains on the data channel and other guests can join/reconnect.
+        final signalling = _signalling;
+        _signalling = null;
+        unawaited(signalling?.dispose());
+      case 'lobby':
+        capacity = msg['capacity'] as int;
+        players = (msg['players'] as List).cast<String>();
+        connectedPlayers = (msg['connected'] as List).cast<bool>();
+        friendIds.clear();
+        final ids = msg['friendIds'];
+        if (ids is Map) {
+          for (final entry in ids.entries) {
+            final index = int.tryParse(entry.key.toString());
+            if (index != null && index >= 0 && index < players.length) {
+              _recordFriend(index, entry.value);
+            }
+          }
+        }
+
+        started = msg['started'] as bool;
+        botSeats
+          ..clear()
+          ..addAll((msg['bots'] as List? ?? const []).cast<int>());
+        botCount = botSeats.length;
+        _guestBotDifficulty = BotDifficulty.parse(msg['botDifficulty']);
+      case 'state':
+        version = msg['version'] as int;
+        generation = (msg['generation'] as int?) ?? 0;
+        view = Map<String, dynamic>.from(msg['view'] as Map);
+        game = RoomProtocol.readView(view!);
+        pending = false;
+      case 'ack':
+        pending = false;
+        if (msg['ok'] != true) {
+          message = msg['error'] as String? ?? 'Move rejected.';
+        }
+      case 'error':
+        message = msg['message'] as String? ?? 'Peer error.';
+        if (!connected &&
+            (message == 'Invalid seat credential.' ||
+                message == 'Room has no available player seats.' ||
+                message == P2pRoom._seatStillConnected)) {
+          final signalling = _signalling;
+          _signalling = null;
+          unawaited(signalling?.dispose());
+        }
+    }
+  }
+
+  void _stateFor(String peer, int seat) {
+    final state = _room?.state;
+    if (state != null) {
+      _send(peer, {
+        'op': 'state',
+        'version': _room!.version,
+        'generation': _room!.generation,
+        'view': RoomProtocol.view(state, seat),
+      });
+    }
+  }
+
+  void _refreshHost() {
+    final room = _room!;
+    started = room.state != null;
+    players = [for (final s in room.seats) s.name];
+    connectedPlayers = [for (final s in room.seats) s.connected];
+    capacity = room.capacity;
+    version = room.version;
+    generation = room.generation;
+    view = room.state == null ? null : RoomProtocol.view(room.state!, 0);
+    game = view == null ? null : RoomProtocol.readView(view!);
+  }
+
+  void _broadcast() {
+    _refreshHost();
+    for (final peer in _peerSeats.keys) {
+      _send(peer, {
+        ..._room!.lobby(),
+        'bots': botSeats.toList()..sort(),
+        'friendIds': {for (final e in friendIds.entries) '${e.key}': e.value},
+      });
+      _stateFor(peer, _peerSeats[peer]!);
+    }
+    _notifyRoomChanged();
+  }
+}

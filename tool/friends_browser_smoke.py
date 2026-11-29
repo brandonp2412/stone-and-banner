@@ -31,6 +31,21 @@ async def main():
         async def page():
             ctx = await browser.new_context(viewport={'width':390,'height':844},permissions=['clipboard-read','clipboard-write'])
             p = await ctx.new_page()
+            await p.add_init_script("""
+                window.testGuestChannels = [];
+                window.RTCPeerConnection = class extends RTCPeerConnection {
+                    constructor(...args) {
+                        super(...args);
+                        this.addEventListener('datachannel', event => {
+                            window.testGuestChannels.push(event.channel);
+                            const count = window.testGuestChannels.length;
+                            event.channel.addEventListener('open', () => {
+                                document.documentElement.dataset.testGuestChannel = count;
+                            });
+                        });
+                    }
+                };
+            """)
             p.on('pageerror',lambda e: errors.append(str(e)))
             return p
         host, guest = await page(), await page()
@@ -80,6 +95,54 @@ async def main():
             await host.wait_for_timeout(500)
             await save(host,'06-host-lobby')
             print('PASS: added a real player, left both rooms, hosted a fresh lobby, invited and accepted without copying another link',flush=True)
+            await click(host, 'Fill with bots')
+            await click(host, 'Start with 1 bot opponent')
+            for p in (host, guest):
+                await wait_text(p, 'Realm map.')
+            session_key = 'stone-banner-guest-session-v1'
+            session = await guest.evaluate('(key) => sessionStorage.getItem(key)', session_key)
+            assert session and '"name":"Guest"' in session
+            channel_count = await guest.evaluate(
+                'window.testGuestChannels.length', isolated_context=False,
+            )
+            await guest.evaluate(
+                'window.testGuestChannels.at(-1).close()', isolated_context=False,
+            )
+            await guest.locator(
+                f'html[data-test-guest-channel="{channel_count + 1}"]'
+            ).wait_for(
+                state='attached',
+                timeout=60000,
+            )
+            await wait_text(guest, 'Realm map.')
+            await guest.wait_for_function(
+                """() => ![...document.querySelectorAll('[aria-label]')].some(
+                  el => /Reconnecting to your multiplayer room|Direct connection lost|Connection lost/.test(
+                    el.getAttribute('aria-label')))"""
+            )
+            assert await guest.evaluate('(key) => sessionStorage.getItem(key)', session_key) == session
+            print('PASS: friend reconnected to the running match with the original seat', flush=True)
+            await guest.evaluate('history.back()', isolated_context=False)
+            await wait_text(guest, 'Leave multiplayer?')
+            await click(guest, 'Stay in room')
+            await wait_text(guest, 'Realm map.')
+            print('PASS: browser Back asks before leaving the match', flush=True)
+
+            await guest.reload(wait_until='domcontentloaded')
+            await enable(guest)
+            await wait_text(guest, 'Realm map.', timeout=60000)
+            assert await guest.evaluate('(key) => sessionStorage.getItem(key)', session_key) == session
+
+            context = guest.context
+            await guest.close()
+            guest = await context.new_page()
+            await guest.goto(SITE, wait_until='domcontentloaded')
+            await enable(guest)
+            assert await guest.evaluate('(key) => sessionStorage.getItem(key)', session_key) is None
+            await click(guest, 'Reconnect to multiplayer')
+            await wait_text(guest, 'Realm map.', timeout=60000)
+            assert await guest.evaluate('(key) => sessionStorage.getItem(key)', session_key) == session
+            print('PASS: reload and fresh-tab recovery restored the original friend seat', flush=True)
             assert not errors, errors
         except Exception:
             for p,name in [(host,'failure-host'),(guest,'failure-guest')]:

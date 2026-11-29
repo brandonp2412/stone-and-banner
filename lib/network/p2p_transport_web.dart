@@ -13,7 +13,11 @@ external void _rememberGuestSession(
   JSString token,
 );
 @JS('stoneP2p.clearGuestSession')
-external void _clearGuestSession();
+external void _clearGuestSession(JSString? key);
+@JS('stoneP2p.recoverableGuest')
+external JSString _recoverableGuest();
+@JS('stoneP2p.trackActiveMatch')
+external void _trackActiveMatch(JSBoolean active);
 
 @JS('stoneP2p.create')
 external void _create(JSString id, JSBoolean isHost, JSFunction callback);
@@ -67,9 +71,26 @@ class P2pTransport {
     }
   }
 
-  static void clearGuestSession() {
+  static Map<String, String>? recoverableGuest() {
     try {
-      _clearGuestSession();
+      final raw = jsonDecode(_recoverableGuest().toDart);
+      return raw == null ? null : Map<String, String>.from(raw as Map);
+    } on Object {
+      return null;
+    }
+  }
+
+  static void trackActiveMatch(bool active) {
+    try {
+      _trackActiveMatch(active.toJS);
+    } on Object {
+      /* Standalone Flutter tests do not load p2p.js. */
+    }
+  }
+
+  static void clearGuestSession([String? key]) {
+    try {
+      _clearGuestSession(key?.toJS);
     } on Object {
       /* Storage unavailable. */
     }

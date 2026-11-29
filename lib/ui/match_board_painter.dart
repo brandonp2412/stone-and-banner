@@ -1,0 +1,826 @@
+part of 'match_screen.dart';
+
+const seatColors = [
+  Color(0xff40d5b4),
+  Color(0xffffc477),
+  Color(0xffd5a6f7),
+  Color(0xff8ebdff),
+  Color(0xffff8299),
+  Color(0xffe4df75),
+];
+const landColors = [
+  Color(0xff437c60),
+  Color(0xffb46c4d),
+  Color(0xffb9a05e),
+  Color(0xff90ab61),
+  Color(0xff8395a2),
+  Color(0xff81705c),
+];
+
+final _tabletopArt = <String, ui.Image>{};
+final _tabletopRevision = ValueNotifier(0);
+Future<void>? _tabletopLoad;
+
+Future<void> loadTabletopArt() => _tabletopLoad ??= _loadTabletopArt();
+
+Future<void> _loadTabletopArt() async {
+  final names = [
+    for (final land in Land.values) land.name,
+    'road',
+    'bandit',
+    'harbor',
+    'village',
+    'town',
+    'crownRoad',
+    'defense',
+    for (final structure in Structure.values)
+      for (var seat = 0; seat < seatColors.length; seat++)
+        '${structure.name}$seat',
+  ];
+  await Future.wait(
+    names.map((name) async {
+      final data = await rootBundle.load('assets/art/tabletop/$name.png');
+      final codec = await ui.instantiateImageCodec(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+      );
+      try {
+        _tabletopArt[name] = (await codec.getNextFrame()).image;
+      } finally {
+        codec.dispose();
+      }
+    }),
+  );
+  _tabletopRevision.value++;
+}
+
+void _paintTabletop(Canvas canvas, ui.Image image, Rect bounds) {
+  canvas.drawImageRect(
+    image,
+    Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+    bounds,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+}
+
+Rect _spriteBounds(ui.Image image, Offset center, double width) =>
+    Rect.fromCenter(
+      center: center,
+      width: width,
+      height: width * image.height / image.width,
+    );
+
+Widget _tabletopIcon(String name, double size) => ValueListenableBuilder<int>(
+  valueListenable: _tabletopRevision,
+  builder: (context, revision, child) => RawImage(
+    image: _tabletopArt[name],
+    width: size,
+    height: size,
+    fit: BoxFit.contain,
+    filterQuality: FilterQuality.medium,
+  ),
+);
+
+/// The shared tabletop projection used for painting, hit testing and target lists.
+class BoardGeometry {
+  BoardGeometry(this.size);
+  final Size size;
+  static const horizontalScale = 1.28;
+  static const verticalScale = .72;
+
+  // Portrait has room for a more top-down table. Change the hex geometry
+  // rather than scaling the canvas, so artwork and pieces stay isotropic.
+  bool get isPortrait => size.height > size.width * 1.10;
+  // Wide phone screens have unused water to the left and right. Expand
+  // the table projection there while keeping circular markers isotropic.
+  double get horizontalFactor => isPortrait
+      ? 1.0
+      : horizontalScale +
+            .20 * ((size.aspectRatio - 2.0) / 1.0).clamp(0.0, 1.0);
+  double get verticalFactor => isPortrait ? 1.10 : verticalScale;
+
+  double get radius {
+    if (isPortrait) {
+      return math.min(
+        size.width / (9.4 * horizontalFactor),
+        math.max(1, size.height - 112) / (8 * verticalFactor),
+      );
+    }
+    // Local dock badges need no remote gutters. Leave enough space for
+    // the outermost pieces and let badges hug the coast at the boundary.
+    return math.min(
+      size.width / (9.2 * horizontalFactor),
+      math.max(1, size.height - 28) / (8 * verticalFactor),
+    );
+  }
+
+  Offset get center => Offset(size.width / 2, size.height / 2);
+  Offset vertex(BoardVertex p) =>
+      center +
+      Offset(p.x * radius * horizontalFactor, p.y * radius * verticalFactor);
+  Offset tile(HexCoord p) =>
+      center +
+      Offset(
+        math.sqrt(3) * radius * (p.q + p.r / 2) * horizontalFactor,
+        1.5 * radius * p.r * verticalFactor,
+      );
+}
+
+Rect _siteSpriteBounds(BoardGeometry g, Offset c, Site site) {
+  final size = g.size;
+  final sprite = _tabletopArt['${site.structure.name}${site.owner}'];
+  final width = switch (site.structure) {
+    Structure.village => (g.radius * .54).clamp(28.0, 60.0),
+    Structure.town => (g.radius * .68).clamp(35.0, 76.0),
+    Structure.capital => (g.radius * .82).clamp(43.0, 90.0),
+  };
+  final height = sprite == null
+      ? width * .75
+      : width * sprite.height / sprite.width;
+  // Keep the original building footprint anchored to the junction; the
+  // new stone base and contact shadow extend below that footprint.
+  final originalHeight = sprite != null && site.structure != Structure.village
+      ? height * (sprite.height - 18) / sprite.height
+      : height;
+  final anchor = sprite == null
+      ? .25
+      : switch (site.structure) {
+          Structure.village => .12,
+          Structure.town => .20,
+          Structure.capital => .24,
+        };
+  final center = Offset(
+    c.dx.clamp(width / 2, math.max(width / 2, size.width - width / 2)),
+    (c.dy - originalHeight * anchor + (height - originalHeight) / 2).clamp(
+      height / 2,
+      math.max(height / 2, size.height - height / 2),
+    ),
+  );
+  return Rect.fromCenter(center: center, width: width, height: height);
+}
+
+class _Painter extends CustomPainter {
+  _Painter(
+    this.state,
+    this.mode,
+    this.selectedGuard, {
+    required this.devicePixelRatio,
+    required this.boardOrigin,
+    required this.roadReveal,
+    required this.roadBreak,
+    required this.brokenRoads,
+    required this.roadBreakVertex,
+    required this.roadCelebration,
+    required this.highlightedRoads,
+    required this.numberPulse,
+    required this.banditBlock,
+    this.humiliatedBanditTile,
+    this.showTargets = true,
+    this.hoveredRoad,
+    this.cardRoadTargets = const {},
+    this.cardVertexTargets = const {},
+    this.cardTileTargets = const {},
+    this.animatedRoad,
+    this.animatedRoadStart,
+  }) : super(
+         repaint: Listenable.merge([
+           roadReveal,
+           roadCelebration,
+           roadBreak,
+           numberPulse,
+           banditBlock,
+           resourceIconStyle,
+           resourceIconsRevision,
+           _tabletopRevision,
+         ]),
+       );
+  final MatchState state;
+  final double devicePixelRatio;
+  final Offset Function() boardOrigin;
+  final bool showTargets;
+  final int? hoveredRoad;
+  final Set<int> cardRoadTargets, cardVertexTargets, cardTileTargets;
+  final _Move mode;
+  final int? selectedGuard;
+  final int? animatedRoad;
+  final int? animatedRoadStart;
+  final Animation<double> roadReveal;
+  final Animation<double> roadBreak;
+  final List<int> brokenRoads;
+  final int? roadBreakVertex;
+  final Animation<double> roadCelebration;
+  final List<int> highlightedRoads;
+  final Animation<double> numberPulse;
+  final Animation<double> banditBlock;
+  final int? humiliatedBanditTile;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = BoardGeometry(size);
+    for (var i = 0; i < state.board.tiles.length; i++) {
+      final tile = state.board.tiles[i];
+      final c = g.tile(tile.position), radius = g.radius;
+      final hex = Path();
+      for (var n = 0; n < 6; n++) {
+        final angle = (n * 60 - 30) * math.pi / 180;
+        final p =
+            c +
+            Offset(
+              radius * math.cos(angle) * g.horizontalFactor,
+              radius * math.sin(angle) * g.verticalFactor,
+            );
+        if (n == 0) {
+          hex.moveTo(p.dx, p.dy);
+        } else {
+          hex.lineTo(p.dx, p.dy);
+        }
+      }
+      hex.close();
+
+      final base = landColors[tile.land.index];
+      canvas.drawPath(hex, Paint()..color = base);
+      final terrain = _tabletopArt[tile.land.name];
+      canvas.save();
+      canvas.clipPath(hex);
+      if (terrain != null) {
+        // Terrain is scenery, not a game piece. Blend it into the land
+        // colour and crop out the decorative tile frame so adjacent hexes
+        // share a single, quiet boundary.
+        final source = Rect.fromLTWH(
+          0,
+          0,
+          terrain.width.toDouble(),
+          terrain.height.toDouble(),
+        );
+        canvas.drawImageRect(
+          terrain,
+          source.deflate(source.shortestSide * .12),
+          hex.getBounds(),
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..color = const Color(0x88ffffff),
+        );
+      } else {
+        _terrain(canvas, c, radius, tile.land, g);
+      }
+      canvas.restore();
+      canvas.drawPath(
+        hex,
+        Paint()
+          ..color = const Color(0xff263b36).withValues(alpha: .8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.1,
+      );
+      if (mode == _Move.bandit && i != state.banditTile) {
+        canvas.drawPath(
+          hex,
+          Paint()
+            ..color = const Color(0xffdce9b0)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.5,
+        );
+      }
+      if (tile.productionNumber case final int number) {
+        final activated =
+            tile.productionNumber == state.dice && i != state.banditTile;
+        final pulseProgress = numberPulse.value;
+        final pulse = activated && pulseProgress < 1
+            ? math.sin(pulseProgress * math.pi).abs()
+            : 0.0;
+        if (pulse > 0) {
+          canvas.drawCircle(
+            c,
+            radius * (.38 + .19 * pulse),
+            Paint()
+              ..color = const Color(0xffffed92).withValues(alpha: .44 * pulse)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = radius * (.045 + .055 * pulse),
+          );
+        }
+        canvas.drawCircle(
+          c,
+          radius * (.30 + .045 * pulse),
+          Paint()
+            ..color = Color.lerp(
+              const Color(0xfff4e9d1),
+              const Color(0xffffefad),
+              pulse,
+            )!,
+        );
+        final ink = number == 6 || number == 8
+            ? const Color(0xffa74637)
+            : const Color(0xff23373c);
+        _label(
+          canvas,
+          '$number',
+          c - Offset(0, radius * .055),
+          radius * (.42 + .08 * pulse),
+          ink,
+        );
+        final pips = 6 - (7 - number).abs();
+        for (var dot = 0; dot < pips; dot++) {
+          canvas.drawCircle(
+            c + Offset((dot - (pips - 1) / 2) * radius * .075, radius * .165),
+            radius * .022,
+            Paint()..color = ink,
+          );
+        }
+      }
+    }
+    // Paint the Bandit above every hex, including its humiliation stamp.
+    {
+      final i = state.banditTile;
+      final c = g.tile(state.board.tiles[i].position);
+      final radius = g.radius;
+      if (i == state.banditTile) {
+        // Keep the production number unobscured; shame the bandit whenever
+        // the blocked number rolls or a guard stops a theft.
+        final bandit = state.board.tiles[i].productionNumber == null
+            ? c
+            : c + Offset(radius * .51, -radius * .29);
+        final progress = banditBlock.value;
+        final humiliation = humiliatedBanditTile == i && progress < 1
+            ? math.sin(progress * math.pi).abs()
+            : 0.0;
+        canvas.save();
+        canvas.translate(
+          bandit.dx +
+              math.sin(progress * math.pi * 12) * radius * .12 * humiliation,
+          bandit.dy + radius * .08 * humiliation,
+        );
+        canvas.rotate(math.sin(progress * math.pi * 7) * .24 * humiliation);
+        canvas.scale(1 + .23 * humiliation, 1 - .32 * humiliation);
+        final sprite = _tabletopArt['bandit'];
+        if (sprite != null) {
+          _paintTabletop(
+            canvas,
+            sprite,
+            _spriteBounds(sprite, Offset.zero, radius * .42),
+          );
+        } else {
+          canvas.drawCircle(
+            Offset.zero,
+            radius * .22,
+            Paint()..color = const Color(0xff262d37),
+          );
+          _label(canvas, 'B', Offset.zero, radius * .22, Colors.white);
+        }
+        canvas.restore();
+        if (humiliation > .03) {
+          canvas.drawCircle(
+            bandit,
+            radius * (.25 + humiliation * .18),
+            Paint()
+              ..color = const Color(0xffff6565).withValues(alpha: humiliation)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 3.5,
+          );
+          final stamp = Rect.fromCenter(
+            center:
+                bandit +
+                Offset(-radius * .20, -radius * (.34 + .08 * humiliation)),
+            width: radius * 1.22,
+            height: radius * .37,
+          );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(stamp, const Radius.circular(6)),
+            Paint()
+              ..color = const Color(0xff9a292c)
+                  .withValues(alpha: .95 * humiliation),
+          );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(stamp, const Radius.circular(6)),
+            Paint()
+              ..color = const Color(0xffffefbf).withValues(alpha: humiliation)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.5,
+          );
+          _label(
+            canvas,
+            'NOPE!',
+            stamp.center,
+            radius * .27,
+            Colors.white.withValues(alpha: humiliation),
+          );
+        }
+      }
+    }
+    // Only preview the edge under the pointer; previews are not built roads.
+    final legalRoads = showTargets && hoveredRoad != null
+        ? <int>{hoveredRoad!}
+        : <int>{};
+    for (final e in state.topology.edges) {
+      final owner = state.roads[e.id];
+      if (owner == null && !legalRoads.contains(e.id)) continue;
+      final reversed = e.id == animatedRoad && animatedRoadStart == e.b;
+      final a = g.vertex(state.topology.vertices[reversed ? e.b : e.a]);
+      final b = g.vertex(state.topology.vertices[reversed ? e.a : e.b]);
+      if (owner == null) {
+        // A dotted, translucent candidate can never be mistaken for a built road.
+        final delta = b - a;
+        final length = delta.distance;
+        for (var d = 3.0; d < length - 2; d += 12) {
+          canvas.drawCircle(
+            a + delta * (d / length),
+            2.8,
+            Paint()..color = const Color(0xffb3ffe5).withValues(alpha: .72),
+          );
+        }
+        final midpoint = (a + b) / 2;
+        canvas.drawCircle(
+          midpoint,
+          9,
+          Paint()..color = const Color(0xff142e35).withValues(alpha: .9),
+        );
+        canvas.drawCircle(
+          midpoint,
+          9,
+          Paint()
+            ..color = const Color(0xffb3ffe5)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5,
+        );
+        _label(canvas, '+', midpoint, 10, const Color(0xffb3ffe5));
+        continue;
+      }
+      final building = e.id == animatedRoad && roadReveal.value < 1;
+      final tip = building ? Offset.lerp(a, b, roadReveal.value)! : b;
+      // A single ownership stripe reads more clearly than a patterned
+      // cobblestone sprite, especially when several routes meet.
+      canvas.drawLine(
+        a,
+        tip,
+        Paint()
+          ..color = const Color(0xff1b2834)
+          ..strokeWidth = 9
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawLine(
+        a,
+        tip,
+        Paint()
+          ..color = seatColors[owner]
+          ..strokeWidth = 5
+          ..strokeCap = StrokeCap.round,
+      );
+      if (building) {
+        canvas.drawCircle(
+          tip,
+          3.5 + 3 * (1 - roadReveal.value),
+          Paint()..color = const Color(0xffffe6a5),
+        );
+      }
+    }
+    // Reveal the awarded continuous route in sequence, without game events.
+    if (roadCelebration.value > 0 && roadCelebration.value < .80) {
+      final route = highlightedRoads;
+      for (var index = 0; index < route.length; index++) {
+        final edge = state.topology.edges[route[index]];
+        final a = g.vertex(state.topology.vertices[edge.a]);
+        final b = g.vertex(state.topology.vertices[edge.b]);
+        final progress = ((roadCelebration.value * 1.8 * route.length) - index)
+            .clamp(0.0, 1.0);
+        if (progress <= 0) continue;
+        canvas.drawLine(
+          a,
+          Offset.lerp(a, b, progress)!,
+          Paint()
+            ..color = const Color(0xffffe8a7).withValues(alpha: .75)
+            ..strokeWidth = 9
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+    if (roadBreak.value > 0 && roadBreak.value < 1 && roadBreakVertex != null) {
+      final t = roadBreak.value;
+      final paint = Paint()
+        ..color = const Color(0xffff554e).withValues(alpha: (1 - t) * .9)
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round;
+      for (final id in brokenRoads) {
+        final edge = state.topology.edges[id];
+        final a = g.vertex(state.topology.vertices[edge.a]);
+        final b = g.vertex(state.topology.vertices[edge.b]);
+        final drift = Offset(0, 18 * t * t);
+        canvas.drawLine(a + drift, Offset.lerp(a, b, .42)! + drift, paint);
+        canvas.drawLine(Offset.lerp(a, b, .58)! + drift, b + drift, paint);
+      }
+      final c = g.vertex(state.topology.vertices[roadBreakVertex!]);
+      final radius = 12 + 22 * t;
+      canvas.drawCircle(
+        c,
+        radius,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3,
+      );
+      canvas.drawLine(c + const Offset(-8, -14), c + const Offset(3, 0), paint);
+      canvas.drawLine(c + const Offset(3, 0), c + const Offset(-3, 4), paint);
+      canvas.drawLine(c + const Offset(-3, 4), c + const Offset(8, 14), paint);
+    }
+    final legal = <int>{
+      ...switch (mode) {
+        _Move.inspect => {
+          ...MatchEngine.legalVertices(state),
+          ...MatchEngine.legalUpgrades(state),
+          for (var v = 0; v < state.topology.vertices.length; v++)
+            if (MatchEngine.legalRecruit(state, v)) v,
+        },
+        _Move.village => MatchEngine.legalVertices(state).toSet(),
+        _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
+        _Move.fortify => {
+          for (final v in state.sites.keys)
+            if (MatchEngine.legalFort(state, v)) v,
+        },
+        _Move.recruit => {
+          for (var v = 0; v < state.topology.vertices.length; v++)
+            if (MatchEngine.legalRecruit(state, v)) v,
+        },
+        _Move.activate => {
+          for (final v in state.guards.keys)
+            if (MatchEngine.legalActivate(state, v)) v,
+        },
+        _Move.promote => {
+          for (final v in state.guards.keys)
+            if (MatchEngine.legalPromote(state, v)) v,
+        },
+        _Move.guardMove =>
+          selectedGuard == null
+              ? {
+                  for (final v in state.guards.keys)
+                    if (state.guards[v]!.owner == state.active &&
+                        state.guards[v]!.active &&
+                        state.guards[v]!.actedTurn != state.turnSerial &&
+                        MatchEngine.legalGuardDestinations(state, v).isNotEmpty)
+                      v,
+                }
+              : MatchEngine.legalGuardDestinations(
+                  state,
+                  selectedGuard!,
+                ).toSet(),
+        _ => <int>{},
+      },
+    };
+    // Every junction is legal at the start of a match. Use restrained
+    // markers so that dozens of bright dots do not overpower the hexes.
+    final setupVillage = state.phase == MatchPhase.setupVillage;
+    for (final v in state.topology.vertices) {
+      final c = g.vertex(v);
+      if (showTargets && legal.contains(v.id)) {
+        canvas.drawCircle(
+          c,
+          math.max(setupVillage ? 4 : 5, g.radius * (setupVillage ? .12 : .16)),
+          Paint()
+            ..color = const Color(0xffaeffdf)
+                .withValues(alpha: setupVillage ? .12 : .20),
+        );
+        canvas.drawCircle(
+          c,
+          math.max(
+            setupVillage ? 2.6 : 3.5,
+            g.radius * (setupVillage ? .075 : .10),
+          ),
+          Paint()
+            ..color = const Color(0xfff6fff0)
+                .withValues(alpha: setupVillage ? .88 : 1),
+        );
+      }
+      final site = state.sites[v.id];
+      if (site == null) continue;
+      final sprite = _tabletopArt['${site.structure.name}${site.owner}'];
+      final bounds = _siteSpriteBounds(g, c, site);
+      if (state.fortified.contains(v.id)) {
+        final halo = bounds.inflate(10);
+        canvas.drawOval(
+          halo,
+          Paint()
+            ..shader = const RadialGradient(
+              colors: [Color(0xfffff1ae), Color(0xe6ffcb54), Color(0x00ffab26)],
+              stops: [0, .48, 1],
+            ).createShader(halo),
+        );
+      }
+      if (sprite != null) {
+        _paintTabletop(canvas, sprite, bounds);
+      } else {
+        final building = RRect.fromRectAndRadius(
+          bounds,
+          const Radius.circular(3),
+        );
+        canvas.drawRRect(building, Paint()..color = const Color(0xff20313b));
+        canvas.drawRRect(
+          building.deflate(2),
+          Paint()..color = seatColors[site.owner],
+        );
+      }
+      if (state.reaverScars.contains(v.id)) {
+        _label(
+          canvas,
+          '!',
+          c + Offset(bounds.width * .45, bounds.height * .2),
+          14,
+          const Color(0xffec6757),
+        );
+      }
+    }
+    for (final entry in state.guards.entries) {
+      final guard = entry.value;
+      final c = g.vertex(state.topology.vertices[entry.key]);
+      canvas.drawCircle(c, 9, Paint()..color = const Color(0xff182a32));
+      canvas.drawCircle(
+        c,
+        7,
+        Paint()
+          ..color = guard.active
+              ? seatColors[guard.owner]
+              : const Color(0xff879699),
+      );
+      _label(canvas, '${guard.rank.strength}', c, 11, const Color(0xff102028));
+    }
+    // Gold target rings remain visible above the pieces, without obscuring
+    // their ownership colours. Only the candidate set is painted.
+    const highlight = Color(0xffffe092);
+    for (final edgeId in cardRoadTargets) {
+      final edge = state.topology.edges[edgeId];
+      final a = g.vertex(state.topology.vertices[edge.a]);
+      final b = g.vertex(state.topology.vertices[edge.b]);
+      canvas.drawLine(
+        a,
+        b,
+        Paint()
+          ..color = highlight.withValues(alpha: .88)
+          ..strokeWidth = 8
+          ..strokeCap = StrokeCap.round,
+      );
+      canvas.drawCircle((a + b) / 2, 5, Paint()..color = Colors.white);
+    }
+    for (final vertex in cardVertexTargets) {
+      final spot = g.vertex(state.topology.vertices[vertex]);
+      canvas.drawCircle(
+        spot,
+        math.max(13, g.radius * .35),
+        Paint()
+          ..color = highlight.withValues(alpha: .95)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4,
+      );
+    }
+    for (final tile in cardTileTargets) {
+      final spot = g.tile(state.board.tiles[tile].position);
+      canvas.drawCircle(
+        spot,
+        g.radius * .61,
+        Paint()
+          ..color = highlight.withValues(alpha: .92)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5,
+      );
+    }
+    // A dock is a local feature of its own coastal edge. Keep the badge
+    // immediately offshore rather than moving it into a remote side gutter.
+    for (final dock in state.topology.docks) {
+      final a = g.vertex(state.topology.vertices[dock.edge.a]);
+      final b = g.vertex(state.topology.vertices[dock.edge.b]);
+      final tile = g.tile(state.board.tiles[dock.edge.tiles.single].position);
+      final label = TextPainter(
+        text: TextSpan(
+          text: dock.resource == null ? '3:1' : '2:1',
+          style: const TextStyle(
+            fontFamily: 'NotoSans',
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color: Color(0xffffe5b2),
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final layout = coastalDockBadge(
+        size: size,
+        a: a,
+        b: b,
+        tileCenter: tile,
+        hasResource: dock.resource != null,
+      );
+      final badge = layout.badge;
+      final gold = Paint()
+        ..color = const Color(0xffc0ac85).withValues(alpha: .7)
+        ..strokeWidth = 1.0
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(layout.shore, layout.connection, gold);
+      // Mark the actual trading edge, without covering the ownership road.
+      canvas.drawCircle(
+        layout.shore,
+        3,
+        Paint()..color = const Color(0xff182a31),
+      );
+      canvas.drawCircle(layout.shore, 1.8, gold);
+      final frame = RRect.fromRectAndRadius(badge, const Radius.circular(5));
+      canvas.drawRRect(frame, Paint()..color = const Color(0xff182a31));
+      canvas.drawRRect(
+        frame,
+        Paint()
+          ..color = const Color(0xffc7ac78).withValues(alpha: .4)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = .6,
+      );
+      if (dock.resource case final resource?) {
+        paintResourceIcon(
+          canvas,
+          Offset(badge.left + 10, badge.center.dy),
+          14,
+          resource,
+        );
+      }
+      final textCenter =
+          badge.center + Offset(dock.resource == null ? 0 : 8, 0);
+      label.paint(
+        canvas,
+        textCenter - Offset(label.width / 2, label.height / 2),
+      );
+      label.dispose();
+    }
+  }
+
+  // Geometric marks are fixed decorations for each terrain.
+  // They never read or advance the match's random event stream.
+  void _terrain(Canvas canvas, Offset c, double r, Land land, BoardGeometry g) {
+    final resource = switch (land) {
+      Land.woodland => Resource.wood,
+      Land.clayBeds => Resource.brick,
+      Land.fields => Resource.wheat,
+      Land.meadows => Resource.wool,
+      Land.ridges => Resource.ore,
+      Land.barren => null,
+    };
+    if (resource == null) return;
+    for (final side in [-1.0, 1.0]) {
+      paintResourceIcon(
+        canvas,
+        c + Offset(side * r * .60 * g.horizontalFactor, 0),
+        r * .42,
+        resource,
+      );
+    }
+  }
+
+  void _label(Canvas canvas, String value, Offset c, double size, Color color) {
+    final p = TextPainter(
+      text: TextSpan(
+        text: value,
+        style: TextStyle(
+          color: color,
+          fontSize: size,
+          fontFamily: 'NotoSans',
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
+  }
+
+  @override
+  SemanticsBuilderCallback get semanticsBuilder => (size) {
+    final g = BoardGeometry(size);
+    return [
+      for (final dock in state.topology.docks)
+        CustomPainterSemantics(
+          rect: coastalDockBadge(
+            size: size,
+            a: g.vertex(state.topology.vertices[dock.edge.a]),
+            b: g.vertex(state.topology.vertices[dock.edge.b]),
+            tileCenter: g.tile(
+              state.board.tiles[dock.edge.tiles.single].position,
+            ),
+            hasResource: dock.resource != null,
+          ).badge,
+          properties: SemanticsProperties(
+            label: '${dock.label} port',
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+    ];
+  };
+
+  @override
+  bool shouldRebuildSemantics(_Painter old) =>
+      !identical(old.state.topology, state.topology);
+
+  bool _sameTargets(Set<int> a, Set<int> b) =>
+      a.length == b.length && a.containsAll(b);
+
+  @override
+  bool shouldRepaint(_Painter old) =>
+      !identical(old.state, state) ||
+      old.devicePixelRatio != devicePixelRatio ||
+      old.mode != mode ||
+      old.showTargets != showTargets ||
+      old.hoveredRoad != hoveredRoad ||
+      !_sameTargets(old.cardRoadTargets, cardRoadTargets) ||
+      !_sameTargets(old.cardVertexTargets, cardVertexTargets) ||
+      !_sameTargets(old.cardTileTargets, cardTileTargets) ||
+      old.selectedGuard != selectedGuard ||
+      old.animatedRoad != animatedRoad ||
+      old.roadReveal != roadReveal ||
+      old.banditBlock != banditBlock ||
+      old.humiliatedBanditTile != humiliatedBanditTile;
+}
