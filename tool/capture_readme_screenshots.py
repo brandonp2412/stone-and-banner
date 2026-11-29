@@ -164,7 +164,7 @@ async def capture_profile(browser, args, replays, profile, theme):
     async def tab(label):
         # Native TabBar exposes semantic tab targets, including duplicated labels
         # from the tooltip and visible text. Do not guess tab count or coordinates.
-        target = page.get_by_role("tab", name=re.compile(rf"^{label}(?: {label})?$"))
+        target = page.get_by_role("tab", name=re.compile(rf"^{label}(?: \d+)?(?: {label})?$"))
         await target.click(timeout=15000)
         await page.mouse.move(0, 0)
         await page.wait_for_timeout(350)
