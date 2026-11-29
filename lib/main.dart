@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
+import 'ui/app_update_settings.dart';
 import 'ui/compact_layout.dart';
 import 'ui/rules_page.dart';
 
@@ -1336,7 +1337,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                                   const VerticalDivider(width: 1),
                                   Expanded(
                                     child: ListView(
-                                      children: [background, delay],
+                                      children: [
+                                        background,
+                                        delay,
+                                        const AppUpdateSettings(compact: true),
+                                      ],
                                     ),
                                   ),
                                 ],
@@ -1358,6 +1363,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                         appearance,
                         background,
                         delay,
+                        const AppUpdateSettings(compact: false),
                       ],
                     ),
             );

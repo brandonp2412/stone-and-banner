@@ -1,0 +1,15 @@
+Galaxy S25 launch-gated patch test
+
+1.0.9 (Android version code 6070) was made available on the private test feed at 13:31:04 NZDT while the home screen was visible.
+Before inviting the user to open the app, Android reported 1.0.8 (version code 6069).
+The prepared installer session 1923141887 reported mCommitted=false and mSealed=false.
+
+11-29 13:31:25.167 25847 26168 I StoneBannerUpdate: Downloaded update 6070. Waiting for app launch.
+11-29 13:31:35.451 25847 25847 I StoneBannerUpdate: Submitting update 6070 as the game opens
+
+After the user opened the game
+Play Protect became the foreground activity after the install was submitted on launch.
+    versionCode=6070 minSdk=24 targetSdk=36
+    versionName=1.0.9
+    lastUpdateTime=2026-11-29 13:31:41
+    installerPackageName=nz.stone_and_banner

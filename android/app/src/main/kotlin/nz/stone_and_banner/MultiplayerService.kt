@@ -16,6 +16,7 @@ class MultiplayerService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        UpdateJob.multiplayerActive = true
         if (Build.VERSION.SDK_INT >= 26) {
             val notifications = getSystemService(NotificationManager::class.java)
             notifications.createNotificationChannel(
@@ -49,6 +50,7 @@ class MultiplayerService : Service() {
     override fun onDestroy() {
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
+        UpdateJob.multiplayerActive = false
         super.onDestroy()
     }
 }

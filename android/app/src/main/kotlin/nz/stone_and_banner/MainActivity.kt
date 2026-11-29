@@ -9,8 +9,48 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var checkUpdateOnFocus = false
+
+    override fun onStart() {
+        super.onStart()
+        checkUpdateOnFocus = true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && checkUpdateOnFocus) {
+            checkUpdateOnFocus = false
+            UpdateJob.installOnOpen(this)
+        }
+    }
+
+    override fun onPause() {
+        UpdateJob.activityPaused(this)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        UpdateJob.schedule(this)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stone_and_banner/updates")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "status" -> result.success(UpdateJob.settings(this))
+                        "setEnabled" -> {
+                            UpdateJob.setEnabled(this, call.arguments == true)
+                            result.success(UpdateJob.settings(this))
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (error: Exception) {
+                    result.error("APP_UPDATES", error.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stone_and_banner/lan")
             .setMethodCallHandler { call, result ->
                 if (call.method != "subnets") {
