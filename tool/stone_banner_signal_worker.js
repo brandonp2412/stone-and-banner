@@ -50,7 +50,7 @@ async function friends(request, env, url) {
     const entries = await Promise.all([...new Set(ids)].map(async id => {
       try {
         const friend = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('friend:' + id));
-        const response = await friend.fetch('https://internal/friends/presence');
+        const response = await friend.fetch(new Request('https://internal/friends/presence'));
         if (!response.ok) return [id, null];
         const result = await response.json();
         return [id, typeof result.online === 'boolean' ? result.online : null];
