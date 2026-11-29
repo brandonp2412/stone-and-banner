@@ -506,66 +506,71 @@ class _HandCard extends StatelessWidget {
     final deckInk = dark
         ? Color.lerp(trackColor, const Color(0xfffff1d9), .48)!
         : gameColor(context, trackColor);
-    return Material(
-      color: Color.alphaBlend(
-        trackColor.withValues(alpha: dark ? .13 : .08),
-        colors.surfaceContainer,
-      ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: trackColor.withValues(alpha: dark ? .55 : .4)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 45,
-                height: 60,
-                child: StrategyCardArt(card: card),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      card.track.name.toUpperCase(),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: deckInk,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: .6,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      card.name,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      card.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Color.alphaBlend(
+          trackColor.withValues(alpha: dark ? .13 : .08),
+          colors.surfaceContainer,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+            color: trackColor.withValues(alpha: dark ? .55 : .4),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 45,
+                  height: 60,
+                  child: StrategyCardArt(card: card),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: colors.onSurfaceVariant,
-              ),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        card.track.name.toUpperCase(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: deckInk,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: .6,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        card.name,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        card.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right,
+                  size: 18,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

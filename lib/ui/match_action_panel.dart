@@ -147,9 +147,7 @@ extension _MatchActionPanel on _MatchViewState {
 
   Widget _waitingStatus() {
     if (!widget.online ||
-        (widget.observing &&
-            (_waitingFeedback?.isNotEmpty != true) &&
-            s.pendingDiscards.isEmpty)) {
+        ((_waitingFeedback?.isNotEmpty != true) && s.pendingDiscards.isEmpty)) {
       return const SizedBox.shrink();
     }
     return Padding(

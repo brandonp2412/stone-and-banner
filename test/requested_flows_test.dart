@@ -53,7 +53,10 @@ void main() {
       final after = MatchEngine.apply(state, const ResolveInvasion());
       expect(after.players[0].guardianHonour, 0);
       expect(after.players[1].guardianHonour, 0);
-      expect(after.lastInvasion, contains('No sole Guard leader'));
+      expect(after.players[0].cards, hasLength(1));
+      expect(after.players[1].cards, hasLength(1));
+      expect(after.players[2].cards, isEmpty);
+      expect(after.lastInvasion, contains('tying for first'));
     },
   );
 
@@ -76,7 +79,7 @@ void main() {
           ProposeTrade(
             1,
             accept ? Resource.ore : Resource.coin,
-            1,
+            accept ? 3 : 1,
             accept ? Resource.coin : Resource.ore,
             1,
           ),

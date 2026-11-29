@@ -101,7 +101,7 @@ void main() {
   }
 
   testWidgets('portrait scrolls player cards horizontally', (tester) async {
-    await showMobileMatch(tester, const Size(393, 852));
+    await showMobileMatch(tester, const Size(393, 650));
     final first = tester.getRect(find.byKey(const ValueKey('player-tile-0')));
     final second = tester.getRect(find.byKey(const ValueKey('player-tile-1')));
     final third = tester.getRect(find.byKey(const ValueKey('player-tile-2')));

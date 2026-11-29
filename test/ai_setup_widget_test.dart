@@ -184,27 +184,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Learn the rules'));
     await tester.pumpAndSettle();
-    expect(find.text('The essentials'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Glossary'),
-      160,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.ensureVisible(find.text('Glossary'));
+    expect(find.text('Setup and turn order'), findsOneWidget);
+    await tester.tap(find.text('Setup and turn order'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Glossary'));
+    expect(find.text('Your first two placements'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'ore aid');
     await tester.pumpAndSettle();
-    expect(find.text('Basic goods'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Advanced play'),
-      -160,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.ensureVisible(find.text('Advanced play'));
+    expect(find.text('Pledging emergency aid'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Advanced play'));
-    await tester.pumpAndSettle();
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Setup and turn order'), findsOneWidget);
     await tester.tap(find.byTooltip('Back to Home').first);
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);

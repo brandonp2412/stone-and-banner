@@ -101,10 +101,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cards'));
     await tester.pumpAndSettle();
-    final card = find.widgetWithText(OutlinedButton, 'Forecast');
+    final card = find.widgetWithText(InkWell, 'Forecast');
     expect(card, findsOneWidget);
     final node = tester.getSemantics(card);
     expect(node.label, contains('Forecast'));
+    expect(node.getSemanticsData().flagsCollection.isButton, isTrue);
     expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
     expect(
       find.descendant(of: card, matching: find.byType(IconButton)),

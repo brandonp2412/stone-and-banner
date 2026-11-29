@@ -270,7 +270,7 @@ void main() {
         await tester.tap(find.text('Cards').last);
         await tester.pumpAndSettle();
         await golden(tester, 'held_card');
-        await tester.tap(find.byTooltip('Card details and discard'));
+        await tester.tap(find.text('Forecast'));
         await tester.pumpAndSettle();
         await golden(tester, 'card_detail');
         await tester.runAsync(loadTabletopArt);

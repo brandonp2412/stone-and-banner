@@ -42,8 +42,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Learn the rules'));
       await tester.pumpAndSettle();
-      expect(find.text('The essentials'), findsOneWidget);
-      expect(find.text('Advanced play'), findsOneWidget);
+      expect(find.text('Setup and turn order').hitTestable(), findsOneWidget);
+      expect(find.byType(TextField).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byTooltip('Back to Home').first);
       await tester.pumpAndSettle();
