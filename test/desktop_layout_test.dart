@@ -27,15 +27,15 @@ void main() {
     ]) {
       expect(find.text(label).hitTestable(), findsOneWidget);
     }
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byKey(const ValueKey('stone-setup-page'))).width,
       1100,
     );
-    await tester.tap(find.text('Start match'));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("I'm ready"));
+    await tester.tap(find.byKey(const ValueKey('match-ready')));
     await tester.pumpAndSettle();
     expect(
       tester.getSize(find.byKey(const ValueKey('realm-map'))).width,

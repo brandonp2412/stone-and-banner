@@ -115,6 +115,13 @@ class StrategyHand extends StatelessWidget {
     // Large trade/raid choice sets are split into one decision per screen.
     // Only a confirmed option is sent to the deterministic reducer.
     final groups = <String, List<PlayStrategyCard>>{};
+    String groupId(PlayStrategyCard option) => card.power == CardPower.seizeGood
+        ? 'player-${option.target}'
+        : 'give-${option.give!.name}';
+    String groupTitle(PlayStrategyCard option) =>
+        card.power == CardPower.seizeGood
+        ? 'Player ${state.players[option.target!].id}'
+        : 'Give ${card.power == CardPower.leverageSwap ? 2 : 1} ${option.give!.displayName}';
     final grouped = {
       CardPower.swap,
       CardPower.portSwap,
@@ -123,10 +130,7 @@ class StrategyHand extends StatelessWidget {
     }.contains(card.power);
     if (grouped) {
       for (final option in options) {
-        final title = card.power == CardPower.seizeGood
-            ? 'Player ${state.players[option.target!].id}'
-            : 'Give ${card.power == CardPower.leverageSwap ? 2 : 1} ${option.give!.displayName}';
-        groups.putIfAbsent(title, () => []).add(option);
+        groups.putIfAbsent(groupId(option), () => []).add(option);
       }
     }
     String? selectedGroup;
@@ -190,7 +194,10 @@ class StrategyHand extends StatelessWidget {
                     selectedOption = null;
                   }),
                   icon: const Icon(Icons.arrow_back, size: 18),
-                  label: ResourceLabel(selectedGroup!, showNames: true),
+                  label: ResourceLabel(
+                    groupTitle(groups[selectedGroup]!.first),
+                    showNames: true,
+                  ),
                 ),
               if (options.isNotEmpty)
                 Expanded(
@@ -208,13 +215,17 @@ class StrategyHand extends StatelessWidget {
                                   textAlign: TextAlign.center,
                                 ),
                                 const SizedBox(height: 12),
-                                FilledButton.icon(
-                                  onPressed: () {
-                                    Navigator.pop(sheetContext);
-                                    onChooseOnMap!(card, options);
-                                  },
-                                  icon: const Icon(Icons.place_outlined),
-                                  label: const Text('Choose on map'),
+                                Semantics(
+                                  identifier: 'card-choose-map',
+                                  child: FilledButton.icon(
+                                    key: ValueKey('card-choose-map'),
+                                    onPressed: () {
+                                      Navigator.pop(sheetContext);
+                                      onChooseOnMap!(card, options);
+                                    },
+                                    icon: const Icon(Icons.place_outlined),
+                                    label: const Text('Choose on map'),
+                                  ),
                                 ),
                               ],
                             ),
@@ -225,8 +236,9 @@ class StrategyHand extends StatelessWidget {
                           children: [
                             for (final entry in groups.entries)
                               ListTile(
+                                key: ValueKey('card-group-${entry.key}'),
                                 title: ResourceLabel(
-                                  entry.key,
+                                  groupTitle(entry.value.first),
                                   showNames: true,
                                 ),
                                 trailing: const Icon(Icons.chevron_right),
@@ -238,11 +250,15 @@ class StrategyHand extends StatelessWidget {
                           ],
                         )
                       : ListView.builder(
+                          key: const ValueKey('card-options-list'),
                           itemCount: visible.length,
                           itemBuilder: (_, i) {
                             final option = visible[i];
                             final selected = identical(selectedOption, option);
                             return ListTile(
+                              key: ValueKey(
+                                'card-option-${option.vertex ?? '-'}-${option.tile ?? '-'}-${option.target ?? '-'}-${option.give?.name ?? '-'}-${option.receive?.name ?? '-'}',
+                              ),
                               selected: selected,
                               leading: Icon(
                                 selected
@@ -265,50 +281,60 @@ class StrategyHand extends StatelessWidget {
                   alignment: WrapAlignment.end,
                   spacing: 8,
                   children: [
-                    TextButton.icon(
-                      onPressed: !_canAct
-                          ? null
-                          : () async {
-                              final confirmed = await showDialog<bool>(
-                                context: sheetContext,
-                                builder: (dialogContext) => CompactAlertDialog(
-                                  title: const Text('Discard this card?'),
-                                  content: Text(
-                                    '${card.name} will leave your hand without using its effect.',
+                    Semantics(
+                      identifier: 'card-discard',
+                      child: TextButton.icon(
+                        key: ValueKey('card-discard'),
+                        onPressed: !_canAct
+                            ? null
+                            : () async {
+                                final confirmed = await showDialog<bool>(
+                                  context: sheetContext,
+                                  builder: (dialogContext) => CompactAlertDialog(
+                                    title: const Text('Discard this card?'),
+                                    content: Text(
+                                      '${card.name} will leave your hand without using its effect.',
+                                    ),
+                                    actions: [
+                                      TextButton(
+                                        key: ValueKey('card-keep'),
+                                        onPressed: () =>
+                                            Navigator.pop(dialogContext, false),
+                                        child: const Text('Keep card'),
+                                      ),
+                                      FilledButton(
+                                        key: ValueKey('card-confirm-discard'),
+                                        onPressed: () =>
+                                            Navigator.pop(dialogContext, true),
+                                        child: const Text('Discard'),
+                                      ),
+                                    ],
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(dialogContext, false),
-                                      child: const Text('Keep card'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(dialogContext, true),
-                                      child: const Text('Discard'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              if (confirmed == true && sheetContext.mounted) {
-                                Navigator.pop(sheetContext);
-                                onEvent(DiscardStrategyCard(handIndex));
-                              }
-                            },
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Discard this card'),
+                                );
+                                if (confirmed == true && sheetContext.mounted) {
+                                  Navigator.pop(sheetContext);
+                                  onEvent(DiscardStrategyCard(handIndex));
+                                }
+                              },
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Discard this card'),
+                      ),
                     ),
                     if (options.isEmpty || !boardTargeted)
-                      FilledButton.icon(
-                        onPressed: selectedOption == null
-                            ? null
-                            : () {
-                                final confirmed = selectedOption!;
-                                Navigator.pop(sheetContext);
-                                onEvent(confirmed);
-                              },
-                        icon: const Icon(Icons.check),
-                        label: const Text('Play selected card'),
+                      Semantics(
+                        identifier: 'card-play',
+                        child: FilledButton.icon(
+                          key: ValueKey('card-play'),
+                          onPressed: selectedOption == null
+                              ? null
+                              : () {
+                                  final confirmed = selectedOption!;
+                                  Navigator.pop(sheetContext);
+                                  onEvent(confirmed);
+                                },
+                          icon: const Icon(Icons.check),
+                          label: const Text('Play selected card'),
+                        ),
                       ),
                   ],
                 ),
@@ -365,6 +391,7 @@ class StrategyHand extends StatelessWidget {
                           ),
                         ),
                         IconButton(
+                          key: ValueKey('card-close'),
                           tooltip: 'Close card',
                           onPressed: () => Navigator.pop(sheetContext),
                           icon: const Icon(Icons.close),
@@ -421,9 +448,13 @@ class StrategyHand extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'Strategy hand',
-                  style: theme.textTheme.titleMedium,
+                child: Semantics(
+                  identifier: 'strategy-hand',
+                  child: Text(
+                    'Strategy hand',
+                    key: const ValueKey('strategy-hand'),
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
               ),
               Text(
@@ -470,6 +501,7 @@ class StrategyHand extends StatelessWidget {
                   if (onOpenRealm != null) ...[
                     const SizedBox(height: 10),
                     FilledButton.tonal(
+                      key: ValueKey('card-open-realm'),
                       onPressed: onOpenRealm,
                       child: const Text('Develop'),
                     ),
@@ -481,6 +513,7 @@ class StrategyHand extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: _HandCard(
+                key: ValueKey('hand-card-${held.definition.id}-$index'),
                 card: held.definition,
                 onTap: () => _showCard(context, index, forceDetails: true),
               ),
@@ -492,7 +525,7 @@ class StrategyHand extends StatelessWidget {
 }
 
 class _HandCard extends StatelessWidget {
-  const _HandCard({required this.card, required this.onTap});
+  const _HandCard({super.key, required this.card, required this.onTap});
 
   final StrategyCard card;
   final VoidCallback onTap;

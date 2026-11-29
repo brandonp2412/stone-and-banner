@@ -37,7 +37,7 @@ void main() {
       if (cancelByTap) {
         await tester.tapAt(const Offset(1, 1));
       } else {
-        await tester.tap(find.text('Cancel'));
+        await tester.tap(find.byKey(const ValueKey('board-dialog-cancel')));
       }
       await tester.pumpAndSettle();
       expect(find.text('Bandit · choose who to rob'), findsNothing);
@@ -45,7 +45,7 @@ void main() {
     }
     await tester.tapAt(point);
     await tester.pumpAndSettle();
-    final victim = find.widgetWithText(FilledButton, state.players[1].id);
+    final victim = find.byKey(const ValueKey('bandit-victim-1'));
     final button = tester.widget<FilledButton>(victim);
     expect(button.style?.backgroundColor?.resolve({}), seatColors[1]);
     await tester.tap(victim);
@@ -80,10 +80,10 @@ void main() {
       await display(tester, const Size(844, 390), tableWithSupplies());
       await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Trade'));
+      await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
-      await tester.tap(find.text('Player trade'));
+      await tester.tap(find.byKey(const ValueKey('create-player-offer')));
       await tester.pumpAndSettle();
       final giveWood = find.byKey(const ValueKey('trade-give-wood'));
       final getWheat = find.byKey(const ValueKey('trade-get-wheat'));

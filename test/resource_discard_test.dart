@@ -178,7 +178,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final confirm = find.widgetWithText(FilledButton, 'Discard 4 resources');
+    final confirm = find.byKey(const ValueKey('discard-confirm'));
     expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     for (var i = 0; i < 4; i++) {
       await tester.tap(
@@ -245,7 +245,7 @@ void main() {
       );
       await tester.pump();
     }
-    await tester.tap(find.widgetWithText(FilledButton, 'Discard 4 resources'));
+    await tester.tap(find.byKey(const ValueKey('discard-confirm')));
     await tester.pumpAndSettle();
     state = MatchEngine.apply(state, events.removeLast());
     await tester.pumpWidget(screen());

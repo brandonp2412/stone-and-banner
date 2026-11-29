@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/emotes.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:stone_and_banner/ui/match_activity.dart';
@@ -131,7 +132,7 @@ void main() {
         }
         var serial = 0;
         final toast = find.byKey(const ValueKey('match-activity-notice'));
-        for (final emoji in ['😄', '😤', '😏', '👏', '🤝', '👋']) {
+        for (final emoji in gameEmotes) {
           await tester.pumpWidget(screen(++serial, emoji: emoji));
           await tester.pump(const Duration(milliseconds: 450));
           expect(
@@ -187,8 +188,12 @@ void main() {
     );
   }
 
-  for (final size in [const Size(640, 320), const Size(844, 390)]) {
-    testWidgets('landscape emotes fit without borders at $size', (
+  for (final size in [
+    const Size(640, 320),
+    const Size(844, 390),
+    const Size(390, 844),
+  ]) {
+    testWidgets('mobile emotes use the same central toast at $size', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -213,35 +218,38 @@ void main() {
       );
       await tester.runAsync(loadTabletopArt);
       await tester.pumpWidget(screen(0, null));
-      final slot = find.byKey(const ValueKey('player-emote-1'));
-      final tile = find.byKey(const ValueKey('player-tile-1'));
-      final shield = find
-          .descendant(of: tile, matching: find.byType(Icon))
-          .first;
+      final toast = find.byKey(const ValueKey('match-activity-notice'));
+      final slot = find.byKey(const ValueKey('top-reaction-toast'));
+      for (var i = 0; i < state.players.length; i++) {
+        expect(find.byKey(ValueKey('player-emote-$i')), findsNothing);
+        expect(find.byKey(ValueKey('activity-seat-$i')), findsNothing);
+      }
       var serial = 0;
-      for (final emoji in ['😄', '😤', '😏', '👏', '🤝', '👋']) {
+      for (final emoji in gameEmotes) {
         await tester.pumpWidget(screen(++serial, emoji));
-        await tester.pump(const Duration(milliseconds: 250));
-        final icon = find.descendant(
-          of: slot,
-          matching: find.byWidgetPredicate(
-            (widget) => widget is GameEmoteIcon && widget.emoji == emoji,
-          ),
-        );
-        expect(icon, findsOneWidget);
-        final fitted = find
-            .ancestor(of: icon, matching: find.byType(FittedBox))
-            .first;
-        final rect = tester.getRect(fitted);
-        final bounds = tester.getRect(tile);
-        expect(rect.top, greaterThanOrEqualTo(bounds.top));
-        expect(rect.bottom, lessThanOrEqualTo(bounds.bottom));
-        expect(rect.overlaps(tester.getRect(shield)), isFalse);
+        await tester.pump(const Duration(milliseconds: 700));
         expect(
-          find.descendant(of: slot, matching: find.byType(DecoratedBox)),
-          findsNothing,
+          find.descendant(
+            of: toast,
+            matching: find.byWidgetPredicate(
+              (w) => w is GameEmoteIcon && w.emoji == emoji,
+            ),
+          ),
+          findsOneWidget,
         );
-        expect(tester.widget<FittedBox>(fitted).fit, BoxFit.scaleDown);
+        expect(
+          tester.getCenter(toast).dx,
+          closeTo(tester.getCenter(slot).dx, 1),
+        );
+        expect(tester.getCenter(toast).dx, closeTo(size.width / 2, 1));
+        expect(
+          tester
+              .getRect(toast)
+              .overlaps(
+                tester.getRect(find.byKey(const ValueKey('player-tile-1'))),
+              ),
+          isFalse,
+        );
         expect(tester.takeException(), isNull);
       }
       await tester.pumpWidget(const SizedBox.shrink());

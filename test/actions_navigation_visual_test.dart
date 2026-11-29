@@ -51,7 +51,7 @@ void main() {
       matchesGoldenFile('goldens/actions_gameplay.png'),
     );
     expect(find.text('Fortify'), findsOneWidget);
-    await tester.tap(find.text('Trade'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     expect(find.text('Bank exchange'), findsNothing);
     expect(find.byType(Dialog), findsNothing);
@@ -61,18 +61,18 @@ void main() {
     );
     expect(find.text('Road'), findsNothing);
     expect(find.text('Player trade'), findsOneWidget);
-    await tester.tap(find.text('Bank trade'));
+    await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
-    await tester.tap(find.byTooltip('Close trade'));
+    await tester.tap(find.byKey(const ValueKey('trade-close')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cards'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     expect(find.text('Player trade'), findsNothing);
-    await tester.tap(find.text('Realm'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
-      find.text('Town Developments'),
+      find.byKey(const ValueKey('realm-developments')),
       100,
       scrollable: find.descendant(
         of: find.byKey(const ValueKey('mobile-action-hub')),
@@ -100,13 +100,13 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trade'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('Player trade'), findsOneWidget);
     expect(find.text('Bank trade'), findsOneWidget);
-    await tester.ensureVisible(find.text('Bank trade'));
-    await tester.tap(find.text('Bank trade'));
+    await tester.ensureVisible(find.byKey(const ValueKey('create-bank-trade')));
+    await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -136,17 +136,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(ResourceIcon).first);
+      await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsOneWidget);
       expect(find.text('Player'), findsWidgets);
       expect(find.text('Bank'), findsOneWidget);
       expect(find.text('Bank exchange'), findsOneWidget);
       expect(find.byType(ResourceIcon), findsWidgets);
-      await tester.tap(find.text('Player').first);
+      await tester.tap(find.byKey(const ValueKey('trade-kind-player')));
       await tester.pumpAndSettle();
       expect(find.text('Standing offer'), findsOneWidget);
-      await tester.tap(find.text('Bank'));
+      await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
       await tester.pumpAndSettle();
       expect(find.text('Bank exchange'), findsOneWidget);
       expect(find.byType(Dialog), findsOneWidget);

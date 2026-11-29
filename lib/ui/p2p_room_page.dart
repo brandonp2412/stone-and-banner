@@ -8,6 +8,7 @@ import 'bot_difficulty_picker.dart';
 import 'package:flutter/material.dart';
 
 import 'game_notice.dart';
+import 'lobby_join_feedback.dart';
 
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +48,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void _updateView(VoidCallback update) => setState(update);
 
   late final P2pRoom room;
+  final _joinFeedback = LobbyJoinFeedback();
   final name = TextEditingController(text: 'Host');
   final answerField = TextEditingController();
   final inviteField = TextEditingController();
@@ -300,6 +302,18 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   void _refresh() {
     if (!mounted) return;
+    final joined = _joinFeedback.update(
+      players: room.players,
+      connected: room.connectedPlayers,
+      ownSeat: room.seat,
+      botSeats: room.botSeats,
+      inLobby: room.roomId != null && !room.started,
+    );
+    if (joined.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !room.started) _joinFeedback.announce(joined);
+      });
+    }
     _syncBackgroundService();
     _syncBrowserBack();
     widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;
@@ -355,13 +369,21 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         title: const Text('Leave multiplayer?'),
         content: Text(_leaveMessage),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Stay in room'),
+          Semantics(
+            identifier: 'p2p-stay',
+            child: TextButton(
+              key: ValueKey('p2p-stay'),
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Stay in room'),
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Leave room'),
+          Semantics(
+            identifier: 'p2p-confirm-leave',
+            child: FilledButton(
+              key: ValueKey('p2p-confirm-leave'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Leave room'),
+            ),
           ),
         ],
       ),
@@ -397,6 +419,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _joinFeedback.dispose();
     WidgetsBinding.instance.removeObserver(this);
     room.removeListener(_refresh);
     if (_browserBackProtected) P2pTransport.setRoomBackHandler(null);
@@ -457,13 +480,17 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     }
   }
 
-  Widget _copyDiagnosticsButton() => OutlinedButton.icon(
-    onPressed: _copyingDiagnostics ? null : _copyDiagnostics,
-    icon: const Icon(Icons.content_copy, size: 18),
-    label: Text(
-      _copyingDiagnostics
-          ? 'Collecting diagnostics…'
-          : 'Copy connection diagnostics',
+  Widget _copyDiagnosticsButton() => Semantics(
+    identifier: 'p2p-copy-diagnostics',
+    child: OutlinedButton.icon(
+      key: ValueKey('p2p-copy-diagnostics'),
+      onPressed: _copyingDiagnostics ? null : _copyDiagnostics,
+      icon: const Icon(Icons.content_copy, size: 18),
+      label: Text(
+        _copyingDiagnostics
+            ? 'Collecting diagnostics…'
+            : 'Copy connection diagnostics',
+      ),
     ),
   );
 
@@ -525,7 +552,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
             ? AppBar(
                 leading: widget.onExitToHome == null
                     ? null
-                    : BackButton(onPressed: _requestLeave),
+                    : Semantics(
+                        identifier: 'p2p-back',
+                        child: BackButton(
+                          key: const ValueKey('p2p-back'),
+                          onPressed: _requestLeave,
+                        ),
+                      ),
                 title: Text(kIsWeb ? 'Multiplayer' : 'P2P multiplayer'),
               )
             : null,
@@ -536,10 +569,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                     room.message != null ||
                     (game == null && room.seat != null && !room.connected)))
               MaterialBanner(
-                content: Text(
-                  parseError ??
-                      room.message ??
-                      'Reconnecting to your multiplayer room…',
+                content: Semantics(
+                  identifier: 'p2p-status-banner',
+                  child: Text(
+                    parseError ??
+                        room.message ??
+                        'Reconnecting to your multiplayer room…',
+                  ),
                 ),
                 actions: [
                   if (room.roomId != null && room.canReconnectGuest)
@@ -547,10 +583,14 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       onPressed: room.reconnectGuest,
                       child: const Text('Reconnect'),
                     ),
-                  TextButton.icon(
-                    onPressed: _copyingDiagnostics ? null : _copyDiagnostics,
-                    icon: const Icon(Icons.copy),
-                    label: const Text('Copy diagnostics'),
+                  Semantics(
+                    identifier: 'p2p-error-diagnostics',
+                    child: TextButton.icon(
+                      key: ValueKey('p2p-error-diagnostics'),
+                      onPressed: _copyingDiagnostics ? null : _copyDiagnostics,
+                      icon: const Icon(Icons.copy),
+                      label: const Text('Copy diagnostics'),
+                    ),
                   ),
                   TextButton(
                     onPressed: () => setState(() {
@@ -565,7 +605,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
               child: game == null
                   ? room.roomId == null
                         ? _setup()
-                        : _lobby()
+                        : _joinFeedback.overlay(_lobby())
                   : Stack(
                       children: [
                         MatchView(
@@ -613,20 +653,34 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                                       title: const Text('Leave multiplayer?'),
                                       content: Text(_leaveMessage),
                                       actions: [
-                                        TextButton(
-                                          onPressed: () => setState(
-                                            () => _inlineLeavePrompt = false,
+                                        Semantics(
+                                          identifier: 'p2p-stay',
+                                          child: TextButton(
+                                            key: ValueKey('p2p-stay'),
+                                            onPressed: () => setState(
+                                              () => _inlineLeavePrompt = false,
+                                            ),
+                                            child: const Text('Stay in room'),
                                           ),
-                                          child: const Text('Stay in room'),
                                         ),
-                                        FilledButton(
-                                          onPressed: _confirmLeave,
-                                          child: const Text('Leave room'),
+                                        Semantics(
+                                          identifier: 'p2p-confirm-leave',
+                                          child: FilledButton(
+                                            key: ValueKey('p2p-confirm-leave'),
+                                            onPressed: _confirmLeave,
+                                            child: const Text('Leave room'),
+                                          ),
                                         ),
                                       ],
                                     )
                                   : CompactAlertDialog(
-                                      title: const Text('Player disconnected'),
+                                      title: Semantics(
+                                        identifier: 'p2p-disconnected',
+                                        child: const Text(
+                                          'Player disconnected',
+                                          key: ValueKey('p2p-disconnected'),
+                                        ),
+                                      ),
                                       content: Text(
                                         multiplayerPauseMessage(
                                           connected: room.connected,
@@ -636,9 +690,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                                         ),
                                       ),
                                       actions: [
-                                        TextButton(
-                                          onPressed: _requestLeave,
-                                          child: const Text('Leave room'),
+                                        Semantics(
+                                          identifier: 'p2p-request-leave',
+                                          child: TextButton(
+                                            key: ValueKey('p2p-request-leave'),
+                                            onPressed: _requestLeave,
+                                            child: const Text('Leave room'),
+                                          ),
                                         ),
                                         if (room.isHost &&
                                             room.roomLink != null)
@@ -663,12 +721,20 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                                             onPressed: room.reconnectGuest,
                                             child: const Text('Reconnect'),
                                           ),
-                                        FilledButton.icon(
-                                          onPressed: _copyingDiagnostics
-                                              ? null
-                                              : _copyDiagnostics,
-                                          icon: const Icon(Icons.copy),
-                                          label: const Text('Copy diagnostics'),
+                                        Semantics(
+                                          identifier: 'p2p-error-diagnostics',
+                                          child: FilledButton.icon(
+                                            key: ValueKey(
+                                              'p2p-error-diagnostics',
+                                            ),
+                                            onPressed: _copyingDiagnostics
+                                                ? null
+                                                : _copyDiagnostics,
+                                            icon: const Icon(Icons.copy),
+                                            label: const Text(
+                                              'Copy diagnostics',
+                                            ),
+                                          ),
                                         ),
                                       ],
                                     ),

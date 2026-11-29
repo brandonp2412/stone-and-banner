@@ -179,7 +179,7 @@ void main() {
         image.dispose();
       });
     }
-    await tester.tap(find.byTooltip('Export all matches'));
+    await tester.tap(find.byKey(const ValueKey('export-all-history')));
     await tester.pumpAndSettle();
     expect(picker.name, endsWith('.json'));
     final data = jsonDecode(utf8.decode(picker.data!)) as Map;

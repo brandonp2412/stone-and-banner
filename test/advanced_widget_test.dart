@@ -67,7 +67,7 @@ void main() {
       findsNothing,
     );
     await show(ready);
-    await tester.tap(find.text('Realm'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     await show(ready.copyWith(phase: MatchPhase.roll));
     expect(find.text('Town Developments'), findsOneWidget);
@@ -94,22 +94,30 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Town Developments');
+    await scrollToAction(tester, 'realm-developments');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Town Developments'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('realm-developments')),
+    );
     expect(find.text('Town Developments'), findsOneWidget);
-    await tester.ensureVisible(find.text('Town Developments'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('realm-developments')),
+    );
     await tester.pumpAndSettle();
     expect(find.textContaining('Scriptorium'), findsOneWidget);
     expect(
       find.textContaining('produce 1 paper in place of 1 wood'),
       findsOneWidget,
     );
-    await tester.ensureVisible(find.text('Develop innovation'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('develop-innovation')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Develop innovation').hitTestable());
+    await tester.tap(
+      find.byKey(const ValueKey('develop-innovation')).hitTestable(),
+    );
     await tester.pumpAndSettle();
     expect(s.current.level(StrategyDeck.innovation), 1);
     expect(find.text('Build roads for 1 wood each.'), findsOneWidget);
@@ -119,15 +127,11 @@ void main() {
         if (MatchEngine.legalRecruit(s, v)) v,
     ].first;
 
-    await scrollToAction(tester, 'Road');
+    await scrollToAction(tester, 'build-road');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Recruit Guard'),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('build-recruit')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Recruit Guard'));
+    await tester.tap(find.byKey(const ValueKey('build-recruit')));
     await tester.pumpAndSettle();
     final board = find.byKey(const ValueKey('realm-map'));
     // The map stays visible while the action panel scrolls.
@@ -158,7 +162,7 @@ void main() {
         ),
       ),
     );
-    await tester.ensureVisible(find.text('Resolve'));
+    await tester.ensureVisible(find.byKey(const ValueKey('turn-invasion')));
     await tester.pumpAndSettle();
     expect(
       find.text(
@@ -166,7 +170,7 @@ void main() {
       ),
       findsWidgets,
     );
-    await tester.tap(find.text('Resolve'));
+    await tester.tap(find.byKey(const ValueKey('turn-invasion')));
     await tester.pumpAndSettle();
     expect(s.phase, MatchPhase.roll);
     expect(find.text('Roll'), findsOneWidget);

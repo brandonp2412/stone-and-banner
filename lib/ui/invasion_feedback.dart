@@ -29,6 +29,7 @@ class _InvasionFeedbackState extends State<InvasionFeedback> {
           content: Text(report),
           actions: [
             TextButton(
+              key: ValueKey('invasion-continue'),
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Continue'),
             ),

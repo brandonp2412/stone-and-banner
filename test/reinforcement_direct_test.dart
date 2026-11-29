@@ -103,7 +103,7 @@ void main() {
             matchesGoldenFile('goldens/reinforce_town_confirm.png'),
           );
         }
-        await tester.tap(find.text('Cancel'));
+        await tester.tap(find.byKey(const ValueKey('board-dialog-cancel')));
         await tester.pumpAndSettle();
         expect(events, isEmpty);
         await tester.tapAt(position);

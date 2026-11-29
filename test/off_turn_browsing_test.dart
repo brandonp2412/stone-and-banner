@@ -42,11 +42,11 @@ void main() {
       await tester.pump();
       final mobile = size.width < 900;
       if (mobile) {
-        await tester.tap(find.text('Actions').first);
+        await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         await tester.pump();
       }
 
-      await tester.tap(find.text('Trade').first);
+      await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
       await tester.pumpAndSettle();
       expect(find.byType(TradeMarket), findsOneWidget);
       expect(find.textContaining('Waiting for Ben'), findsNothing);
@@ -54,10 +54,10 @@ void main() {
       expect(create, findsOneWidget);
       expect(tester.widget<FilledButton>(create).onPressed, isNull);
 
-      await tester.tap(find.text('Cards').first);
+      await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
       await tester.pumpAndSettle();
       expect(find.textContaining('Strategy hand'), findsOneWidget);
-      await tester.tap(find.text('Realm').first);
+      await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
       await tester.pumpAndSettle();
       expect(find.text('Your realm'), findsNothing);
       expect(find.text('Town Developments'), findsOneWidget);
@@ -74,7 +74,7 @@ void main() {
         isNull,
       );
 
-      await tester.tap(find.text('Build').first);
+      await tester.tap(find.byKey(const ValueKey('match-tab-build')));
       await tester.pumpAndSettle();
       final road = find.widgetWithText(OutlinedButton, 'Road');
       expect(road, findsOneWidget);

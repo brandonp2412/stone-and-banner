@@ -53,7 +53,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tapBoardTarget(tester, blocked, vertex: ring[3]);
+    await tapBoardTarget(tester, blocked, vertex: ring[3], unavailable: true);
     expect(
       find.byKey(const ValueKey('build-village-at-junction')),
       findsNothing,
@@ -65,7 +65,12 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
     }
-    await tapBoardTarget(tester, blocked, edge: edge(ring[3], ring[4]));
+    await tapBoardTarget(
+      tester,
+      blocked,
+      edge: edge(ring[3], ring[4]),
+      unavailable: true,
+    );
     expect(events.whereType<PlaceRoad>(), isEmpty);
     await golden(tester, 'village_road_isolation');
   });

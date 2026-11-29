@@ -20,6 +20,7 @@ import 'dock_label_layout.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine/advanced.dart';
+import '../engine/emotes.dart';
 import '../engine/cards.dart';
 import '../engine/board.dart';
 import '../engine/game.dart';
@@ -558,6 +559,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                     child: const Text('Auto-discard'),
                   ),
                   FilledButton(
+                    key: const ValueKey('discard-confirm'),
                     onPressed: total == required
                         ? () => Navigator.pop(dialogContext, selected)
                         : null,
@@ -1067,30 +1069,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           },
         };
 
-  // Reserve room for the raid/dice badges and port labels as well as the toast.
-  bool get _hasTopActivitySpace {
-    final viewport = MediaQuery.sizeOf(context);
-    if (viewport.width >= 900) return true;
-    if (viewport.width < 600 || _mobilePage != null) return false;
-    final padding = MediaQuery.paddingOf(context);
-    final height =
-        viewport.height -
-        padding.vertical -
-        160 -
-        (viewport.width < 900 ? 0 : _instructionHeight);
-    final rail = viewport.width < 900
-        ? 0.0
-        : viewport.width >= 1200 && height >= 550
-        ? (viewport.width * .25).clamp(320.0, 420.0)
-        : math.min(320.0, viewport.width * .48);
-    final geometry = BoardGeometry(Size(viewport.width - rail, height));
-    final terrainTop =
-        geometry.center.dy - 4 * geometry.radius * geometry.verticalFactor;
-    return viewport.width - rail >= 560 &&
-        terrainTop >= 170 &&
-        MediaQuery.textScalerOf(context).scale(14) <= 20;
-  }
-
   @override
   void reassemble() {
     super.reassemble();
@@ -1123,9 +1101,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     final phase = s.phase;
     final gameplayHint = _activeGameplayHint;
     final mobile = MediaQuery.sizeOf(context).width < 900;
-    final portrait =
-        MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width &&
-        MediaQuery.sizeOf(context).width < 600;
     return PopScope(
       canPop: !mobile || _mobilePage == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -1243,59 +1218,48 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                 ),
                               ),
                             ),
-                          if ((portrait || !mobile || _hasTopActivitySpace) &&
-                              _mobilePage == null)
-                            Positioned(
-                              top: 4,
-                              left: portrait ? 12 : 132,
-                              right: portrait
-                                  ? 12
-                                  : 132 +
-                                        (mobile
-                                            ? 0
-                                            : MediaQuery.sizeOf(context)
-                                                          .width >=
-                                                      1200 &&
-                                                  MediaQuery.sizeOf(context)
-                                                              .height -
-                                                          MediaQuery.paddingOf(
-                                                            context,
-                                                          ).vertical -
-                                                          160 -
-                                                          _instructionHeight >=
-                                                      550
-                                            ? (MediaQuery.sizeOf(context)
-                                                          .width *
-                                                      .25)
-                                                  .clamp(320.0, 420.0)
-                                            : math.min(
-                                                320.0,
+                          Positioned(
+                            top: 4,
+                            left: mobile ? 12 : 132,
+                            right: mobile
+                                ? 12
+                                : 132 +
+                                      (mobile
+                                          ? 0
+                                          : MediaQuery.sizeOf(context).width >=
+                                                    1200 &&
                                                 MediaQuery.sizeOf(context)
-                                                        .width *
-                                                    .48,
-                                              )),
-                              child: Center(
-                                child: MatchActivity(
-                                  key: ValueKey(
-                                    portrait
-                                        ? 'portrait-reaction-toast'
-                                        : 'top-reaction-toast',
-                                  ),
-                                  showActivity:
-                                      portrait || _hasTopActivitySpace,
-                                  fastForwardingBots: widget.fastForwardingBots,
-                                  state: s,
-                                  viewerSeat: viewerSeat,
-                                  computerSeats: widget.computerSeats,
-                                  emote: widget.networkEmote ?? _emote,
-                                  emoteSerial:
-                                      widget.online && widget.onEmote != null
-                                      ? widget.networkEmoteSerial
-                                      : _emoteSerial,
-                                  emoteSeat: widget.networkEmoteSeat,
-                                ),
+                                                            .height -
+                                                        MediaQuery.paddingOf(
+                                                          context,
+                                                        ).vertical -
+                                                        160 -
+                                                        _instructionHeight >=
+                                                    550
+                                          ? (MediaQuery.sizeOf(context).width *
+                                                    .25)
+                                                .clamp(320.0, 420.0)
+                                          : math.min(
+                                              320.0,
+                                              MediaQuery.sizeOf(context).width *
+                                                  .48,
+                                            )),
+                            child: Center(
+                              child: MatchActivity(
+                                key: const ValueKey('top-reaction-toast'),
+                                fastForwardingBots: widget.fastForwardingBots,
+                                state: s,
+                                viewerSeat: viewerSeat,
+                                computerSeats: widget.computerSeats,
+                                emote: widget.networkEmote ?? _emote,
+                                emoteSerial:
+                                    widget.online && widget.onEmote != null
+                                    ? widget.networkEmoteSerial
+                                    : _emoteSerial,
+                                emoteSeat: widget.networkEmoteSeat,
                               ),
                             ),
+                          ),
                         ],
                       ),
                     ),

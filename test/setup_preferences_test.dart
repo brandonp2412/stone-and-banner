@@ -16,21 +16,24 @@ void main() {
     Future<void> openSetup() async {
       await tester.pumpWidget(const StoneBannerApp());
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New local match'));
+      await tester.tap(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
     }
 
     await openSetup();
-    await tester.tap(find.text('4 players'));
+    await tester.tap(find.byKey(const ValueKey('setup-seats-4')));
     await tester.pumpAndSettle();
     for (var i = 0; i < 4; i++) {
-      await tester.enterText(find.byType(TextField).at(i), 'Name $i');
+      await tester.enterText(
+        find.byKey(ValueKey('setup-player-$i')),
+        'Name $i',
+      );
     }
-    await tester.tap(find.text('Vs bots'));
+    await tester.tap(find.byKey(const ValueKey('setup-bots')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Easy'));
+    await tester.tap(find.byKey(const ValueKey('setup-difficulty-easy')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('3 bots'));
+    await tester.tap(find.byKey(const ValueKey('setup-bot-count-3')));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox());
     await openSetup();
@@ -58,11 +61,14 @@ void main() {
           .selected,
       isTrue,
     );
-    await tester.tap(find.text('Hot-seat'));
+    await tester.tap(find.byKey(const ValueKey('setup-hot-seat')));
     await tester.pumpAndSettle();
     for (var i = 0; i < 4; i++) {
       expect(
-        tester.widget<TextField>(find.byType(TextField).at(i)).controller!.text,
+        tester
+            .widget<TextField>(find.byKey(ValueKey('setup-player-$i')))
+            .controller!
+            .text,
         'Name $i',
       );
     }

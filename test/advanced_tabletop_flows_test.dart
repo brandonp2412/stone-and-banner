@@ -67,12 +67,33 @@ void main() {
         expect(find.text('Governance challenge'), findsOneWidget);
         expect(find.text('Private hands are concealed'), findsNothing);
         await tester.scrollUntilVisible(
-          find.text(response),
+          find.byKey(
+            ValueKey(switch (response) {
+              'Counter: Boundary Dispute' => 'tactical-counter-0',
+              'Pass' => 'tactical-pass',
+              _ => 'tactical-timeout',
+            }),
+          ),
           80,
-          scrollable: find.byType(Scrollable).last,
+          scrollable: find.descendant(
+            of: find.byKey(
+              ValueKey(
+                'response-${state.tactical!.id}-${state.tactical!.responder}',
+              ),
+            ),
+            matching: find.byType(Scrollable),
+          ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(response));
+        await tester.tap(
+          find.byKey(
+            ValueKey(switch (response) {
+              'Counter: Boundary Dispute' => 'tactical-counter-0',
+              'Pass' => 'tactical-pass',
+              _ => 'tactical-timeout',
+            }),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(state.tactical, isNull);
         expect(
@@ -131,17 +152,25 @@ void main() {
         );
         await tester.pumpAndSettle();
         final map = tester.getRect(find.byKey(const ValueKey('realm-map')));
-        await tester.tap(find.text('Actions'));
+        await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         await tester.pumpAndSettle();
-        await scrollToAction(tester, 'Road');
+        await scrollToAction(tester, 'build-road');
         await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.text(action.key),
-          80,
-          scrollable: find.byType(Scrollable).last,
+        await tester.ensureVisible(
+          find.byKey(
+            ValueKey(
+              'build-${action.value == 'knightMove' ? 'guardMove' : action.value}',
+            ),
+          ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(action.key));
+        await tester.tap(
+          find.byKey(
+            ValueKey(
+              'build-${action.value == 'knightMove' ? 'guardMove' : action.value}',
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
         int? selectedGuard;
         for (

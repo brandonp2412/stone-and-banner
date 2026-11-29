@@ -163,6 +163,81 @@ extension _MatchBoardView on _MatchViewState {
     );
   }
 
+  // Use topology IDs rather than rendered labels or viewport coordinates.
+  // The map still owns physical hit testing; semantic activation uses that
+  // same handler at the actual target center.
+  List<Widget> _boardTargetAnchors(Size size) {
+    if (widget.observing ||
+        s.tactical != null ||
+        s.pendingDiscards.isNotEmpty ||
+        viewerSeat != s.actingSeat ||
+        s.phase == MatchPhase.finished) {
+      return const [];
+    }
+    final geometry = BoardGeometry(size);
+    final vertices = <int>{};
+    final edges = <int>{};
+    final tiles = <int>{};
+    if (_choosingCardTarget) {
+      vertices.addAll(_mapCardVertices);
+      edges.addAll(_mapCardEdges);
+      tiles.addAll(_mapCardTiles);
+    } else {
+      switch (move) {
+        case _Move.road:
+          edges.addAll(availableTargets);
+        case _Move.bandit:
+          tiles.addAll(availableTargets);
+        case _Move.inspect:
+          if (s.phase == MatchPhase.actions) {
+            vertices.addAll(MatchEngine.legalVertices(s));
+            vertices.addAll(MatchEngine.legalUpgrades(s));
+            vertices.addAll(s.sites.keys);
+            vertices.addAll(s.guards.keys);
+            for (var v = 0; v < s.topology.vertices.length; v++) {
+              if (MatchEngine.legalRecruit(s, v)) vertices.add(v);
+            }
+            edges.addAll(MatchEngine.legalEdges(s));
+            edges.addAll(s.roads.keys.where((e) => s.roads[e] == s.active));
+          }
+        default:
+          vertices.addAll(availableTargets);
+      }
+    }
+    Widget anchor(String kind, int id, Offset point) => Positioned(
+      left: point.dx - 10,
+      top: point.dy - 10,
+      width: 20,
+      height: 20,
+      child: Semantics(
+        key: ValueKey('board-$kind-$id'),
+        identifier: 'board-$kind-$id',
+        label: switch (kind) {
+          'vertex' => 'Junction ${id + 1}',
+          'edge' => 'Road ${id + 1}',
+          _ => 'Hex ${id + 1}',
+        },
+        button: true,
+        onTap: () => tapBoard(point, size),
+        child: const IgnorePointer(child: SizedBox.expand()),
+      ),
+    );
+    return [
+      for (final v in vertices)
+        anchor('vertex', v, geometry.vertex(s.topology.vertices[v])),
+      for (final e in edges)
+        anchor(
+          'edge',
+          e,
+          (geometry.vertex(s.topology.vertices[s.topology.edges[e].a]) +
+                  geometry.vertex(s.topology.vertices[s.topology.edges[e].b])) /
+              2,
+        ),
+      for (final t in tiles)
+        anchor('tile', t, geometry.tile(s.board.tiles[t].position)),
+    ];
+  }
+
   Widget _map({bool mobileFullscreen = false}) => Stack(
     key: _boardHintTarget,
     children: [
@@ -186,6 +261,7 @@ extension _MatchBoardView on _MatchViewState {
                   child: ClipRect(
                     child: Semantics(
                       key: const ValueKey('realm-map'),
+                      identifier: 'realm-map',
                       label: 'Realm map. $_instruction. $_hint',
                       child: MouseRegion(
                         cursor: hover == null
@@ -259,6 +335,7 @@ extension _MatchBoardView on _MatchViewState {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
+                                  ..._boardTargetAnchors(size),
                                   if (hover != null)
                                     Positioned(
                                       left: (hoverPosition!.dx + 16).clamp(

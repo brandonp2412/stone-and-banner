@@ -15,6 +15,7 @@ import '../network/lan_host.dart';
 import '../network/room_host.dart';
 import '../engine/world_seed.dart';
 import 'match_screen.dart';
+import 'lobby_join_feedback.dart';
 
 class LanRoomPage extends StatefulWidget {
   const LanRoomPage({super.key});
@@ -25,6 +26,7 @@ class LanRoomPage extends StatefulWidget {
 
 class _LanRoomPageState extends State<LanRoomPage> {
   late final LanRoomClient client;
+  final _joinFeedback = LobbyJoinFeedback();
   final address = TextEditingController();
   final name = TextEditingController(text: 'Player');
   final roomCode = TextEditingController();
@@ -123,7 +125,20 @@ class _LanRoomPageState extends State<LanRoomPage> {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final joined = _joinFeedback.update(
+      players: client.players,
+      connected: client.connectedPlayers,
+      ownSeat: client.seat,
+      botSeats: client.botSeats,
+      inLobby: client.room != null && !client.started,
+    );
+    if (joined.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !client.started) _joinFeedback.announce(joined);
+      });
+    }
+    setState(() {});
   }
 
   Future<void> _discover() async {
@@ -257,6 +272,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
 
   @override
   void dispose() {
+    _joinFeedback.dispose();
     client.removeListener(_refresh);
     client.dispose();
     _localHost?.close();
@@ -322,10 +338,21 @@ class _LanRoomPageState extends State<LanRoomPage> {
                 ),
               ],
             ),
+          if (state == null && MediaQuery.sizeOf(context).width < 900)
+            SafeArea(
+              bottom: false,
+              child: CompactPageHeader(
+                title: client.room == null || seat == null
+                    ? 'Play together on Wi-Fi'
+                    : 'Room ${client.room}',
+                backId: 'lan-back',
+                onBack: () => Navigator.of(context).pop(),
+              ),
+            ),
           if (client.room == null || seat == null)
             Expanded(child: _setup())
           else if (state == null)
-            Expanded(child: _lobby())
+            Expanded(child: _joinFeedback.overlay(_lobby()))
           else
             Expanded(
               child: Stack(
@@ -361,29 +388,11 @@ class _LanRoomPageState extends State<LanRoomPage> {
       child: ListView(
         padding: EdgeInsets.all(isCompactLandscape(context) ? 8 : 20),
         children: [
-          if (MediaQuery.sizeOf(context).width < 900)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: isCompactLandscape(context)
-                  ? SizedBox(
-                      height: 36,
-                      child: IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: const Icon(Icons.arrow_back),
-                        padding: EdgeInsets.zero,
-                      ),
-                    )
-                  : TextButton.icon(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.arrow_back, size: 18),
-                      label: const Text('Back'),
-                    ),
+          if (MediaQuery.sizeOf(context).width >= 900)
+            Text(
+              'Play together on Wi-Fi',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
-          Text(
-            'Play together on Wi-Fi',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
           const SizedBox(height: 8),
           if (!isCompactLandscape(context))
             const Text(
@@ -524,6 +533,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
             AdaptiveActionRow(
               children: [
                 OutlinedButton.icon(
+                  key: ValueKey('lan-reconnect-$savedRoom'),
                   onPressed: client.connecting
                       ? null
                       : () async {
@@ -558,19 +568,11 @@ class _LanRoomPageState extends State<LanRoomPage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          if (MediaQuery.sizeOf(context).width < 900)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.arrow_back, size: 18),
-                label: const Text('Back'),
-              ),
+          if (MediaQuery.sizeOf(context).width >= 900)
+            Text(
+              'Room ${client.room}',
+              style: Theme.of(context).textTheme.headlineSmall,
             ),
-          Text(
-            'Room ${client.room}',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
           const SizedBox(height: 6),
           Text(
             'Seat ${client.seat! + 1} of ${client.capacity} · '
@@ -645,6 +647,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
           ],
           for (var i = 0; i < client.capacity; i++)
             ListTile(
+              key: ValueKey('lobby-player-$i'),
               leading: Icon(
                 client.botSeats.contains(i) ||
                         (i >= client.players.length &&
@@ -652,8 +655,16 @@ class _LanRoomPageState extends State<LanRoomPage> {
                     ? Icons.smart_toy_outlined
                     : i < client.connectedPlayers.length &&
                           client.connectedPlayers[i]
-                    ? Icons.wifi
-                    : Icons.wifi_off,
+                    ? Icons.check_circle_rounded
+                    : Icons.person_outline,
+                color:
+                    !client.botSeats.contains(i) &&
+                        i < client.connectedPlayers.length &&
+                        client.connectedPlayers[i]
+                    ? (Theme.of(context).brightness == Brightness.dark
+                          ? Colors.greenAccent.shade400
+                          : Colors.green.shade700)
+                    : null,
               ),
               title: Text(
                 i < client.players.length
@@ -662,7 +673,17 @@ class _LanRoomPageState extends State<LanRoomPage> {
                     ? 'Computer ${i + 1}'
                     : 'Waiting for player…',
               ),
-              subtitle: Text(i == 0 ? 'Room creator' : 'Seat ${i + 1}'),
+              subtitle:
+                  i >= client.players.length || client.botSeats.contains(i)
+                  ? null
+                  : Text(
+                      i == client.seat
+                          ? 'You'
+                          : i < client.connectedPlayers.length &&
+                                client.connectedPlayers[i]
+                          ? 'Connected'
+                          : 'Disconnected',
+                    ),
               trailing: i == client.seat
                   ? const Chip(label: Text('You'))
                   : client.seat == 0 &&

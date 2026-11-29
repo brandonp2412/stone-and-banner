@@ -16,12 +16,13 @@ from urllib.parse import urlparse, unquote
 from pathlib import Path
 
 from patchright.async_api import async_playwright, expect
+from browser_test_ids import test_id
 from screenshot_status_bar import STATUS_BAR_HEIGHT, capture_with_status_bar
 
 
 async def dismiss_hints(page):
     for _ in range(5):
-        got_it = page.get_by_text("Got it", exact=True).first
+        got_it = test_id(page, "hint-action")
         if await got_it.count() and await got_it.is_visible():
             await got_it.click(force=True)
             await page.wait_for_timeout(200)
@@ -88,12 +89,8 @@ async def enable_semantics(page):
     )
 
 
-async def click_text(page, label):
-    # Flutter controls can appear as text nodes or accessible labels.
-    target = page.get_by_text(label, exact=True).or_(
-        page.get_by_label(label, exact=True)
-    ).first
-    await target.click(timeout=15000)
+async def click_id(page, identifier):
+    await test_id(page, identifier).click(timeout=15000)
     await page.mouse.move(0, 0)
 
 
@@ -129,7 +126,7 @@ async def capture_profile(browser, args, replays, profile, theme):
     async def home():
         await page.goto(args.url, wait_until="domcontentloaded", timeout=45000)
         await enable_semantics(page)
-        await page.get_by_text("New local match", exact=True).wait_for(timeout=30000)
+        await test_id(page, "home-new-match").wait_for(timeout=30000)
 
     async def snap(name):
         await page.mouse.move(0, height - (0 if desktop else STATUS_BAR_HEIGHT) - 1)
@@ -137,7 +134,7 @@ async def capture_profile(browser, args, replays, profile, theme):
 
     async def open_home(label, name):
         await home()
-        await click_text(page, label)
+        await click_id(page, label)
         await snap(name)
 
     async def load(scene):
@@ -146,8 +143,8 @@ async def capture_profile(browser, args, replays, profile, theme):
             localStorage.setItem('flutter.stone_banner_local_session_v2', JSON.stringify(session));
         }""", session)
         await home()
-        await click_text(page, "Continue saved match")
-        ready = page.get_by_text("I'm ready", exact=True)
+        await click_id(page, "home-continue")
+        ready = test_id(page, "match-ready")
         try:
             await ready.wait_for(timeout=3500)
             await ready.click()
@@ -159,34 +156,30 @@ async def capture_profile(browser, args, replays, profile, theme):
 
     async def actions():
         if width < 900:
-            await click_text(page, "Actions")
+            await click_id(page, "mobile-open-actions")
 
-    async def tab(label):
-        # Native TabBar exposes semantic tab targets, including duplicated labels
-        # from the tooltip and visible text. Do not guess tab count or coordinates.
-        target = page.get_by_role("tab", name=re.compile(rf"^{label}(?: \d+)?(?: {label})?$"))
-        await target.click(timeout=15000)
-        await page.mouse.move(0, 0)
+    async def tab(identifier):
+        await click_id(page, identifier)
         await page.wait_for_timeout(350)
 
     try:
         await home()
         await snap("09-home.png")
-        await click_text(page, "New local match")
-        await page.get_by_text("Game options", exact=True).wait_for()
+        await click_id(page, "home-new-match")
+        await test_id(page, "setup-hot-seat").wait_for()
         await snap("04-setup.png")
-        await click_text(page, "Hot-seat")
-        await click_text(page, "6 players")
+        await click_id(page, "setup-hot-seat")
+        await click_id(page, "setup-seats-6")
         await snap("10-hot-seat-six-players.png")
-        await click_text(page, "Vs bots")
+        await click_id(page, "setup-bots")
         await snap("11-bot-setup.png")
         for label, name in [
-            ("Learn the rules", "12-rules.png"),
-            ("Settings", "13-settings.png"),
-            ("Friends", "14-friends.png"),
-            ("Match history", "15-match-history.png"),
-            ("Import replay", "16-import-replay.png"),
-            ("Host / join multiplayer", "07-multiplayer.png"),
+            ("home-rules", "12-rules.png"),
+            ("home-settings", "13-settings.png"),
+            ("home-friends", "14-friends.png"),
+            ("home-history", "15-match-history.png"),
+            ("home-import", "16-import-replay.png"),
+            ("home-multiplayer", "07-multiplayer.png"),
         ]:
             await open_home(label, name)
         await home()
@@ -198,24 +191,24 @@ async def capture_profile(browser, args, replays, profile, theme):
         await snap("01-board.png")
         await actions()
         await snap("05-build.png")
-        await tab("Realm")
-        await expect(body).to_contain_text("Town Developments", use_inner_text=True, timeout=10000)
+        await tab("match-tab-realm")
+        await test_id(page, "realm-developments").wait_for(timeout=10000)
         await snap("03-realm.png")
-        await tab("Trade")
-        await page.get_by_text("Player trade", exact=True).wait_for(timeout=10000)
+        await tab("match-tab-trade")
+        await test_id(page, "create-player-offer").wait_for(timeout=10000)
         await snap("19-trade-market.png")
-        await click_text(page, "Player trade")
-        await expect(body).to_contain_text("Send offer", use_inner_text=True, timeout=10000)
+        await click_id(page, "create-player-offer")
+        await test_id(page, "trade-submit").wait_for(timeout=10000)
         await snap("02-trade.png")
-        await click_text(page, "Bank")
+        await click_id(page, "trade-kind-bank")
         await snap("20-bank-trade.png")
         await load("cards")
         await actions()
-        await tab("Cards")
-        await expect(body).to_contain_text("Strategy hand", use_inner_text=True, timeout=10000)
+        await tab("match-tab-cards")
+        await test_id(page, "strategy-hand").wait_for(timeout=10000)
         await snap("06-cards.png")
         await load("finished")
-        await page.get_by_text("Play again", exact=True).wait_for(timeout=10000)
+        await test_id(page, "match-finale-play-again").wait_for(timeout=10000)
         await snap("08-results.png")
         if errors:
             raise RuntimeError(f"Page errors in {category}/{theme}: {errors}")

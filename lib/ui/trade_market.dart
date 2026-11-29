@@ -90,37 +90,44 @@ class TradeMarket extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton(
-                  key: const ValueKey('create-player-offer'),
-                  onPressed: ownTurn && !hasOutgoing ? onOffer : null,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    backgroundColor: gameColor(context, gold),
-                    foregroundColor: gameColor(
-                      context,
-                      const Color(0xff1c2830),
+                child: Semantics(
+                  identifier: 'create-player-offer',
+                  child: FilledButton(
+                    key: const ValueKey('create-player-offer'),
+                    onPressed: ownTurn && !hasOutgoing ? onOffer : null,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      backgroundColor: gameColor(context, gold),
+                      foregroundColor: gameColor(
+                        context,
+                        const Color(0xff1c2830),
+                      ),
                     ),
-                  ),
-                  child: Text(
-                    'Player trade',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    child: Text(
+                      'Player trade',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: OutlinedButton(
-                  onPressed: ownTurn ? onBank : null,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                  ),
-                  child: Text(
-                    'Bank trade',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                child: Semantics(
+                  identifier: 'create-bank-trade',
+                  child: OutlinedButton(
+                    key: ValueKey('create-bank-trade'),
+                    onPressed: ownTurn ? onBank : null,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                    ),
+                    child: Text(
+                      'Bank trade',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
               ),

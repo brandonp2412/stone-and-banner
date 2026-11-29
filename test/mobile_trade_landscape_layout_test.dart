@@ -23,7 +23,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trade').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
 
     final tile = find.byKey(const ValueKey('resource-tile-wood'));
@@ -38,7 +38,7 @@ void main() {
     expect(find.byKey(const ValueKey('mobile-minimize-trade')), findsOneWidget);
     expect(find.text('Send offer'), findsOneWidget);
     expect(tester.getBottomLeft(find.text('Send offer')).dy, lessThan(390));
-    await tester.tap(find.text('Bank').first);
+    await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byKey(const ValueKey('bank-bundles-plus')), findsOneWidget);

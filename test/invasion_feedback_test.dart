@@ -98,7 +98,7 @@ void main() {
       expect(find.text(after.lastInvasion), findsOneWidget);
       await show(after.copyWith(active: 1));
       expect(find.text('Invasion resolved'), findsOneWidget);
-      await tester.tap(find.text('Continue'));
+      await tester.tap(find.byKey(const ValueKey('invasion-continue')));
       await tester.pumpAndSettle();
       await show(after.copyWith(active: 2));
       expect(find.text('Invasion resolved'), findsNothing);

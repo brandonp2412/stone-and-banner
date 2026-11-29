@@ -24,7 +24,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(view(initial));
-    await tester.tap(find.text('Cards'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     final cardRect = tester.getRect(find.text('Forecast'));
     for (final phase in [
@@ -36,7 +36,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(StrategyHand), findsOneWidget);
       expect(tester.getRect(find.text('Forecast')), cardRect);
-      await tester.tap(find.text('Forecast'));
+      await tester.tap(find.byKey(const ValueKey('hand-card-forecast-0')));
       await tester.pumpAndSettle();
       expect(
         find.descendant(
@@ -53,7 +53,7 @@ void main() {
         resourceLabel('Collect 1 wood'),
         phase == MatchPhase.actions ? findsOneWidget : findsNothing,
       );
-      await tester.tap(find.byTooltip('Close card'));
+      await tester.tap(find.byKey(const ValueKey('card-close')));
       await tester.pumpAndSettle();
     }
     expect(events, isEmpty);
@@ -80,7 +80,7 @@ void main() {
       ),
     );
     await tester.pumpWidget(view(initial));
-    await tester.tap(find.text('Cards'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     final before = tester.getRect(find.byType(ListView).first);
     final opponent = initial.copyWith(active: 1);
@@ -91,7 +91,7 @@ void main() {
     expect(hand.state.active, 0);
     expect(tester.getRect(find.byType(ListView).first), before);
     expect(find.byKey(const PageStorageKey('panel-2')), findsOneWidget);
-    await tester.tap(find.text('Realm'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     expect(
       find.byKey(const PageStorageKey('panel-3')),

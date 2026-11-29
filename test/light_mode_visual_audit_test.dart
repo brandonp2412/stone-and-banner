@@ -97,12 +97,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('stone-home-page')), findsOneWidget);
         await golden(tester, 'home');
-        await tester.tap(find.text('New local match'));
+        await tester.tap(find.byKey(const ValueKey('home-new-match')));
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('stone-setup-page')), findsOneWidget);
         expect(find.text('Start match'), findsOneWidget);
         await golden(tester, 'setup');
-        await tester.tap(find.text('Vs bots'));
+        await tester.tap(find.byKey(const ValueKey('setup-bots')));
         await tester.pumpAndSettle();
         await golden(tester, 'setup_ai');
       });
@@ -116,13 +116,13 @@ void main() {
         }
         await tester.pumpAndSettle();
         await golden(tester, 'actions');
-        await tester.tap(find.text('Trade').last);
+        await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
         await tester.pumpAndSettle();
         await golden(tester, 'trade_tab');
-        await tester.tap(find.text('Cards').last);
+        await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
         await tester.pumpAndSettle();
         await golden(tester, 'cards');
-        await tester.tap(find.text('Realm').last);
+        await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
         await tester.pumpAndSettle();
         await golden(tester, 'realm');
       });
@@ -134,7 +134,7 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         }
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Trade').last);
+        await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('create-player-offer')),
@@ -145,7 +145,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 380));
         expect(find.text('Send offer'), findsOneWidget);
         await golden(tester, 'player_trade');
-        await tester.tap(find.text('Bank').first);
+        await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 380));
         expect(find.text('Exchange'), findsOneWidget);
@@ -159,17 +159,17 @@ void main() {
           const StoneBannerApp(randomizeTurnOrder: false),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Learn the rules'));
+        await tester.tap(find.byKey(const ValueKey('home-rules')));
         await tester.pumpAndSettle();
         await golden(tester, 'rules');
-        await tester.tap(find.byTooltip('Back to Home'));
+        await tester.tap(find.byKey(const ValueKey('page-back')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Settings'));
+        await tester.tap(find.byKey(const ValueKey('home-settings')));
         await tester.pumpAndSettle();
         await golden(tester, 'settings');
         await tester.pageBack();
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Match history'));
+        await tester.tap(find.byKey(const ValueKey('home-history')));
         await tester.pumpAndSettle();
         await golden(tester, 'history');
         for (final (name, page) in <(String, Widget)>[
@@ -267,10 +267,10 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         }
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Cards').last);
+        await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
         await tester.pumpAndSettle();
         await golden(tester, 'held_card');
-        await tester.tap(find.text('Forecast'));
+        await tester.tap(find.byKey(const ValueKey('hand-card-forecast-0')));
         await tester.pumpAndSettle();
         await golden(tester, 'card_detail');
         await tester.runAsync(loadTabletopArt);
@@ -289,6 +289,7 @@ void main() {
             home: Scaffold(
               body: Builder(
                 builder: (context) => TextButton(
+                  key: const ValueKey('fixture-open-icons'),
                   onPressed: () => showResourceIconPicker(context),
                   child: const Text('Icons'),
                 ),
@@ -296,7 +297,7 @@ void main() {
             ),
           ),
         );
-        await tester.tap(find.text('Icons'));
+        await tester.tap(find.byKey(const ValueKey('fixture-open-icons')));
         await tester.pumpAndSettle();
         await golden(tester, 'icon_picker');
       });

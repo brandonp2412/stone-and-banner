@@ -46,6 +46,7 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
+              key: const ValueKey('fixture-open-icons'),
               onPressed: () => showResourceIconPicker(context),
               child: const Text('Choose icons'),
             ),
@@ -53,15 +54,19 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Choose icons'));
+    await tester.tap(find.byKey(const ValueKey('fixture-open-icons')));
     await tester.pumpAndSettle();
     expect(
       find.byType(ResourceIcon),
       findsNWidgets(ResourceIconStyle.values.length * Resource.values.length),
     );
     for (final style in ResourceIconStyle.values) {
-      await tester.ensureVisible(find.text(style.label));
-      await tester.tap(find.text(style.label));
+      await tester.ensureVisible(
+        find.byKey(ValueKey('resource-icon-pack-${style.name}')),
+      );
+      await tester.tap(
+        find.byKey(ValueKey('resource-icon-pack-${style.name}')),
+      );
       await tester.pump();
       // The first frame after selecting a pack must have decoded images ready.
       final images = tester.widgetList<RawImage>(find.byType(RawImage));

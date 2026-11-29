@@ -86,7 +86,7 @@ void main() {
         expect(tester.takeException(), isNull);
       }
       if (size.width < 900) {
-        await tester.tap(find.byTooltip('Back to map'));
+        await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
         await tester.pumpAndSettle();
       }
       await show(original.copyWith(reaverPressure: 2));

@@ -29,28 +29,24 @@ void main() {
       expect(find.text('New local match'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Home layout overflow');
 
-      await tester.ensureVisible(find.text('New local match'));
+      await tester.ensureVisible(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New local match'));
+      await tester.tap(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
       expect(find.text('Match setup'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Setup layout overflow');
 
-      await tester.scrollUntilVisible(
-        find.text('Vs bots'),
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.ensureVisible(find.byKey(const ValueKey('setup-bots')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Vs bots'));
+      await tester.tap(find.byKey(const ValueKey('setup-bots')));
       await tester.pumpAndSettle();
       expect(find.text('Computer opponents'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'AI options overflow');
 
-      await tester.tap(find.byTooltip('Back to Home').first);
+      await tester.tap(find.byKey(const ValueKey('page-back')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Learn the rules'));
-      await tester.tap(find.text('Learn the rules'));
+      await tester.ensureVisible(find.byKey(const ValueKey('home-rules')));
+      await tester.tap(find.byKey(const ValueKey('home-rules')));
       await tester.pumpAndSettle();
       expect(find.text('The founding rules'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Rules overflow');
@@ -72,15 +68,15 @@ void main() {
   ) async {
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Learn the rules'));
+    await tester.tap(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
     expect(find.text('The founding rules'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);
-    await tester.ensureVisible(find.text('New local match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     expect(find.text('Match setup'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -93,7 +89,7 @@ void main() {
   ) async {
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import replay'));
+    await tester.tap(find.byKey(const ValueKey('home-import')));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -112,23 +108,28 @@ void main() {
     addTearDown(tester.view.resetViewInsets);
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import replay'));
+    await tester.tap(find.byKey(const ValueKey('home-import')));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 240);
     await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(find.byType(TextField));
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('replay-input')),
+    );
     expect(field.autocorrect, isFalse);
     expect(field.enableSuggestions, isFalse);
-    await tester.ensureVisible(find.byType(TextField));
+    await tester.ensureVisible(find.byKey(const ValueKey('replay-input')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(find.byType(TextField)).height, greaterThan(40));
+    expect(
+      tester.getSize(find.byKey(const ValueKey('replay-input'))).height,
+      greaterThan(40),
+    );
     final code = ReplayCodes.compact(
       MatchEngine.exportReplay(
         MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 804),
       ),
     );
-    await tester.enterText(find.byType(TextField), code);
-    await tester.tap(find.text('Load'));
+    await tester.enterText(find.byKey(const ValueKey('replay-input')), code);
+    await tester.tap(find.byKey(const ValueKey('replay-load')));
     tester.view.resetViewInsets();
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);

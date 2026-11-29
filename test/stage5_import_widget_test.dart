@@ -20,17 +20,13 @@ void main() {
 
       await tester.pumpWidget(const StoneBannerApp());
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Import replay'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.ensureVisible(find.byKey(const ValueKey('home-import')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Import replay'));
+      await tester.tap(find.byKey(const ValueKey('home-import')));
       await tester.pumpAndSettle();
       expect(find.text('Paste replay JSON'), findsOneWidget);
-      await tester.enterText(find.byType(TextField).last, json);
-      await tester.tap(find.text('Load'));
+      await tester.enterText(find.byKey(const ValueKey('replay-input')), json);
+      await tester.tap(find.byKey(const ValueKey('replay-load')));
       await tester.pumpAndSettle();
       expect(find.text('Pass the device'), findsOneWidget);
       expect(find.text('Private tactical response'), findsOneWidget);
@@ -39,7 +35,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Invasion emergency aid'), findsNothing);
-      await tester.tap(find.text("I'm ready"));
+      await tester.tap(find.byKey(const ValueKey('match-ready')));
       await tester.pumpAndSettle();
       expect(find.text('Invasion emergency aid'), findsOneWidget);
       expect(find.textContaining('Strategy hand'), findsNothing);
@@ -53,18 +49,16 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Player names'));
-    await tester.pumpAndSettle();
-    expect(find.text('World seed'), findsNothing);
-    await tester.scrollUntilVisible(
-      find.text('Start match'),
-      200,
-      scrollable: find.byType(Scrollable).first,
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('setup-player-names')),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start match'));
+    expect(find.text('World seed'), findsNothing);
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
   });
@@ -74,10 +68,13 @@ void main() {
   ) async {
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import replay'));
+    await tester.tap(find.byKey(const ValueKey('home-import')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'not_a_replay');
-    await tester.tap(find.text('Load'));
+    await tester.enterText(
+      find.byKey(const ValueKey('replay-input')),
+      'not_a_replay',
+    );
+    await tester.tap(find.byKey(const ValueKey('replay-load')));
     await tester.pumpAndSettle();
     expect(
       find.text('Invalid replay code. Check the text and try again.'),

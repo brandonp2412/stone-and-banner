@@ -2,10 +2,12 @@
 import asyncio
 import base64
 import json
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from patchright.async_api import async_playwright
+from browser_test_ids import click_id, enable_semantics, wait_id, wait_clipboard
 
 ROOT = Path('/home/brandon/stone-and-banner')
 KEY = '1234567890abcdef1234567890abcdef'
@@ -39,7 +41,7 @@ class WorkerHandler(BaseHTTPRequestHandler):
 
 class WebsiteHandler(SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=str(ROOT / 'build/web'), **kwargs)
+        super().__init__(*args, directory=os.environ.get('STONE_DIAGNOSTIC_WEB_ROOT',str(ROOT / 'build/web')), **kwargs)
     def log_message(self, *args): pass
 
 async def run():
@@ -49,7 +51,7 @@ async def run():
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             headless=True,
-            executable_path='/home/brandon/.cache/ms-playwright/chromium-1228/chrome-linux64/chrome',
+            executable_path=os.environ.get('CHROMIUM_EXECUTABLE'),
             args=['--no-sandbox','--disable-dev-shm-usage'],
         )
         context = await browser.new_context(
@@ -58,13 +60,11 @@ async def run():
         )
         page = await context.new_page()
         await page.goto(SITE + '#p2p=' + encoded, timeout=20000)
-        await page.wait_for_timeout(2500)
-        await page.locator('flt-semantics-placeholder').evaluate('(el) => el.click()')
-        await page.get_by_text('Join game', exact=True).click()
-        await page.get_by_text('Copy diagnostics', exact=True).wait_for(timeout=25000)
-        await page.get_by_text('Copy diagnostics', exact=True).click()
-        await page.wait_for_timeout(350)
-        report=json.loads(await page.evaluate('navigator.clipboard.readText()'))
+        await enable_semantics(page)
+        await click_id(page,'p2p-join')
+        await wait_id(page,'p2p-error-diagnostics',timeout=60_000)
+        await click_id(page,'p2p-error-diagnostics')
+        report=json.loads(await wait_clipboard(page, "value.includes('signallingTrace')"))
         trace=report.get('signallingTrace',[])
         print('DIAGNOSTIC SUMMARY',json.dumps({
             'status':report.get('status'),

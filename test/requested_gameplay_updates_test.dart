@@ -15,7 +15,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('home-settings')));
     await tester.pumpAndSettle();
     expect(find.text('Computer action delay'), findsOneWidget);
     final appearance = tester.widget<DropdownButton<ThemeMode>>(

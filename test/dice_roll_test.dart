@@ -30,7 +30,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(DiceRoll), findsNothing);
     final expected = MatchEngine.expectedDice(state);
-    await tester.tap(find.text('Roll').first);
+    await tester.tap(find.byKey(const ValueKey('turn-roll')));
     await tester.pump();
     expect(find.byType(DiceRoll), findsOneWidget);
     expect(find.text('Rolling…'), findsOneWidget);
@@ -58,6 +58,7 @@ void main() {
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
+              key: const ValueKey('turn-roll'),
               onPressed: () => showDialog<void>(
                 context: context,
                 barrierDismissible: false,
@@ -69,7 +70,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Roll'));
+    await tester.tap(find.byKey(const ValueKey('turn-roll')));
     await tester.pump();
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('Rolling…'), findsOneWidget);

@@ -480,6 +480,7 @@ class _TradeComposerState extends State<_TradeComposer> {
               toolbarHeight: widget.onKindSelected == null ? 48 : 40,
               title: Text(title),
               leading: IconButton(
+                key: ValueKey('trade-close'),
                 tooltip: 'Close trade',
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
@@ -516,14 +517,26 @@ class _TradeComposerState extends State<_TradeComposer> {
                   SizedBox(
                     width: 190,
                     child: SegmentedButton<_TradeKind>(
-                      segments: const [
+                      segments: [
                         ButtonSegment(
                           value: _TradeKind.player,
-                          label: Text('Player'),
+                          label: Semantics(
+                            identifier: 'trade-kind-player',
+                            child: const Text(
+                              'Player',
+                              key: ValueKey('trade-kind-player'),
+                            ),
+                          ),
                         ),
                         ButtonSegment(
                           value: _TradeKind.bank,
-                          label: Text('Bank'),
+                          label: Semantics(
+                            identifier: 'trade-kind-bank',
+                            child: const Text(
+                              'Bank',
+                              key: ValueKey('trade-kind-bank'),
+                            ),
+                          ),
                         ),
                       ],
                       selected: {widget.kind},
@@ -546,6 +559,7 @@ class _TradeComposerState extends State<_TradeComposer> {
                   icon: const Icon(Icons.close_fullscreen, size: 19),
                 ),
                 IconButton(
+                  key: ValueKey('trade-close'),
                   tooltip: 'Close trade',
                   visualDensity: VisualDensity.compact,
                   onPressed: () => Navigator.pop(context),
@@ -553,33 +567,21 @@ class _TradeComposerState extends State<_TradeComposer> {
                 ),
               ],
             )
-          else if (MediaQuery.sizeOf(context).width < 900)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                ),
+          else if (viewport.width < 900)
+            CompactPageHeader(
+              title: title,
+              backId: 'trade-close',
+              backTooltip: 'Close trade',
+              onBack: () => Navigator.pop(context),
+              actions: [
                 IconButton(
                   tooltip: 'Minimize trade',
                   key: const ValueKey('mobile-minimize-trade'),
-                  visualDensity: VisualDensity.compact,
                   onPressed: () {
                     widget.onMinimize?.call(currentDraft);
                     Navigator.pop(context);
                   },
                   icon: const Icon(Icons.close_fullscreen, size: 19),
-                ),
-                IconButton(
-                  tooltip: 'Close trade',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => Navigator.pop(context),
-                  icon: const Icon(Icons.close, size: 19),
                 ),
               ],
             ),
@@ -631,6 +633,7 @@ class _TradeComposerState extends State<_TradeComposer> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: DropdownButton<int>(
+                            key: const ValueKey('offer-target-selector'),
                             value: target,
                             isExpanded: true,
                             underline: const SizedBox.shrink(),
@@ -659,14 +662,26 @@ class _TradeComposerState extends State<_TradeComposer> {
               children: [
                 Expanded(
                   child: SegmentedButton<_TradeKind>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                         value: _TradeKind.player,
-                        label: Text('Player'),
+                        label: Semantics(
+                          identifier: 'trade-kind-player',
+                          child: const Text(
+                            'Player',
+                            key: ValueKey('trade-kind-player'),
+                          ),
+                        ),
                       ),
                       ButtonSegment(
                         value: _TradeKind.bank,
-                        label: Text('Bank'),
+                        label: Semantics(
+                          identifier: 'trade-kind-bank',
+                          child: const Text(
+                            'Bank',
+                            key: ValueKey('trade-kind-bank'),
+                          ),
+                        ),
                       ),
                     ],
                     selected: {widget.kind},
@@ -683,11 +698,25 @@ class _TradeComposerState extends State<_TradeComposer> {
                     maintainAnimation: true,
                     maintainState: true,
                     child: DropdownButton<int>(
+                      key: const ValueKey('offer-target-selector'),
                       value: target,
                       isExpanded: true,
                       underline: const SizedBox.shrink(),
+                      selectedItemBuilder: (_) => [
+                        const Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text('To everyone'),
+                        ),
+                        for (var i = 0; i < s.players.length; i++)
+                          if (i != s.active)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: recipientLabel(i),
+                            ),
+                      ],
                       items: [
                         const DropdownMenuItem(
+                          key: ValueKey('offer-target-everyone'),
                           value: -1,
                           child: Text('To everyone'),
                         ),
@@ -941,32 +970,36 @@ class _TradeComposerState extends State<_TradeComposer> {
                     ],
                   ),
                   const SizedBox(height: 6),
-                  FilledButton(
-                    onPressed: valid
-                        ? () => Navigator.of(context).pop<MatchEvent>(
-                            bank
-                                ? BankExchange(give, take, times: bankTimes)
-                                : ProposeTrade(
-                                    target,
-                                    give,
-                                    giveCount,
-                                    take,
-                                    takeCount,
-                                    counterOf: widget.counter?.id,
-                                    counterActor: widget.counter?.target == -1
-                                        ? s.active
-                                        : null,
-                                    giveBundle: gives,
-                                    wantBundle: wants,
-                                  ),
-                          )
-                        : null,
-                    child: Text(
-                      bank
-                          ? 'Exchange'
-                          : widget.counter == null
-                          ? 'Send offer'
-                          : 'Send counter',
+                  Semantics(
+                    identifier: 'trade-submit',
+                    child: FilledButton(
+                      key: ValueKey('trade-submit'),
+                      onPressed: valid
+                          ? () => Navigator.of(context).pop<MatchEvent>(
+                              bank
+                                  ? BankExchange(give, take, times: bankTimes)
+                                  : ProposeTrade(
+                                      target,
+                                      give,
+                                      giveCount,
+                                      take,
+                                      takeCount,
+                                      counterOf: widget.counter?.id,
+                                      counterActor: widget.counter?.target == -1
+                                          ? s.active
+                                          : null,
+                                      giveBundle: gives,
+                                      wantBundle: wants,
+                                    ),
+                            )
+                          : null,
+                      child: Text(
+                        bank
+                            ? 'Exchange'
+                            : widget.counter == null
+                            ? 'Send offer'
+                            : 'Send counter',
+                      ),
                     ),
                   ),
                 ],

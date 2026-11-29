@@ -18,17 +18,17 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(const StoneBannerApp());
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Settings'));
+      await tester.ensureVisible(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byKey(const ValueKey('home-settings')));
       await tester.pumpAndSettle();
-      final hints = find.text('Gameplay hints');
+      final hints = find.byKey(const ValueKey('settings-gameplay-hints'));
       expect(hints, findsOneWidget);
       await tester.tap(hints);
       await tester.pumpAndSettle();
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('gameplay_hints_enabled'), false);
-      final resetHints = find.text('Show first-time hints again');
+      final resetHints = find.byKey(const ValueKey('settings-reset-hints'));
       await tester.ensureVisible(resetHints);
       await tester.tap(resetHints);
       await tester.pumpAndSettle();
@@ -36,25 +36,27 @@ void main() {
       expect(resetHints, findsNothing);
       expect(find.text('Computer action delay'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Back').first);
+      await tester.tap(find.byKey(const ValueKey('page-back')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Learn the rules'));
+      await tester.ensureVisible(find.byKey(const ValueKey('home-rules')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Learn the rules'));
+      await tester.tap(find.byKey(const ValueKey('home-rules')));
       await tester.pumpAndSettle();
       expect(find.text('Setup and turn order').hitTestable(), findsOneWidget);
       expect(find.byType(TextField).hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byTooltip('Back to Home').first);
+      await tester.tap(find.byKey(const ValueKey('page-back')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('New local match'));
+      await tester.ensureVisible(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New local match'));
+      await tester.tap(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsNWidgets(3));
-      final playButton = find.text('Start match');
+      final playButton = find.byKey(const ValueKey('setup-start'));
       expect(playButton, findsOneWidget);
-      final thirdField = tester.getRect(find.byType(TextField).last);
+      final thirdField = tester.getRect(
+        find.byKey(const ValueKey('setup-player-2')),
+      );
       final playRect = tester.getRect(playButton);
       expect(thirdField.bottom, lessThanOrEqualTo(playRect.top));
       expect(tester.takeException(), isNull);
@@ -73,6 +75,7 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => FilledButton(
+              key: const ValueKey('fixture-open-dialog'),
               onPressed: () => showDialog<void>(
                 context: context,
                 builder: (context) => CompactAlertDialog(
@@ -97,7 +100,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Open'));
+    await tester.tap(find.byKey(const ValueKey('fixture-open-dialog')));
     await tester.pumpAndSettle();
     expect(find.text('Confirm'), findsOneWidget);
     final rect = tester.getRect(find.text('Confirm'));

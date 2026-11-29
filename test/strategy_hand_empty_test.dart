@@ -31,7 +31,7 @@ void main() {
       find.text('Develop Town tracks to unlock card draws.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Develop'));
+    await tester.tap(find.byKey(const ValueKey('card-open-realm')));
     expect(opened, isTrue);
     expect(tester.takeException(), isNull);
   });

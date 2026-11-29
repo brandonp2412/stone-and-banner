@@ -1,21 +1,25 @@
 part of 'p2p_room_page.dart';
 
 extension _P2pRoomLobby on _P2pRoomPageState {
-  Widget _startButton() => FilledButton.icon(
-    onPressed: room.canStart
-        ? () {
-            try {
-              room.start();
-            } on Object catch (error) {
-              _updateView(() => parseError = '$error');
+  Widget _startButton() => Semantics(
+    identifier: 'p2p-start',
+    child: FilledButton.icon(
+      key: ValueKey('p2p-start'),
+      onPressed: room.canStart
+          ? () {
+              try {
+                room.start();
+              } on Object catch (error) {
+                _updateView(() => parseError = '$error');
+              }
             }
-          }
-        : null,
-    icon: const Icon(Icons.play_arrow),
-    label: Text(
-      room.botCount == 0
-          ? 'Start multiplayer match'
-          : 'Start with ${room.botCount} bot opponent${room.botCount == 1 ? '' : 's'}',
+          : null,
+      icon: const Icon(Icons.play_arrow),
+      label: Text(
+        room.botCount == 0
+            ? 'Start multiplayer match'
+            : 'Start with ${room.botCount} bot opponent${room.botCount == 1 ? '' : 's'}',
+      ),
     ),
   );
 
@@ -24,7 +28,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
       Expanded(
         child: isCompactLandscape(context)
             ? _compactLobby()
-            : _pane([
+            : _pane('P2P room ${room.roomId ?? ''}', [
                 ..._lobbyControls(),
                 ..._lobbyPlayers(),
                 ..._lobbyAdvanced(),
@@ -50,6 +54,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
           CompactPageHeader(
             title: 'P2P room ${room.roomId ?? ''}',
             onBack: _requestLeave,
+            backId: 'p2p-back',
           ),
           const Divider(height: 8),
           Expanded(
@@ -57,11 +62,9 @@ extension _P2pRoomLobby on _P2pRoomPageState {
               children: [
                 Expanded(
                   child: ListView(
+                    key: const ValueKey('p2p-main-pane'),
                     padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-                    children: [
-                      ..._lobbyControls(showTitle: false),
-                      ..._lobbyAdvanced(),
-                    ],
+                    children: [..._lobbyControls(), ..._lobbyAdvanced()],
                   ),
                 ),
                 const VerticalDivider(width: 1),
@@ -79,39 +82,45 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     ),
   );
 
-  List<Widget> _lobbyControls({bool showTitle = true}) => [
-    if (showTitle)
-      Text(
-        'P2P room ${room.roomId ?? ''}',
-        style: Theme.of(context).textTheme.headlineSmall,
-      ),
+  List<Widget> _lobbyControls() => [
     const SizedBox(height: 8),
-    Text(
-      room.isHost
-          ? 'Hosting'
-          : room.connected
-          ? 'Connected to host · Seat ${room.seat! + 1}'
-          : room.oneLinkGuest
-          ? 'Connecting…'
-          : 'Waiting for host…',
+    Semantics(
+      identifier: room.connected ? 'p2p-connected' : 'p2p-connection-status',
+      child: Text(
+        room.isHost
+            ? 'Hosting'
+            : room.connected
+            ? 'Connected to host · Seat ${room.seat! + 1}'
+            : room.oneLinkGuest
+            ? 'Connecting…'
+            : 'Waiting for host…',
+      ),
     ),
     const SizedBox(height: 8),
     if (room.isHost) ...[
       Wrap(
         spacing: 8,
         children: [
-          TextButton.icon(
-            onPressed: room.botCount < room.availableBotSeats && !room.started
-                ? () => room.setBotCount(room.availableBotSeats)
-                : null,
-            icon: const Icon(Icons.smart_toy_outlined),
-            label: const Text('Fill with bots'),
+          Semantics(
+            identifier: 'p2p-fill-bots',
+            child: TextButton.icon(
+              key: ValueKey('p2p-fill-bots'),
+              onPressed: room.botCount < room.availableBotSeats && !room.started
+                  ? () => room.setBotCount(room.availableBotSeats)
+                  : null,
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: const Text('Fill with bots'),
+            ),
           ),
-          TextButton(
-            onPressed: room.botCount > 0 && !room.started
-                ? () => room.setBotCount(0)
-                : null,
-            child: const Text('Remove all bots'),
+          Semantics(
+            identifier: 'p2p-remove-bots',
+            child: TextButton(
+              key: ValueKey('p2p-remove-bots'),
+              onPressed: room.botCount > 0 && !room.started
+                  ? () => room.setBotCount(0)
+                  : null,
+              child: const Text('Remove all bots'),
+            ),
           ),
         ],
       ),
@@ -125,17 +134,21 @@ extension _P2pRoomLobby on _P2pRoomPageState {
       const SizedBox(height: 8),
       if (room.signallingPreparing) const Text('Preparing invitation…'),
       if (room.roomLink case final String link) ...[
-        FilledButton.icon(
-          onPressed: () async {
-            await Clipboard.setData(ClipboardData(text: link));
-            if (mounted) {
-              ScaffoldMessenger.of(
-                context,
-              ).showSnackBar(GameNotice.snackBar(context, 'Invitation copied'));
-            }
-          },
-          icon: const Icon(Icons.copy),
-          label: const Text('Copy room invitation'),
+        Semantics(
+          identifier: 'p2p-copy-invite',
+          child: FilledButton.icon(
+            key: ValueKey('p2p-copy-invite'),
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: link));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  GameNotice.snackBar(context, 'Invitation copied'),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy),
+            label: const Text('Copy room invitation'),
+          ),
         ),
       ],
     ] else if (room.oneLinkGuest && !room.connected) ...[
@@ -185,15 +198,20 @@ extension _P2pRoomLobby on _P2pRoomPageState {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        TextButton.icon(
-          onPressed: widget.friends == null ? null : _openFriends,
-          icon: const Icon(Icons.people_outline),
-          label: Text(room.isHost ? 'Invite friends' : 'Friends'),
+        Semantics(
+          identifier: 'p2p-friends',
+          child: TextButton.icon(
+            key: ValueKey('p2p-friends'),
+            onPressed: widget.friends == null ? null : _openFriends,
+            icon: const Icon(Icons.people_outline),
+            label: Text(room.isHost ? 'Invite friends' : 'Friends'),
+          ),
         ),
       ],
     ),
     for (var i = 0; i < room.capacity; i++)
       ListTile(
+        key: ValueKey('lobby-player-$i'),
         dense: true,
         visualDensity: isCompactLandscape(context)
             ? VisualDensity.compact
@@ -202,19 +220,49 @@ extension _P2pRoomLobby on _P2pRoomPageState {
           room.botSeats.contains(i)
               ? Icons.smart_toy_outlined
               : i < room.connectedPlayers.length && room.connectedPlayers[i]
-              ? Icons.link
-              : Icons.link_off,
+              ? Icons.check_circle_rounded
+              : Icons.person_outline,
+          color:
+              !room.botSeats.contains(i) &&
+                  i < room.connectedPlayers.length &&
+                  room.connectedPlayers[i]
+              ? (Theme.of(context).brightness == Brightness.dark
+                    ? Colors.greenAccent.shade400
+                    : Colors.green.shade700)
+              : null,
         ),
-        title: Text(
-          i < room.players.length
-              ? room.botSeats.contains(i)
-                    ? '${room.players[i]} · Bot'
-                    : room.players[i]
-              : room.botSeats.contains(i)
-              ? 'Bot opponent (reserved)'
-              : 'Waiting for player…',
+        title: Semantics(
+          identifier: room.botSeats.contains(i)
+              ? 'lobby-bot-$i'
+              : i < room.players.length
+              ? 'lobby-human-$i'
+              : 'lobby-vacant-$i',
+          child: Text(
+            i < room.players.length
+                ? room.botSeats.contains(i)
+                      ? '${room.players[i]} · Bot'
+                      : room.players[i]
+                : room.botSeats.contains(i)
+                ? 'Bot opponent (reserved)'
+                : 'Waiting for player…',
+          ),
         ),
-        subtitle: isCompactLandscape(context) ? null : Text('Seat ${i + 1}'),
+        subtitle: room.botSeats.contains(i) || i >= room.players.length
+            ? null
+            : Semantics(
+                identifier:
+                    i < room.connectedPlayers.length && room.connectedPlayers[i]
+                    ? 'lobby-connected-$i'
+                    : 'lobby-disconnected-$i',
+                child: Text(
+                  i == room.seat
+                      ? 'You'
+                      : i < room.connectedPlayers.length &&
+                            room.connectedPlayers[i]
+                      ? 'Connected'
+                      : 'Disconnected',
+                ),
+              ),
         trailing: room.isHost && !room.started && i >= room.players.length
             ? IconButton(
                 tooltip: room.botSeats.contains(i)

@@ -184,6 +184,7 @@ Future<void> showResourceIconPicker(BuildContext context) => showDialog<void>(
                         : gameColor(context, const Color(0xff182c34)),
                     borderRadius: BorderRadius.circular(10),
                     child: InkWell(
+                      key: ValueKey('resource-icon-pack-${style.name}'),
                       borderRadius: BorderRadius.circular(10),
                       onTap: () => selectResourceIconStyle(style),
                       child: Padding(

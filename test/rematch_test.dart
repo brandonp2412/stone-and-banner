@@ -64,7 +64,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await tester.pump(const Duration(seconds: 2));
       expect(find.text('Play again'), findsOneWidget);
-      await tester.tap(find.text('Play again'));
+      await tester.tap(find.byKey(const ValueKey('match-finale-play-again')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Play again'), findsNothing);
@@ -155,7 +155,7 @@ void main() {
             'goldens/rematch_${size.width.toInt()}_$victory.png',
           ),
         );
-        await tester.tap(find.text('Play again'));
+        await tester.tap(find.byKey(const ValueKey('match-finale-play-again')));
         expect(tapped, isTrue);
       });
     }

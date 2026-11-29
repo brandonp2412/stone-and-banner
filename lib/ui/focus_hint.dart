@@ -144,10 +144,14 @@ class _FocusHintState extends State<FocusHint> {
                                     ),
                                   ),
                                 ),
-                                IconButton(
-                                  tooltip: 'Dismiss hint',
-                                  onPressed: widget.onDismiss,
-                                  icon: const Icon(Icons.close, size: 20),
+                                Semantics(
+                                  identifier: 'hint-dismiss',
+                                  child: IconButton(
+                                    key: ValueKey('hint-dismiss'),
+                                    tooltip: 'Dismiss hint',
+                                    onPressed: widget.onDismiss,
+                                    icon: const Icon(Icons.close, size: 20),
+                                  ),
                                 ),
                               ],
                             ),
@@ -165,9 +169,13 @@ class _FocusHintState extends State<FocusHint> {
                             const SizedBox(height: 12),
                             Align(
                               alignment: Alignment.centerRight,
-                              child: FilledButton(
-                                onPressed: widget.onOpen,
-                                child: Text(widget.actionLabel),
+                              child: Semantics(
+                                identifier: 'hint-action',
+                                child: FilledButton(
+                                  key: ValueKey('hint-action'),
+                                  onPressed: widget.onOpen,
+                                  child: Text(widget.actionLabel),
+                                ),
                               ),
                             ),
                           ],

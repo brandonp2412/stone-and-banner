@@ -21,6 +21,8 @@ jobs:
           cache: true
       - id: dependencies
         run: flutter pub get
+      - name: Check stable test selectors
+        run: python3 tool/check_test_selectors.py
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze Dart code

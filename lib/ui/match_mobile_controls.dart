@@ -5,43 +5,52 @@ extension _MatchMobileControls on _MatchViewState {
     key: _actionsHintTarget,
     width: 128,
     height: 42,
-    child: OutlinedButton.icon(
-      key: const ValueKey('mobile-open-actions'),
-      style: OutlinedButton.styleFrom(
-        minimumSize: Size.zero,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        textStyle: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(fontSize: 13),
-        backgroundColor: gameColor(context, const Color(0xf0182a31)),
-        foregroundColor: gameColor(context, const Color(0xffe5c183)),
+    child: Semantics(
+      identifier: 'mobile-open-actions',
+      child: OutlinedButton.icon(
+        key: const ValueKey('mobile-open-actions'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: Size.zero,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(fontSize: 13),
+          backgroundColor: gameColor(context, const Color(0xf0182a31)),
+          foregroundColor: gameColor(context, const Color(0xffe5c183)),
+        ),
+        onPressed: _openMobileActions,
+        icon: const Icon(Icons.layers_outlined),
+        label: const Text('Actions'),
       ),
-      onPressed: _openMobileActions,
-      icon: const Icon(Icons.layers_outlined),
-      label: const Text('Actions'),
     ),
   );
 
   Widget _mobileLayout() {
     if (_mobilePage != null) {
+      final tactical = s.tactical != null && !widget.observing;
+      final showBackArrow = !tactical || !isCompactLandscape(context);
       return Column(
         children: [
-          if (s.tactical == null || widget.observing)
+          if (showBackArrow)
             Material(
               color: gameColor(context, const Color(0xff182a31)),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Back to map',
-                    onPressed: _backMobile,
-                    icon: const Icon(Icons.arrow_back_rounded),
+                  Semantics(
+                    identifier: 'match-back-to-map',
+                    child: IconButton(
+                      key: ValueKey('match-back-to-map'),
+                      tooltip: 'Back to map',
+                      onPressed: _backMobile,
+                      icon: const Icon(Icons.arrow_back_rounded),
+                    ),
                   ),
-                  Expanded(child: _tabs()),
+                  if (!tactical) Expanded(child: _tabs()),
                 ],
               ),
             ),
-          if (s.tactical != null && !widget.observing) _backToBoardAction(),
+          if (!showBackArrow) _backToBoardAction(),
           Expanded(
-            child: s.tactical != null && !widget.observing
+            child: tactical
                 ? _mobileActionHub(_tab)
                 : _actionTabView(
                     (tab) => KeyedSubtree(

@@ -62,14 +62,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stone-home-page')), findsOneWidget);
     await golden(tester, 'home');
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('stone-setup-page')), findsOneWidget);
     expect(find.text('Start match'), findsOneWidget);
     await golden(tester, 'setup');
-    await tester.tap(find.text('Vs bots'));
+    await tester.tap(find.byKey(const ValueKey('setup-bots')));
     await tester.pumpAndSettle();
     await golden(tester, 'setup_ai');
+    final back = find.byKey(const ValueKey('page-back'));
+    expect(tester.getCenter(back).dx, lessThan(48));
+    await tester.tap(back);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stone-home-page')), findsOneWidget);
   });
 
   testWidgets('board and action categories portrait snapshots', (tester) async {
@@ -79,13 +84,13 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
     await golden(tester, 'actions');
-    await tester.tap(find.text('Trade').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     await golden(tester, 'trade_tab');
-    await tester.tap(find.text('Cards').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     await golden(tester, 'cards');
-    await tester.tap(find.text('Realm').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     await golden(tester, 'realm');
   });
@@ -95,15 +100,19 @@ void main() {
     await renderMatch(tester);
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trade').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('create-player-offer')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 380));
     expect(find.text('Send offer'), findsOneWidget);
+    expect(
+      tester.getCenter(find.byKey(const ValueKey('trade-close'))).dx,
+      lessThan(56),
+    );
     await golden(tester, 'player_trade');
-    await tester.tap(find.text('Bank').first);
+    await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 380));
     expect(find.text('Exchange'), findsOneWidget);

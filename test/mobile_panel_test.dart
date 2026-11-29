@@ -32,10 +32,10 @@ Future<void> selectCategory(WidgetTester tester, String category) async {
   await scrollToAction(
     tester,
     {
-      'Build': 'Road',
-      'Trade': 'Player trade',
-      'Cards': 'Cards',
-      'Realm': 'Town Developments',
+      'Build': 'build-road',
+      'Trade': 'create-player-offer',
+      'Cards': 'strategy-hand',
+      'Realm': 'realm-developments',
     }[category]!,
   );
 }
@@ -91,7 +91,7 @@ void main() {
         expect(find.byTooltip('Back to map'), findsOneWidget);
 
         expect(find.byKey(const ValueKey('mobile-action-hub')), findsOneWidget);
-        await tester.tap(find.byTooltip('Back to map'));
+        await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
         await tester.pumpAndSettle();
         expect(tester.getRect(find.byKey(const ValueKey('realm-map'))), map);
         expect(find.text('Done').hitTestable(), findsOneWidget);
@@ -137,7 +137,7 @@ void main() {
     await showMobileMatch(tester, const Size(393, 852));
     await openCategory(tester, 'Build');
     expect(find.text('Road').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Road'));
+    await tester.tap(find.byKey(const ValueKey('build-road')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
     // No centre-screen instruction banner blocking map interactions.
@@ -163,7 +163,7 @@ void main() {
   ) async {
     await showMobileMatch(tester, const Size(640, 320));
     await openCategory(tester, 'Build');
-    final list = find.byType(ListView);
+    final list = find.byKey(const ValueKey('mobile-action-hub'));
     expect(list, findsOneWidget);
     expect(find.text('Done'), findsNothing);
     final listRect = tester.getRect(list);
@@ -172,7 +172,7 @@ void main() {
     await tester.drag(list, const Offset(0, -230));
     await tester.pumpAndSettle();
     expect(tester.widget<ListView>(list).controller!.offset, greaterThan(0));
-    await tester.tap(find.byTooltip('Back to map'));
+    await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
     expect(find.text('Done').hitTestable(), findsOneWidget);

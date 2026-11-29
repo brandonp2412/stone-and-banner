@@ -34,10 +34,10 @@ void main() {
     await display(tester, size, tableWithSupplies());
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trade'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsNothing);
-    await tester.tap(find.text('Bank trade'));
+    await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
 
     final rect = tester.getRect(
@@ -78,10 +78,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('own-player-tile')));
     await tester.pumpAndSettle();
     expect(find.byType(Dialog), findsOneWidget);
-    await tester.tap(find.text('Rules'));
+    await tester.tap(find.byKey(const ValueKey('match-menu-rules')));
     await tester.pumpAndSettle();
     expect(rulesOpened, isTrue);
     expect(find.byType(Dialog), findsNothing);

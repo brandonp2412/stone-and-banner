@@ -19,6 +19,7 @@ extension _AppSettings on _StoneBannerAppState {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SwitchListTile(
+                      key: const ValueKey('settings-gameplay-hints'),
                       dense: compact,
                       contentPadding: tilePadding,
                       title: const Text('Gameplay hints'),
@@ -38,6 +39,7 @@ extension _AppSettings on _StoneBannerAppState {
                             ?.isNotEmpty ??
                         false)
                       TextButton.icon(
+                        key: const ValueKey('settings-reset-hints'),
                         onPressed: () async {
                           await prefs!.remove('gameplay_hints_seen_v1');
                           if (context.mounted) refresh(() {});
@@ -190,21 +192,29 @@ extension _AppSettings on _StoneBannerAppState {
                         ),
                       ),
                     )
-                  : ListView(
-                      children: [
-                        if (MediaQuery.sizeOf(context).width < 900)
-                          CompactPageHeader(
-                            title: 'Settings',
-                            onBack: () => Navigator.of(context).pop(),
+                  : SafeArea(
+                      child: Column(
+                        children: [
+                          if (MediaQuery.sizeOf(context).width < 900)
+                            CompactPageHeader(
+                              title: 'Settings',
+                              onBack: () => Navigator.of(context).pop(),
+                            ),
+                          Expanded(
+                            child: ListView(
+                              children: [
+                                hints,
+                                icons,
+                                appearance,
+                                background,
+                                skipBots,
+                                delay,
+                                const AppUpdateSettings(compact: false),
+                              ],
+                            ),
                           ),
-                        hints,
-                        icons,
-                        appearance,
-                        background,
-                        skipBots,
-                        delay,
-                        const AppUpdateSettings(compact: false),
-                      ],
+                        ],
+                      ),
                     ),
             );
           },

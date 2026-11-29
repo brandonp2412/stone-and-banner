@@ -5,8 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
-import 'resource_label_finder.dart';
-
 import 'package:stone_and_banner/ui/trade_picker.dart';
 
 import 'action_helpers.dart';
@@ -116,7 +114,7 @@ void main() {
       drafted().copyWith(phase: MatchPhase.actions),
       (_) {},
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
     final road = tester.getRect(find.widgetWithText(OutlinedButton, 'Road'));
     final village = tester.getRect(
@@ -144,12 +142,12 @@ void main() {
     final bankWoodBefore = s.bank[Resource.wood]!;
     final bankWoolBefore = s.bank[Resource.wool]!;
     await showMatch(tester, s, (v) => updated = v);
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Player trade');
+    await scrollToAction(tester, 'create-player-offer');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Bank trade'));
-    await tester.tap(find.text('Bank trade'));
+    await tester.ensureVisible(find.byKey(const ValueKey('create-bank-trade')));
+    await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
     expect(find.text('Bank exchange'), findsOneWidget);
     expect(find.byKey(const ValueKey('trade-offer-preview')), findsOneWidget);
@@ -162,7 +160,7 @@ void main() {
     await tester.tap(sheep);
     await tester.pumpAndSettle();
     expect(find.text('Exchange'), findsOneWidget);
-    await tester.tap(find.text('Exchange'));
+    await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();
     expect(updated.players[0].stores[Resource.wood], woodBefore - 4);
     expect(updated.players[0].stores[Resource.wool], woolBefore + 1);
@@ -186,16 +184,14 @@ void main() {
     var updated = s;
     final before = s.players[0].stores[Resource.wood]!;
     await showMatch(tester, s, (v) => updated = v);
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Player trade');
+    await scrollToAction(tester, 'create-player-offer');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Player trade'),
-      80,
-      scrollable: find.byType(Scrollable).last,
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('create-player-offer')),
     );
-    await tester.tap(find.text('Player trade'));
+    await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pumpAndSettle();
     expect(find.text('Standing offer'), findsOneWidget);
     expect(find.text('Everyone'), findsWidgets);
@@ -231,7 +227,7 @@ void main() {
       find.byType(Dialog),
       findsOneWidget,
     ); // Negotiation overlays the tabletop.
-    await tester.tap(find.text('Send offer'));
+    await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();
     expect(updated.offers, hasLength(1));
     expect(updated.offers.single.give, Resource.wood);
@@ -278,9 +274,11 @@ void main() {
       expect(intercept.right, lessThan(pass.left));
       expect((intercept.left + pass.right) / 2, closeTo(422, 2));
       await captureLayout(tester, 'response');
-      await tester.ensureVisible(find.text('Intercept with Guard'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('tactical-intercept')),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Intercept with Guard'));
+      await tester.tap(find.byKey(const ValueKey('tactical-intercept')));
       await tester.pumpAndSettle();
       expect(updated.tactical, isNull);
       expect(updated.guards[nearby]!.active, isFalse);
@@ -303,31 +301,19 @@ void main() {
     var updated = s;
     await showMatch(tester, s, (v) => updated = v);
     expect(find.text('Response for Ada'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Pass'),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
-    await tester.tap(find.text('Pass'));
+    await tester.ensureVisible(find.byKey(const ValueKey('tactical-pass')));
+    await tester.tap(find.byKey(const ValueKey('tactical-pass')));
     await tester.pumpAndSettle();
     expect(find.text('Response for Ben'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      resourceLabel('Pledge 1 ore'),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('tactical-aid-ore')));
     await tester.pumpAndSettle();
-    await tester.tap(resourceLabel('Pledge 1 ore'));
+    await tester.tap(find.byKey(const ValueKey('tactical-aid-ore')));
     await tester.pumpAndSettle();
     expect(updated.invasionAid, 2);
     expect(find.text('Response for Cora'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Pass'),
-      100,
-      scrollable: find.byType(Scrollable).last,
-    );
+    await tester.ensureVisible(find.byKey(const ValueKey('tactical-pass')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pass'));
+    await tester.tap(find.byKey(const ValueKey('tactical-pass')));
     await tester.pumpAndSettle();
     expect(updated.tactical, isNull);
     expect(find.text('Resolve'), findsOneWidget);
@@ -368,7 +354,9 @@ void main() {
     expect(find.text('From Ada'), findsOneWidget);
     expect(find.text('Counter'), findsOneWidget);
     expect(find.text('Accept').hitTestable(), findsOneWidget);
-    await tester.tap(find.text('Accept'));
+    await tester.tap(
+      find.byKey(ValueKey('accept-offer-${s.offers.single.id}')),
+    );
     await tester.pumpAndSettle();
     expect(updated.offers, isEmpty);
     expect(updated.players[1].stores[Resource.wood], greaterThanOrEqualTo(1));

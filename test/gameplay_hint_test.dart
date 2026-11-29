@@ -39,7 +39,7 @@ void main() {
   }
 
   Future<void> dismiss(WidgetTester tester) async {
-    await tester.tap(find.byTooltip('Dismiss hint'));
+    await tester.tap(find.byKey(const ValueKey('hint-dismiss')));
     await tester.pumpAndSettle();
   }
 
@@ -132,7 +132,9 @@ void main() {
       await dismiss(tester);
       expect(find.byType(FocusHint), findsNothing);
       for (final tab in ['Trade', 'Cards', 'Realm']) {
-        await tester.tap(find.text(tab));
+        await tester.tap(
+          find.byKey(ValueKey('match-tab-${tab.toLowerCase()}')),
+        );
         await tester.pumpAndSettle();
         expect(
           find.byKey(ValueKey('gameplay-hint-${tab.toLowerCase()}')),
@@ -141,20 +143,20 @@ void main() {
         await dismiss(tester);
         expect(find.byType(FocusHint), findsNothing);
       }
-      await tester.tap(find.text('Build'));
+      await tester.tap(find.byKey(const ValueKey('match-tab-build')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Road'));
-      await tester.pumpAndSettle();
-      expect(find.byType(FocusHint), findsNothing);
-      await tester.tap(find.text('Trade'));
+      await tester.tap(find.byKey(const ValueKey('build-road')));
       await tester.pumpAndSettle();
       expect(find.byType(FocusHint), findsNothing);
-      await tester.tap(find.text('Realm'));
+      await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FocusHint), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
       await tester.pumpAndSettle();
       expect(find.text('Show first-time hints again'), findsNothing);
-      await tester.tap(find.byTooltip('Settings'));
+      await tester.tap(find.byKey(const ValueKey('own-player-tile')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Settings'));
+      await tester.tap(find.byKey(const ValueKey('match-menu-settings')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('gameplay-hint-realm')), findsOneWidget);
       final prefs = await SharedPreferences.getInstance();

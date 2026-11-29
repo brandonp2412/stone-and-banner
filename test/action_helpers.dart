@@ -1,33 +1,32 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> scrollToAction(WidgetTester tester, String label) async {
+Future<void> scrollToAction(WidgetTester tester, String id) async {
   final list = find.byKey(const ValueKey('mobile-action-hub'));
-  final category = switch (label) {
-    'Player trade' || 'Bank trade' => 'Trade',
-    'Your realm' || 'Town Developments' => 'Realm',
-    'Cards' || 'Strategy cards' => 'Cards',
-    _ => 'Build',
+  final category = switch (id) {
+    'create-player-offer' || 'create-bank-trade' => 'trade',
+    'realm-developments' => 'realm',
+    'strategy-hand' => 'cards',
+    _ => 'build',
   };
-  final tab = find.text(category);
+  final tab = find.byKey(ValueKey('match-tab-$category'));
   if (tab.evaluate().isNotEmpty) {
-    await tester.tap(tab.first);
+    await tester.tap(tab);
     await tester.pumpAndSettle();
-    if (find.byTooltip('Close trade').evaluate().isNotEmpty) {
-      await tester.tap(find.byTooltip('Close trade'));
+    final close = find.byKey(const ValueKey('trade-close'));
+    if (close.evaluate().isNotEmpty) {
+      await tester.tap(close);
       await tester.pumpAndSettle();
     }
   }
-  if (label == 'Cards' || label == 'Town Developments') return;
+  if (id == 'strategy-hand' || id == 'realm-developments') return;
   final controller = tester.widget<ListView>(list).controller!;
   controller.jumpTo(0);
   await tester.pump();
   await tester.scrollUntilVisible(
-    find.text(label),
+    find.byKey(ValueKey(id)),
     100,
-    scrollable: find
-        .descendant(of: list, matching: find.byType(Scrollable))
-        .first,
+    scrollable: find.descendant(of: list, matching: find.byType(Scrollable)),
   );
   await tester.pumpAndSettle();
 }

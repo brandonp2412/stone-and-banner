@@ -20,17 +20,17 @@ void main() {
   Future<void> startAi(WidgetTester tester) async {
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Vs bots'));
+    await tester.tap(find.byKey(const ValueKey('setup-bots')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('2 bots'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-bot-count-2')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('2 bots'));
+    await tester.tap(find.byKey(const ValueKey('setup-bot-count-2')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start match'));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsNothing);
   }
@@ -284,7 +284,7 @@ void main() {
       MatchEngine.importReplay(after['replay'] as String).events.length,
       eventCount,
     );
-    await tester.tap(find.text('Continue saved match'));
+    await tester.tap(find.byKey(const ValueKey('home-continue')));
     await tester.pump();
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
     expect(find.text('Watch the realm grow.'), findsNothing);

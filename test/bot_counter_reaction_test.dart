@@ -79,11 +79,7 @@ void main() {
         final angry = find.byWidgetPredicate(
           (w) => w is GameEmoteIcon && w.emoji == '😤',
         );
-        final destination = find.byKey(
-          ValueKey(
-            size.width >= 900 ? 'top-reaction-toast' : 'activity-seat-0',
-          ),
-        );
+        final destination = find.byKey(ValueKey('top-reaction-toast'));
         await tester.pumpWidget(app(open, {0, 2}));
         await tester.pumpWidget(app(blocked, {0, 2}));
         await tester.pump(const Duration(milliseconds: 650));

@@ -66,9 +66,9 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         await tester.pumpAndSettle();
       }
-      final cards = find.byTooltip('Cards');
+      final cards = find.byKey(const ValueKey('match-tab-cards'));
       final badge = find.byKey(const ValueKey('cards-count-badge'));
-      final build = find.byTooltip('Build');
+      final build = find.byKey(const ValueKey('match-tab-build'));
       final initialWidth = tester.getSize(build).width;
       expect(cards, findsNothing);
       expect(badge, findsNothing);

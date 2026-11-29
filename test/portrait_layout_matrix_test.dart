@@ -33,11 +33,11 @@ void main() {
     await setupSize(tester, size, 1.5);
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     tester.view.viewInsets = const FakeViewPadding(bottom: 310);
     addTearDown(tester.view.resetViewInsets);
-    await tester.tap(find.byType(TextField).first);
+    await tester.tap(find.byKey(const ValueKey('setup-player-0')));
     await tester.pumpAndSettle();
     final start = tester.getRect(find.text('Start match'));
     expect(start.bottom, lessThan(852 - 310));
@@ -73,7 +73,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('mobile-action-hub')), findsOneWidget);
         expect(tester.takeException(), isNull);
-        final tradeTab = find.text('Trade').last;
+        final tradeTab = find.byKey(const ValueKey('match-tab-trade'));
         await tester.ensureVisible(tradeTab);
         await tester.tap(tradeTab);
         await tester.pumpAndSettle();
@@ -87,7 +87,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 360));
         checkVisible(tester, find.text('Send offer'), size);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Bank').first);
+        await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 360));
         checkVisible(tester, find.text('Exchange'), size);
@@ -102,7 +102,7 @@ void main() {
           const StoneBannerApp(randomizeTurnOrder: false),
         );
         await tester.pumpAndSettle();
-        final newMatch = find.text('New local match');
+        final newMatch = find.byKey(const ValueKey('home-new-match'));
         await tester.ensureVisible(newMatch);
         await tester.tap(newMatch);
         await tester.pumpAndSettle();

@@ -5,7 +5,7 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/engine/match.dart';
 
 Future<void> ready(WidgetTester tester) async {
-  await tester.tap(find.text("I'm ready"));
+  await tester.tap(find.byKey(const ValueKey('match-ready')));
   await tester.pumpAndSettle();
 }
 
@@ -44,11 +44,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const StoneBannerApp());
     expect(find.text('Raise a town.\nShape a realm.'), findsOneWidget);
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start match'));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
     var state = MatchEngine.newGame([
@@ -75,9 +75,9 @@ void main() {
       await ready(tester);
     }
     expect(find.text('Roll'), findsOneWidget);
-    await tester.ensureVisible(find.text('Roll'));
+    await tester.ensureVisible(find.byKey(const ValueKey('turn-roll')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Roll'));
+    await tester.tap(find.byKey(const ValueKey('turn-roll')));
     await tester.pumpAndSettle();
     expect(find.text('Roll'), findsNothing);
   });
@@ -90,9 +90,9 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const StoneBannerApp());
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start match'));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     await ready(tester);
     expect(
@@ -103,16 +103,16 @@ void main() {
 
   testWidgets('rules accessible from navigation', (tester) async {
     await tester.pumpWidget(const StoneBannerApp());
-    await tester.ensureVisible(find.text('Learn the rules'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Learn the rules'));
+    await tester.tap(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
     expect(find.text('The founding rules'), findsOneWidget);
-    await tester.tap(find.text('Setup and turn order'));
+    await tester.tap(find.byKey(const ValueKey('rules-section-setup')));
     await tester.pumpAndSettle();
     expect(find.text('Your first two placements'), findsOneWidget);
 
-    final search = find.byType(TextField);
+    final search = find.byKey(const ValueKey('rules-search'));
     await tester.enterText(search, 'REAVER looting');
     await tester.pumpAndSettle();
     expect(find.text('Governance (Ore Hills and coin)'), findsOneWidget);
@@ -130,7 +130,7 @@ void main() {
     await tester.enterText(search, 'unmatched query');
     await tester.pumpAndSettle();
     expect(find.text('No rules match your search.'), findsOneWidget);
-    await tester.tap(find.byTooltip('Clear search'));
+    await tester.tap(find.byKey(const ValueKey('rules-clear-search')));
     await tester.pumpAndSettle();
     expect(find.text('Setup and turn order'), findsOneWidget);
   });

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/main.dart';
@@ -41,16 +42,16 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New local match'));
+      await tester.tap(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
       for (final seats in [3, 4, 5, 6]) {
         expect(find.text('$seats players'), findsOneWidget);
       }
-      await tester.ensureVisible(find.text('$count players'));
-      await tester.tap(find.text('$count players'));
+      await tester.ensureVisible(find.byKey(ValueKey('setup-seats-$count')));
+      await tester.tap(find.byKey(ValueKey('setup-seats-$count')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Start match'));
-      await tester.tap(find.text('Start match'));
+      await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
+      await tester.tap(find.byKey(const ValueKey('setup-start')));
       await tester.pumpAndSettle();
       expect(find.text('Pass the device'), findsOneWidget);
       expect(seatColors.take(count).toSet().length, count);
@@ -62,7 +63,7 @@ void main() {
         MatchEngine.importReplay(session['replay'] as String).players.length,
         count,
       );
-      await tester.tap(find.text("I'm ready"));
+      await tester.tap(find.byKey(const ValueKey('match-ready')));
       await tester.pumpAndSettle();
       expect(find.byType(MatchView), findsOneWidget);
       expect(tester.takeException(), isNull);

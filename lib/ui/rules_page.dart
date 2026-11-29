@@ -43,6 +43,7 @@ class _RulesPageState extends State<RulesPage> {
           section
         else
           (
+            id: section.id,
             title: section.title,
             entries: section.entries.where((entry) {
               final words = _normalize(
@@ -82,6 +83,7 @@ class _RulesPageState extends State<RulesPage> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                       child: TextField(
+                        key: const ValueKey('rules-search'),
                         controller: _search,
                         onTapOutside: (_) =>
                             FocusManager.instance.primaryFocus?.unfocus(),
@@ -93,6 +95,7 @@ class _RulesPageState extends State<RulesPage> {
                           suffixIcon: _search.text.isEmpty
                               ? null
                               : IconButton(
+                                  key: const ValueKey('rules-clear-search'),
                                   tooltip: 'Clear search',
                                   onPressed: () {
                                     _search.clear();
@@ -152,11 +155,14 @@ class _RulesPageState extends State<RulesPage> {
                             );
                           }
                           return ExpansionTile(
-                            key: PageStorageKey(section.title),
+                            key: PageStorageKey(section.id),
                             tilePadding: EdgeInsets.zero,
                             expandedCrossAxisAlignment:
                                 CrossAxisAlignment.stretch,
-                            title: Text(section.title),
+                            title: Text(
+                              section.title,
+                              key: ValueKey('rules-section-${section.id}'),
+                            ),
                             children: [
                               for (final entry in section.entries)
                                 _RuleText(entry: entry),

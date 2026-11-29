@@ -11,17 +11,13 @@ void main() {
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Host / join multiplayer'),
-      260,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Host / join multiplayer'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-multiplayer')));
+    await tester.tap(find.byKey(const ValueKey('home-multiplayer')));
     await tester.pumpAndSettle();
     expect(find.text('Host or join'), findsOneWidget);
     expect(find.text('Join from invitation'), findsOneWidget);
     expect(find.textContaining('Host game'), findsWidgets);
-    await tester.tap(find.text('Back').first);
+    await tester.tap(find.byKey(const ValueKey('p2p-back')));
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);
   });

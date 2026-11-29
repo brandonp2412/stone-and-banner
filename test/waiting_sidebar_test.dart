@@ -28,12 +28,12 @@ void main() {
         );
         await tester.pumpWidget(view(true));
         if (mobile) {
-          await tester.tap(find.text('Actions'));
+          await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
           await tester.pumpAndSettle();
         }
         expect(find.text('Build'), findsOneWidget);
         expect(find.text('Trade'), findsOneWidget);
-        await tester.tap(find.text('Trade'));
+        await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
         await tester.pumpAndSettle();
         expect(find.text('Player trade'), findsOneWidget);
         final offerButton = find.byKey(const ValueKey('create-player-offer'));
@@ -44,7 +44,7 @@ void main() {
         expect(events, isEmpty);
         await tester.pumpWidget(view(false));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Trade'));
+        await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
         await tester.pumpAndSettle();
         expect(find.text('Player trade'), findsOneWidget);
         expect(

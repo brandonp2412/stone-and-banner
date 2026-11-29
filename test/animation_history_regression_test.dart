@@ -214,7 +214,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Review'), findsOneWidget);
-    await tester.tap(find.text('Review'));
+    await tester.tap(find.byKey(const ValueKey('history-review')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 1500));
     expect(find.text('DEFEAT'), findsOneWidget);

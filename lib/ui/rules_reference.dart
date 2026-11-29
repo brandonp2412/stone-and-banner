@@ -6,7 +6,7 @@ import '../engine/match.dart';
 import 'labels.dart';
 
 typedef RuleEntry = ({String title, String text});
-typedef RuleSection = ({String title, List<RuleEntry> entries});
+typedef RuleSection = ({String id, String title, List<RuleEntry> entries});
 
 String _cost(Map<Resource, int> goods) => goods.entries
     .map((entry) => '${entry.value} ${entry.key.displayName}')
@@ -14,6 +14,7 @@ String _cost(Map<Resource, int> goods) => goods.entries
 
 final List<RuleSection> rulesReference = [
   (
+    id: 'setup',
     title: 'Setup and turn order',
     entries: [
       (
@@ -40,6 +41,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'renown',
     title: 'Renown and winning',
     entries: [
       (
@@ -65,6 +67,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'harvest',
     title: 'Dice, harvests and goods',
     entries: [
       (
@@ -108,6 +111,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'bandit',
     title: 'Rolling seven and the Bandit',
     entries: [
       (
@@ -132,6 +136,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'building',
     title: 'Building and upgrading',
     entries: [
       (
@@ -175,6 +180,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'trade',
     title: 'Trading and docks',
     entries: [
       (
@@ -204,6 +210,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'developments',
     title: 'Town developments',
     entries: [
       (
@@ -253,6 +260,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'guards',
     title: 'Guards',
     entries: [
       (
@@ -280,6 +288,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'invasions',
     title: 'Reaver Fleet and invasions',
     entries: [
       (
@@ -319,6 +328,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'reactions',
     title: 'Tactical reactions',
     entries: const [
       (
@@ -349,6 +359,7 @@ final List<RuleSection> rulesReference = [
     ],
   ),
   (
+    id: 'cards',
     title: 'Strategy Cards',
     entries: [
       (
@@ -368,6 +379,7 @@ final List<RuleSection> rulesReference = [
   ),
   for (final track in StrategyDeck.values)
     (
+      id: 'deck-${track.name}',
       title: '${track.name[0].toUpperCase()}${track.name.substring(1)} cards',
       entries: [
         for (final card in StrategyCards.deckForVersion(

@@ -337,7 +337,11 @@ class _HistoryCard extends StatelessWidget {
                   onPressed: onCopy,
                   icon: const Icon(Icons.copy_outlined, size: 19),
                 ),
-                TextButton(onPressed: onReview, child: const Text('Review')),
+                TextButton(
+                  key: ValueKey('history-review'),
+                  onPressed: onReview,
+                  child: const Text('Review'),
+                ),
               ],
             ),
           ],

@@ -1,39 +1,43 @@
 part of 'p2p_room_page.dart';
 
 extension _P2pRoomSetup on _P2pRoomPageState {
-  Widget _pane(List<Widget> children) => Center(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: isCompactLandscape(context) ? 730 : 590,
-      ),
-      child: ListView(
-        padding: EdgeInsets.all(isCompactLandscape(context) ? 8 : 20),
+  Widget _pane(String title, List<Widget> children) {
+    final showHeader = MediaQuery.sizeOf(context).width < 900;
+    return SafeArea(
+      bottom: false,
+      child: Column(
         children: [
-          if (MediaQuery.sizeOf(context).width < 900)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: isCompactLandscape(context)
-                  ? SizedBox(
-                      height: 36,
-                      child: IconButton(
-                        key: const ValueKey('multiplayer-back'),
-                        tooltip: 'Back',
-                        onPressed: _requestLeave,
-                        icon: const Icon(Icons.arrow_back),
-                        padding: EdgeInsets.zero,
-                      ),
-                    )
-                  : TextButton.icon(
-                      onPressed: _requestLeave,
-                      icon: const Icon(Icons.arrow_back, size: 18),
-                      label: const Text('Back'),
-                    ),
+          if (showHeader)
+            CompactPageHeader(
+              title: title,
+              onBack: _requestLeave,
+              backId: 'p2p-back',
             ),
-          ...children,
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isCompactLandscape(context) ? 730 : 590,
+                ),
+                child: ListView(
+                  key: const ValueKey('p2p-main-pane'),
+                  padding: EdgeInsets.all(isCompactLandscape(context) ? 8 : 20),
+                  children: [
+                    if (!showHeader)
+                      Text(
+                        title,
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ...children,
+                  ],
+                ),
+              ),
+            ),
+          ),
         ],
       ),
-    ),
-  );
+    );
+  }
 
   /// Host and join are independent flows, so lay them out side-by-side on
   /// a phone in landscape rather than pushing Host below the first screen.
@@ -42,7 +46,11 @@ extension _P2pRoomSetup on _P2pRoomPageState {
       padding: const EdgeInsets.symmetric(horizontal: 10),
       child: Column(
         children: [
-          CompactPageHeader(title: 'Multiplayer', onBack: _requestLeave),
+          CompactPageHeader(
+            title: 'Multiplayer',
+            onBack: _requestLeave,
+            backId: 'p2p-back',
+          ),
           const Divider(height: 8),
           Expanded(
             child: Row(
@@ -57,25 +65,34 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
-                      TextField(
-                        controller: inviteField,
-                        maxLines: 1,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          suffixIcon: IconButton(
-                            onPressed: _pasteInvite,
-                            icon: const Icon(Icons.paste),
-                            tooltip: 'Paste invitation',
+                      Semantics(
+                        identifier: 'p2p-invite-field',
+                        child: TextField(
+                          key: ValueKey('p2p-invite-field'),
+                          controller: inviteField,
+                          maxLines: 1,
+                          decoration: InputDecoration(
+                            isDense: true,
+                            suffixIcon: IconButton(
+                              key: ValueKey('p2p-paste-invite'),
+                              onPressed: _pasteInvite,
+                              icon: const Icon(Icons.paste),
+                              tooltip: 'Paste invitation',
+                            ),
+                            labelText: 'Invitation link',
+                            border: OutlineInputBorder(),
                           ),
-                          labelText: 'Invitation link',
-                          border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _useInviteLink,
-                        icon: const Icon(Icons.link),
-                        label: const Text('Join invitation'),
+                      Semantics(
+                        identifier: 'p2p-use-invite',
+                        child: OutlinedButton.icon(
+                          key: ValueKey('p2p-use-invite'),
+                          onPressed: _useInviteLink,
+                          icon: const Icon(Icons.link),
+                          label: const Text('Join invitation'),
+                        ),
                       ),
                       const SizedBox(height: 8),
                       const Text(
@@ -95,14 +112,18 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       const SizedBox(height: 8),
-                      TextField(
-                        controller: name,
-                        maxLength: 32,
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          counterText: '',
-                          labelText: 'Your player name',
-                          border: OutlineInputBorder(),
+                      Semantics(
+                        identifier: 'p2p-name',
+                        child: TextField(
+                          key: ValueKey('p2p-name'),
+                          controller: name,
+                          maxLength: 32,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            counterText: '',
+                            labelText: 'Your player name',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -111,18 +132,26 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                         runSpacing: 4,
                         children: [
                           for (final count in [3, 4, 5, 6])
-                            ChoiceChip(
-                              label: Text('$count players'),
-                              selected: seats == count,
-                              onSelected: (_) => _selectHostSeats(count),
+                            Semantics(
+                              identifier: 'p2p-seats-$count',
+                              child: ChoiceChip(
+                                key: ValueKey('p2p-seats-$count'),
+                                label: Text('$count players'),
+                                selected: seats == count,
+                                onSelected: (_) => _selectHostSeats(count),
+                              ),
                             ),
                         ],
                       ),
                       const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _host,
-                        icon: const Icon(Icons.groups),
-                        label: const Text('Host game'),
+                      Semantics(
+                        identifier: 'p2p-host',
+                        child: FilledButton.icon(
+                          key: ValueKey('p2p-host'),
+                          onPressed: _host,
+                          icon: const Icon(Icons.groups),
+                          label: const Text('Host game'),
+                        ),
                       ),
                       if (_savedHost != null)
                         OutlinedButton(
@@ -131,6 +160,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                         ),
                       if (!kIsWeb)
                         TextButton.icon(
+                          key: const ValueKey('p2p-lan-mode'),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute<void>(
                               builder: (_) => const LanRoomPage(),
@@ -159,11 +189,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
       ? _answerPage()
       : isCompactLandscape(context) && incoming == null
       ? _compactSetup()
-      : _pane([
-          Text(
-            'Host or join',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+      : _pane('Host or join', [
           const SizedBox(height: 8),
           Text(
             incoming?['type'] == 'room'
@@ -174,35 +200,48 @@ extension _P2pRoomSetup on _P2pRoomPageState {
           ),
           const SizedBox(height: 8),
           if (incoming == null) ...[
-            TextField(
-              controller: inviteField,
-              minLines: 1,
-              maxLines: 2,
-              decoration: InputDecoration(
-                suffixIcon: IconButton(
-                  onPressed: _pasteInvite,
-                  icon: const Icon(Icons.paste),
-                  tooltip: 'Paste invitation',
+            Semantics(
+              identifier: 'p2p-invite-field',
+              child: TextField(
+                key: ValueKey('p2p-invite-field'),
+                controller: inviteField,
+                minLines: 1,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  suffixIcon: IconButton(
+                    key: ValueKey('p2p-paste-invite'),
+                    onPressed: _pasteInvite,
+                    icon: const Icon(Icons.paste),
+                    tooltip: 'Paste invitation',
+                  ),
+                  labelText: 'Invitation link from friend',
+                  border: OutlineInputBorder(),
                 ),
-                labelText: 'Invitation link from friend',
-                border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _useInviteLink,
-              icon: const Icon(Icons.link),
-              label: const Text('Join from invitation'),
+            Semantics(
+              identifier: 'p2p-use-invite',
+              child: OutlinedButton.icon(
+                key: ValueKey('p2p-use-invite'),
+                onPressed: _useInviteLink,
+                icon: const Icon(Icons.link),
+                label: const Text('Join from invitation'),
+              ),
             ),
             const SizedBox(height: 16),
           ],
-          TextField(
-            controller: name,
-            maxLength: 32,
-            decoration: const InputDecoration(
-              counterText: '',
-              labelText: 'Your player name',
-              border: OutlineInputBorder(),
+          Semantics(
+            identifier: 'p2p-name',
+            child: TextField(
+              key: ValueKey('p2p-name'),
+              controller: name,
+              maxLength: 32,
+              decoration: const InputDecoration(
+                counterText: '',
+                labelText: 'Your player name',
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -216,19 +255,23 @@ extension _P2pRoomSetup on _P2pRoomPageState {
               Text(room.joinStatus!),
             ],
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: room.preparing || room.joiningOneLink ? null : _join,
-              icon: const Icon(Icons.link),
-              label: Text(
-                room.joiningOneLink
-                    ? (_hasSavedSeat
-                          ? 'Reconnecting…'
-                          : 'Joining automatically…')
-                    : room.preparing
-                    ? 'Connecting…'
-                    : incoming?['type'] == 'room'
-                    ? (_hasSavedSeat ? 'Reconnect' : 'Join game')
-                    : 'Join and create response',
+            Semantics(
+              identifier: 'p2p-join',
+              child: FilledButton.icon(
+                key: ValueKey('p2p-join'),
+                onPressed: room.preparing || room.joiningOneLink ? null : _join,
+                icon: const Icon(Icons.link),
+                label: Text(
+                  room.joiningOneLink
+                      ? (_hasSavedSeat
+                            ? 'Reconnecting…'
+                            : 'Joining automatically…')
+                      : room.preparing
+                      ? 'Connecting…'
+                      : incoming?['type'] == 'room'
+                      ? (_hasSavedSeat ? 'Reconnect' : 'Join game')
+                      : 'Join and create response',
+                ),
               ),
             ),
           ] else ...[
@@ -240,11 +283,15 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                   for (final count in [3, 4, 5, 6])
                     ButtonSegment(
                       value: count,
-                      label: Text(
-                        constraints.maxWidth >= 480
-                            ? '$count players'
-                            : '$count',
-                        semanticsLabel: '$count players',
+                      label: Semantics(
+                        identifier: 'p2p-seats-$count',
+                        child: Text(
+                          key: ValueKey('p2p-seats-$count'),
+                          constraints.maxWidth >= 480
+                              ? '$count players'
+                              : '$count',
+                          semanticsLabel: '$count players',
+                        ),
                       ),
                     ),
                 ],
@@ -255,10 +302,14 @@ extension _P2pRoomSetup on _P2pRoomPageState {
               ),
             ),
             const SizedBox(height: 8),
-            FilledButton.icon(
-              onPressed: _host,
-              icon: const Icon(Icons.groups),
-              label: const Text('Host game'),
+            Semantics(
+              identifier: 'p2p-host',
+              child: FilledButton.icon(
+                key: ValueKey('p2p-host'),
+                onPressed: _host,
+                icon: const Icon(Icons.groups),
+                label: const Text('Host game'),
+              ),
             ),
             if (_savedHost != null && incoming == null)
               OutlinedButton(
@@ -268,6 +319,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
             if (!kIsWeb) ...[
               const SizedBox(height: 8),
               TextButton.icon(
+                key: const ValueKey('p2p-lan-mode'),
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const LanRoomPage()),
                 ),
@@ -279,11 +331,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
         ]);
 
   /// A response should never look like a new host lobby.
-  Widget _answerPage() => _pane([
-    Text(
-      'Connection response',
-      style: Theme.of(context).textTheme.headlineSmall,
-    ),
+  Widget _answerPage() => _pane('Connection response', [
     const SizedBox(height: 8),
     if (forwardingResponse)
       const ListTile(

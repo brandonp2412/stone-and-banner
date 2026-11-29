@@ -124,9 +124,9 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Cards').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Surveyor').last);
+    await tester.tap(find.byKey(const ValueKey('hand-card-surveyor-0')));
     await tester.pump(const Duration(milliseconds: 250));
     expect(
       find.descendant(
@@ -135,7 +135,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.text('Choose on map'));
+    await tester.tap(find.byKey(const ValueKey('card-choose-map')));
     await tester.pump(const Duration(milliseconds: 250));
     expect(
       find.byKey(const ValueKey('cancel-card-map-target')),
@@ -215,11 +215,11 @@ void main() {
     );
     await tester.pumpWidget(app());
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Cards').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Surveyor').last);
+    await tester.tap(find.byKey(const ValueKey('hand-card-surveyor-0')));
     await tester.pump(const Duration(milliseconds: 250));
-    await tester.tap(find.text('Choose on map'));
+    await tester.tap(find.byKey(const ValueKey('card-choose-map')));
     await tester.pump(const Duration(milliseconds: 250));
     final target = find.byKey(const ValueKey('cancel-card-map-target'));
     expect(target, findsOneWidget);
@@ -326,9 +326,9 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.text('Trade').last);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Player trade'));
+    await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pump(const Duration(milliseconds: 420));
     final segment = find.byWidgetPredicate(
       (widget) => widget.runtimeType.toString().startsWith('SegmentedButton<'),
@@ -341,7 +341,7 @@ void main() {
         () => capture(tester, '/tmp/stone-trade-player-ui.png'),
       );
     }
-    await tester.tap(find.text('Bank').last);
+    await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump(const Duration(milliseconds: 420));
     final controlsAfter = tester.getRect(segment);
     final giveAfter = tester.getRect(find.text('YOU GIVE').first);

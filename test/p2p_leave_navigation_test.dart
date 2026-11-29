@@ -18,7 +18,7 @@ void main() {
     final playerCount = find.byType(SegmentedButton<int>);
     expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {3});
 
-    await tester.tap(find.text('5 players'));
+    await tester.tap(find.byKey(const ValueKey('p2p-seats-5')));
     await tester.pumpAndSettle();
     expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {5});
 
@@ -50,12 +50,12 @@ void main() {
       expect(room.paused, isTrue);
       expect(find.text('Player disconnected'), findsOneWidget);
       final before = find.byType(ModalBarrier).evaluate().length;
-      await tester.tap(find.text('Leave room').last);
+      await tester.tap(find.byKey(const ValueKey('p2p-request-leave')));
       await tester.pumpAndSettle();
       expect(find.text('Player disconnected'), findsNothing);
       expect(find.text('Leave multiplayer?'), findsOneWidget);
       expect(find.byType(ModalBarrier).evaluate().length, before);
-      await tester.tap(find.text('Stay in room'));
+      await tester.tap(find.byKey(const ValueKey('p2p-stay')));
       await tester.pumpAndSettle();
       expect(find.text('Player disconnected'), findsOneWidget);
       room.replaceHostStateForTest(
@@ -81,6 +81,7 @@ void main() {
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(
+              key: const ValueKey('fixture-open-multiplayer'),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const P2pRoomPage()),
               ),
@@ -90,9 +91,9 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Open multiplayer'));
+    await tester.tap(find.byKey(const ValueKey('fixture-open-multiplayer')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Host game'));
+    await tester.tap(find.byKey(const ValueKey('p2p-host')));
     await tester.pumpAndSettle();
     expect(find.textContaining('P2P room'), findsOneWidget);
 
@@ -100,14 +101,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Leave multiplayer?'), findsOneWidget);
     expect(find.textContaining('P2P room'), findsOneWidget);
-    await tester.tap(find.text('Stay in room'));
+    await tester.tap(find.byKey(const ValueKey('p2p-stay')));
     await tester.pumpAndSettle();
     expect(find.text('Leave multiplayer?'), findsNothing);
     expect(find.textContaining('P2P room'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Leave room'));
+    await tester.tap(find.byKey(const ValueKey('p2p-confirm-leave')));
     await tester.pumpAndSettle();
     expect(find.text('Open multiplayer'), findsOneWidget);
   });

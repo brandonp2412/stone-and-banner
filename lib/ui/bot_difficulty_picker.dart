@@ -23,6 +23,7 @@ class BotDifficultyPicker extends StatelessWidget {
         children: [
           for (final level in BotDifficulty.values)
             ChoiceChip(
+              key: ValueKey('bot-difficulty-${level.name}'),
               label: Text(level.label),
               selected: difficulty == level,
               onSelected: onChanged == null ? null : (_) => onChanged!(level),

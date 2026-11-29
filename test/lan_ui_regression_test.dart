@@ -63,7 +63,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Trade').first);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pumpAndSettle();
@@ -133,7 +133,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: LanRoomPage()));
     await tester.pump();
     await tester.pump();
-    final reconnect = find.text('Reconnect to TESTROOM');
+    final reconnect = find.byKey(const ValueKey('lan-reconnect-TESTROOM'));
     expect(reconnect, findsOneWidget);
     await tester.ensureVisible(reconnect);
     await tester.tap(reconnect);

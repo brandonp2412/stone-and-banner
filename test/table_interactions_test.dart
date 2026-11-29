@@ -29,16 +29,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings'));
+    await tester.tap(find.byKey(const ValueKey('own-player-tile')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Settings'));
+    await tester.tap(find.byKey(const ValueKey('match-menu-settings')));
     await tester.pumpAndSettle();
     expect(settings, 1);
     // Navigating from profile options now dismisses the bottom sheet.
     expect(find.byType(BottomSheet), findsNothing);
-    await tester.tap(find.byTooltip('React'));
+    await tester.tap(find.byKey(const ValueKey('match-react')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('👋'));
+    await tester.tap(find.byKey(const ValueKey('emote-👋')));
     await tester.pumpAndSettle();
     expect(find.text(state.players[0].id), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -56,7 +56,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    final fortify = find.text('Fortify');
+    final fortify = find.byKey(const ValueKey('build-fortify'));
     await tester.ensureVisible(fortify);
     await tester.longPress(fortify);
     await tester.pump();

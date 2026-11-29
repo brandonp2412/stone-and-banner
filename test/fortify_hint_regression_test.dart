@@ -72,13 +72,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       if (size.width < 900) {
-        await tester.tap(find.text('Actions'));
+        await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         await tester.pumpAndSettle();
-        await scrollToAction(tester, 'Fortify');
+        await scrollToAction(tester, 'build-fortify');
       } else {
-        await tester.ensureVisible(find.text('Fortify'));
+        await tester.ensureVisible(find.byKey(const ValueKey('build-fortify')));
       }
-      await tester.tap(find.text('Fortify'));
+      await tester.tap(find.byKey(const ValueKey('build-fortify')));
       await tester.pumpAndSettle();
       expect(find.byType(FocusHint), findsNothing);
       expect(find.byTooltip('Cancel selection'), findsOneWidget);

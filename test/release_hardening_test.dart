@@ -25,13 +25,13 @@ void main() {
 
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Start match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start match'));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("I'm ready"));
+    await tester.tap(find.byKey(const ValueKey('match-ready')));
     await tester.pumpAndSettle();
 
     final initialPrefs = await SharedPreferences.getInstance();
@@ -55,11 +55,11 @@ void main() {
     expect(find.text('Continue saved match'), findsOneWidget);
     expect(find.text('Pass the device'), findsNothing);
     expect(find.byKey(const ValueKey('realm-map')), findsNothing);
-    await tester.tap(find.text('Continue saved match'));
+    await tester.tap(find.byKey(const ValueKey('home-continue')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
     expect(find.byKey(const ValueKey('realm-map')), findsNothing);
-    await tester.tap(find.text("I'm ready"));
+    await tester.tap(find.byKey(const ValueKey('match-ready')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Choose target'), findsNothing);
 
@@ -72,11 +72,11 @@ void main() {
     expect(later.events.length, 2);
     expect(later.phase, MatchPhase.setupVillage);
 
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('handoff-actions')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Home').last);
+    await tester.tap(find.byKey(const ValueKey('handoff-menu-home')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue saved match'));
+    await tester.tap(find.byKey(const ValueKey('home-continue')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
   });
@@ -114,7 +114,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('stone_banner_local_session_v2'), session);
 
-    await tester.tap(find.text('Continue saved match'));
+    await tester.tap(find.byKey(const ValueKey('home-continue')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
   });

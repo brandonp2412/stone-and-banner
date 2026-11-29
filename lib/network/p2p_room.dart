@@ -9,6 +9,7 @@ import '../engine/ai_turn_coordinator.dart';
 import '../engine/heuristic_ai.dart';
 
 import '../engine/match.dart';
+import '../engine/emotes.dart';
 import 'p2p_links.dart';
 import 'friends.dart';
 import 'p2p_signalling.dart';
@@ -341,7 +342,7 @@ class P2pRoom extends ChangeNotifier {
   int emoteSerial = 0;
   String? emote;
   int? emoteSeat;
-  static const supportedEmotes = {'👋', '😄', '😤', '😏', '👏', '🤝'};
+  static const supportedEmotes = gameEmotes;
 
   void sendEmote(String emoji) {
     if (!started || !connected || !supportedEmotes.contains(emoji)) return;

@@ -36,98 +36,102 @@ extension _MatchActionPanel on _MatchViewState {
     padding: const EdgeInsets.only(bottom: 6),
     child: Tooltip(
       message: '$name · $cost',
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          minimumSize: const Size.fromHeight(52),
-          alignment: Alignment.centerLeft,
-          disabledForegroundColor:
-              Theme.of(context).brightness == Brightness.light
-              ? gameColor(context, const Color(0xffabbfc2))
+      child: Semantics(
+        identifier: 'build-${action.name}',
+        child: OutlinedButton(
+          key: ValueKey('build-${action.name}'),
+          style: OutlinedButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            minimumSize: const Size.fromHeight(52),
+            alignment: Alignment.centerLeft,
+            disabledForegroundColor:
+                Theme.of(context).brightness == Brightness.light
+                ? gameColor(context, const Color(0xffabbfc2))
+                : null,
+            backgroundColor: choice == action
+                ? gameColor(context, const Color(0xff354e4b))
+                : gameColor(context, const Color(0xff20343c)),
+            side: BorderSide(
+              color: choice == action
+                  ? gameColor(context, const Color(0xffe5c183))
+                  : gameColor(context, const Color(0xff40565b)),
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+          onPressed:
+              enabled &&
+                  phaseAllowsChoice &&
+                  !widget.observing &&
+                  s.tactical == null
+              ? () => _updateView(() {
+                  choice = action;
+                  selectedGuard = null;
+                  _mobilePage = null;
+                })
               : null,
-          backgroundColor: choice == action
-              ? gameColor(context, const Color(0xff354e4b))
-              : gameColor(context, const Color(0xff20343c)),
-          side: BorderSide(
-            color: choice == action
-                ? gameColor(context, const Color(0xffe5c183))
-                : gameColor(context, const Color(0xff40565b)),
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
-          ),
-        ),
-        onPressed:
-            enabled &&
-                phaseAllowsChoice &&
-                !widget.observing &&
-                s.tactical == null
-            ? () => _updateView(() {
-                choice = action;
-                selectedGuard = null;
-                _mobilePage = null;
-              })
-            : null,
-        child: Row(
-          children: [
-            switch (action) {
-              _Move.road => _tabletopIcon('road', 24),
-              _Move.village => _tabletopIcon('village', 24),
-              _Move.upgrade => _tabletopIcon('town', 24),
-              _Move.fortify => _tabletopIcon('defense', 24),
-              _ => Icon(icon, size: 24),
-            },
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: TextStyle(fontWeight: FontWeight.w700)),
-                  // Measure every changing cost at this width and text scale.
-                  // Discounts and rebuilding must not move subsequent actions.
-                  Stack(
-                    children: [
-                      for (final label in {
-                        cost,
-                        if (action == _Move.road)
-                          _costLabel(MatchEngine.roadCost),
-                        if (action == _Move.recruit)
-                          _costLabel(MatchEngine.recruitCost),
-                        if (action == _Move.upgrade)
-                          'Town: ${_costLabel(MatchEngine.townCost)}\n'
-                              'Capital: ${_costLabel(MatchEngine.capitalCost)}\n'
-                              'Rebuild: ${_costLabel(MatchEngine.rebuildCost)}',
-                      })
-                        Visibility(
-                          visible: label == cost,
-                          maintainSize: true,
-                          maintainAnimation: true,
-                          maintainState: true,
-                          child: ResourceLabel(
-                            label,
-                            adaptive: true,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: gameColor(
-                                context,
-                                const Color(0xffabbfc2),
+          child: Row(
+            children: [
+              switch (action) {
+                _Move.road => _tabletopIcon('road', 24),
+                _Move.village => _tabletopIcon('village', 24),
+                _Move.upgrade => _tabletopIcon('town', 24),
+                _Move.fortify => _tabletopIcon('defense', 24),
+                _ => Icon(icon, size: 24),
+              },
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(name, style: TextStyle(fontWeight: FontWeight.w700)),
+                    // Measure every changing cost at this width and text scale.
+                    // Discounts and rebuilding must not move subsequent actions.
+                    Stack(
+                      children: [
+                        for (final label in {
+                          cost,
+                          if (action == _Move.road)
+                            _costLabel(MatchEngine.roadCost),
+                          if (action == _Move.recruit)
+                            _costLabel(MatchEngine.recruitCost),
+                          if (action == _Move.upgrade)
+                            'Town: ${_costLabel(MatchEngine.townCost)}\n'
+                                'Capital: ${_costLabel(MatchEngine.capitalCost)}\n'
+                                'Rebuild: ${_costLabel(MatchEngine.rebuildCost)}',
+                        })
+                          Visibility(
+                            visible: label == cost,
+                            maintainSize: true,
+                            maintainAnimation: true,
+                            maintainState: true,
+                            child: ResourceLabel(
+                              label,
+                              adaptive: true,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: gameColor(
+                                  context,
+                                  const Color(0xffabbfc2),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                    ],
-                  ),
-                ],
+                      ],
+                    ),
+                  ],
+                ),
               ),
-            ),
-            Visibility(
-              visible: choice == action,
-              maintainSize: true,
-              maintainAnimation: true,
-              maintainState: true,
-              child: const Icon(Icons.check_circle_outline, size: 20),
-            ),
-          ],
+              Visibility(
+                visible: choice == action,
+                maintainSize: true,
+                maintainAnimation: true,
+                maintainState: true,
+                child: const Icon(Icons.check_circle_outline, size: 20),
+              ),
+            ],
+          ),
         ),
       ),
     ),
@@ -401,11 +405,15 @@ extension _MatchActionPanel on _MatchViewState {
       ];
     }
     return [
-      const Padding(
-        padding: EdgeInsets.symmetric(vertical: 12),
-        child: Text(
-          'Town Developments',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Semantics(
+          identifier: 'realm-developments',
+          child: const Text(
+            'Town Developments',
+            key: ValueKey('realm-developments'),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
         ),
       ),
       AdaptiveActionGrid(
@@ -553,15 +561,21 @@ extension _MatchActionPanel on _MatchViewState {
                   ),
                 ],
                 const SizedBox(height: 5),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: accent,
-                    side: BorderSide(color: canDevelop ? accent : edge),
-                  ),
-                  onPressed: canDevelop ? () => send(DevelopTown(track)) : null,
-                  child: Text(
-                    complete ? 'Max level' : 'Develop ${track.name}',
-                    textAlign: TextAlign.center,
+                Semantics(
+                  identifier: 'develop-${track.name}',
+                  child: OutlinedButton(
+                    key: ValueKey('develop-${track.name}'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: canDevelop ? accent : edge),
+                    ),
+                    onPressed: canDevelop
+                        ? () => send(DevelopTown(track))
+                        : null,
+                    child: Text(
+                      complete ? 'Max level' : 'Develop ${track.name}',
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               ],
@@ -597,68 +611,72 @@ extension _MatchActionPanel on _MatchViewState {
               ? 'Done'
               : _instruction,
           key: _turnHintTarget,
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: Size(0, compact ? 42 : 48),
-              padding: compact
-                  ? const EdgeInsets.symmetric(horizontal: 10)
-                  : null,
-              textStyle: compact
-                  ? Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontSize: 13)
-                  : null,
-              disabledBackgroundColor: gameColor(
-                context,
-                const Color(0xff425963),
-                light: const Color(0xffeee9df),
+          child: Semantics(
+            identifier: 'turn-${s.phase.name}',
+            child: FilledButton.icon(
+              key: ValueKey('turn-${s.phase.name}'),
+              style: FilledButton.styleFrom(
+                minimumSize: Size(0, compact ? 42 : 48),
+                padding: compact
+                    ? const EdgeInsets.symmetric(horizontal: 10)
+                    : null,
+                textStyle: compact
+                    ? Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontSize: 13)
+                    : null,
+                disabledBackgroundColor: gameColor(
+                  context,
+                  const Color(0xff425963),
+                  light: const Color(0xffeee9df),
+                ),
+                disabledForegroundColor: gameColor(
+                  context,
+                  const Color(0xfff4eee2),
+                  light: const Color(0xff405458),
+                ),
+                backgroundColor: gameColor(context, const Color(0xffe5c183)),
+                foregroundColor: gameColor(context, const Color(0xff28271e)),
               ),
-              disabledForegroundColor: gameColor(
-                context,
-                const Color(0xfff4eee2),
-                light: const Color(0xff405458),
+              onPressed: _turnActionCallback,
+              icon: Icon(
+                s.phase == MatchPhase.roll
+                    ? Icons.casino_outlined
+                    : s.phase == MatchPhase.invasion
+                    ? Icons.shield_outlined
+                    : s.phase == MatchPhase.setupVillage ||
+                          s.phase == MatchPhase.setupRoad ||
+                          s.phase == MatchPhase.bandit
+                    ? Icons.format_list_numbered
+                    : Icons.check_circle_outline,
               ),
-              backgroundColor: gameColor(context, const Color(0xffe5c183)),
-              foregroundColor: gameColor(context, const Color(0xff28271e)),
-            ),
-            onPressed: _turnActionCallback,
-            icon: Icon(
-              s.phase == MatchPhase.roll
-                  ? Icons.casino_outlined
-                  : s.phase == MatchPhase.invasion
-                  ? Icons.shield_outlined
-                  : s.phase == MatchPhase.setupVillage ||
-                        s.phase == MatchPhase.setupRoad ||
-                        s.phase == MatchPhase.bandit
-                  ? Icons.format_list_numbered
-                  : Icons.check_circle_outline,
-            ),
-            label: Text(
-              s.phase == MatchPhase.roll
-                  ? 'Roll'
-                  : s.phase == MatchPhase.invasion
-                  ? compact
-                        ? 'Resolve'
-                        : 'Resolve Invasion'
-                  : s.phase == MatchPhase.actions
-                  ? 'Done'
-                  : s.phase == MatchPhase.setupVillage
-                  ? compact
-                        ? 'Site'
-                        : 'Choose site'
-                  : s.phase == MatchPhase.setupRoad
-                  ? compact
-                        ? 'Road'
-                        : 'Choose road'
-                  : s.phase == MatchPhase.bandit
-                  ? compact
-                        ? 'Bandit'
-                        : 'Move Bandit'
-                  : s.phase == MatchPhase.finished
-                  ? 'Done'
-                  : 'Choose on map',
-              style: TextStyle(
-                fontFamily: 'NotoSans',
-                color: gameColor(context, const Color(0xff172b33)),
+              label: Text(
+                s.phase == MatchPhase.roll
+                    ? 'Roll'
+                    : s.phase == MatchPhase.invasion
+                    ? compact
+                          ? 'Resolve'
+                          : 'Resolve Invasion'
+                    : s.phase == MatchPhase.actions
+                    ? 'Done'
+                    : s.phase == MatchPhase.setupVillage
+                    ? compact
+                          ? 'Site'
+                          : 'Choose site'
+                    : s.phase == MatchPhase.setupRoad
+                    ? compact
+                          ? 'Road'
+                          : 'Choose road'
+                    : s.phase == MatchPhase.bandit
+                    ? compact
+                          ? 'Bandit'
+                          : 'Move Bandit'
+                    : s.phase == MatchPhase.finished
+                    ? 'Done'
+                    : 'Choose on map',
+                style: TextStyle(
+                  fontFamily: 'NotoSans',
+                  color: gameColor(context, const Color(0xff172b33)),
+                ),
               ),
             ),
           ),

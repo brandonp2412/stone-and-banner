@@ -45,24 +45,27 @@ void main() {
       expect(find.text('Continue saved match'), findsOneWidget);
 
       Future<void> enterReplay() async {
-        await tester.tap(find.text('Import replay'));
+        await tester.tap(find.byKey(const ValueKey('home-import')));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextField).last, newReplay);
-        await tester.tap(find.text('Load'));
+        await tester.enterText(
+          find.byKey(const ValueKey('replay-input')),
+          newReplay,
+        );
+        await tester.tap(find.byKey(const ValueKey('replay-load')));
         await tester.pumpAndSettle();
       }
 
       await enterReplay();
       expect(find.text('Replace saved match?'), findsOneWidget);
       expect(find.textContaining('hot-seat mode'), findsOneWidget);
-      await tester.tap(find.text('Keep saved match'));
+      await tester.tap(find.byKey(const ValueKey('setup-keep-saved')));
       await tester.pumpAndSettle();
       var prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('stone_banner_local_replay_v1'), oldReplay);
       expect(find.text('Continue saved match'), findsOneWidget);
 
       await enterReplay();
-      await tester.tap(find.text('Import and replace'));
+      await tester.tap(find.byKey(const ValueKey('replay-confirm-replace')));
       await tester.pumpAndSettle();
       expect(find.text('Pass the device'), findsOneWidget);
       prefs = await SharedPreferences.getInstance();
@@ -83,7 +86,7 @@ void main() {
       await tester.pumpWidget(const StoneBannerApp());
       await tester.pumpAndSettle();
       await returnHome(tester);
-      await tester.tap(find.text('Continue saved match'));
+      await tester.tap(find.byKey(const ValueKey('home-continue')));
       await tester.pumpAndSettle();
       expect(find.text('Pass the device'), findsOneWidget);
     },
@@ -106,12 +109,15 @@ void main() {
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
     await returnHome(tester);
-    await tester.ensureVisible(find.text('Import replay'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-import')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Import replay'));
+    await tester.tap(find.byKey(const ValueKey('home-import')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).last, 'sbz1:invalid!');
-    await tester.tap(find.text('Load'));
+    await tester.enterText(
+      find.byKey(const ValueKey('replay-input')),
+      'sbz1:invalid!',
+    );
+    await tester.tap(find.byKey(const ValueKey('replay-load')));
     await tester.pumpAndSettle();
     expect(find.text('Replace saved match?'), findsNothing);
     expect(find.textContaining('Invalid replay code'), findsOneWidget);
@@ -137,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     await returnHome(tester);
     expect(find.text('Continue saved match'), findsOneWidget);
-    await tester.tap(find.text('Continue saved match'));
+    await tester.tap(find.byKey(const ValueKey('home-continue')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
   });

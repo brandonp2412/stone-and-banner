@@ -59,7 +59,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Realm'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -67,9 +67,9 @@ void main() {
     );
     expect(find.text('Spend paper on Innovation'), findsNothing);
     await tester.ensureVisible(
-      find.widgetWithText(OutlinedButton, 'Develop innovation'),
+      find.byKey(const ValueKey('develop-innovation')),
     );
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Develop innovation'));
+    await tester.tap(find.byKey(const ValueKey('develop-innovation')));
     await tester.pumpAndSettle();
     expect(state.current.level(StrategyDeck.innovation), 2);
     expect(state.current.stores[Resource.paper], before - 1);

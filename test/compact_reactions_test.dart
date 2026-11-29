@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
+import 'package:stone_and_banner/engine/emotes.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
@@ -39,11 +40,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Waiting for Ada…'), findsNothing);
-      await tester.tap(find.byTooltip('React'));
+      await tester.tap(find.byKey(const ValueKey('match-react')));
       await tester.pumpAndSettle();
-      final items = find.byType(PopupMenuItem<String>);
-      expect(items, findsNWidgets(6));
-      expect(tester.getSize(items.first).width, 48);
+      for (final emoji in gameEmotes) {
+        final item = find.byKey(ValueKey('emote-$emoji'));
+        expect(item, findsOneWidget);
+        expect(tester.getSize(item).width, 64);
+      }
       if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
         await tester.runAsync(() async {
           final boundary = tester.renderObject<RenderRepaintBoundary>(

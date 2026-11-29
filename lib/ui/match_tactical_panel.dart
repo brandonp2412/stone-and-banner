@@ -75,6 +75,7 @@ class TacticalPanel extends StatelessWidget {
             if (w.kind == TacticalKind.bandit &&
                 MatchEngine.canIntercept(state, responder))
               FilledButton.icon(
+                key: ValueKey('tactical-intercept'),
                 onPressed: () => onEvent(
                   RespondTactical(w.id, responder, TacticalChoice.intercept),
                 ),
@@ -88,6 +89,7 @@ class TacticalPanel extends StatelessWidget {
                 w.card!,
               ))
                 FilledButton.icon(
+                  key: ValueKey('tactical-counter-$i'),
                   onPressed: () => onEvent(
                     RespondTactical(
                       w.id,
@@ -105,6 +107,7 @@ class TacticalPanel extends StatelessWidget {
               for (final good in [Resource.wheat, Resource.ore])
                 if ((state.players[responder].stores[good] ?? 0) > 0)
                   FilledButton.icon(
+                    key: ValueKey('tactical-aid-${good.name}'),
                     onPressed: () => onEvent(
                       RespondTactical(
                         w.id,
@@ -120,6 +123,7 @@ class TacticalPanel extends StatelessWidget {
                     ),
                   ),
             OutlinedButton(
+              key: ValueKey('tactical-pass'),
               onPressed: () => onEvent(
                 RespondTactical(w.id, responder, TacticalChoice.pass),
               ),
@@ -135,7 +139,10 @@ class TacticalPanel extends StatelessWidget {
         if (!online)
           TextButton(
             onPressed: () => onEvent(TimeoutTactical(w.id, responder)),
-            child: const Text('Skip / timeout fallback'),
+            child: const Text(
+              'Skip / timeout fallback',
+              key: ValueKey('tactical-timeout'),
+            ),
           ),
       ],
     );

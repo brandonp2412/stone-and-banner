@@ -45,7 +45,7 @@ void main() {
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
     expect(tester.takeException(), isNull);
     final boardRect = tester.getRect(find.byKey(const ValueKey('realm-map')));
-    await tester.tap(find.byTooltip('Dismiss hint'));
+    await tester.tap(find.byKey(const ValueKey('hint-dismiss')));
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byKey(const ValueKey('realm-map'))), boardRect);
   });
@@ -64,11 +64,11 @@ void main() {
     expect(hint, findsOneWidget);
     expect(find.textContaining('Develop your Town in Realm'), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await tester.tap(find.descendant(of: hint, matching: find.text('Realm')));
+    await tester.tap(find.byKey(const ValueKey('hint-action')));
     await tester.pumpAndSettle();
     expect(hint, findsNothing);
     await tester.scrollUntilVisible(
-      find.text('Town Developments'),
+      find.byKey(const ValueKey('realm-developments')),
       150,
       scrollable: find.descendant(
         of: find.byKey(const ValueKey('mobile-action-hub')),
@@ -95,7 +95,7 @@ void main() {
     await prefs.setBool('gameplay_hints_enabled', false);
     await showMatch(tester, townState(21));
     expect(find.byKey(const ValueKey('town-production-hint')), findsNothing);
-    await tester.tap(find.text('Realm'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     expect(find.text('Town Developments'), findsOneWidget);
     expect(find.text('Gameplay hints'), findsNothing);

@@ -20,28 +20,30 @@ void main() {
 
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
 
     expect(find.text('Hot-seat'), findsOneWidget);
     expect(find.text('Vs bots'), findsOneWidget);
     expect(find.text('Computer opponents'), findsNothing);
-    await tester.tap(find.text('Vs bots'));
+    await tester.tap(find.byKey(const ValueKey('setup-bots')));
     await tester.pumpAndSettle();
     expect(find.text('1 bot'), findsOneWidget);
     expect(find.text('2 bots'), findsOneWidget);
     expect(find.text('3 bots'), findsNothing);
     expect(find.textContaining('1 human · 2 computers'), findsOneWidget);
-    await tester.tap(find.text('1 bot'));
+    await tester.tap(find.byKey(const ValueKey('setup-bot-count-1')));
     await tester.pumpAndSettle();
     expect(find.textContaining('2 humans · 1 computer'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Player names'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('setup-player-names')),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(TextField), findsNWidgets(2)); // two human names
 
-    await tester.ensureVisible(find.text('Start match'));
-    await tester.tap(find.text('Start match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
 
@@ -65,33 +67,37 @@ void main() {
 
       await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New local match'));
+      await tester.tap(find.byKey(const ValueKey('home-new-match')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Vs bots'));
+      await tester.tap(find.byKey(const ValueKey('setup-bots')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('4 players'));
+      await tester.ensureVisible(find.byKey(const ValueKey('setup-seats-4')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('4 players'));
+      await tester.tap(find.byKey(const ValueKey('setup-seats-4')));
       await tester.pumpAndSettle();
       expect(find.text('3 bots'), findsOneWidget);
-      await tester.ensureVisible(find.text('3 bots'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('setup-bot-count-3')),
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('3 bots'));
+      await tester.tap(find.byKey(const ValueKey('setup-bot-count-3')));
       await tester.pumpAndSettle();
       expect(find.textContaining('1 human · 3 computer'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Player names'));
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('setup-player-names')),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsOneWidget); // one human name
       await tester.enterText(
-        find.widgetWithText(TextField, 'Player 1'),
+        find.byKey(const ValueKey('setup-player-0')),
         'Presley',
       );
       tester.testTextInput.hide();
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Start match'));
-      await tester.tap(find.text('Start match'));
+      await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
+      await tester.tap(find.byKey(const ValueKey('setup-start')));
       await tester.pumpAndSettle();
       expect(find.text('Pass the device'), findsNothing);
       expect(find.byType(MatchView), findsOneWidget);
@@ -128,22 +134,22 @@ void main() {
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     expect(find.text('Start new match'), findsOneWidget);
     expect(find.text('Replaces your saved match'), findsOneWidget);
-    final button = find.widgetWithText(FilledButton, 'Start new match');
+    final button = find.byKey(const ValueKey('setup-start'));
     expect(tester.getSize(button).height, lessThan(60));
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('Replace saved match?'), findsOneWidget);
-    await tester.tap(find.text('Keep saved match'));
+    await tester.tap(find.byKey(const ValueKey('setup-keep-saved')));
     await tester.pumpAndSettle();
     expect(find.text('Match setup'), findsOneWidget);
     expect(find.text('Pass the device'), findsNothing);
     await tester.tap(button);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start new match').last);
+    await tester.tap(find.byKey(const ValueKey('setup-confirm-replace')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
   });
@@ -153,11 +159,11 @@ void main() {
   ) async {
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Start match'));
-    await tester.tap(find.text('Start match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);
 
@@ -180,27 +186,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);
     expect(find.text('Hot-seat'), findsNothing);
-    await tester.ensureVisible(find.text('Learn the rules'));
+    await tester.ensureVisible(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Learn the rules'));
+    await tester.tap(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
     expect(find.text('Setup and turn order'), findsOneWidget);
-    await tester.tap(find.text('Setup and turn order'));
+    await tester.tap(find.byKey(const ValueKey('rules-section-setup')));
     await tester.pumpAndSettle();
     expect(find.text('Your first two placements'), findsOneWidget);
-    await tester.enterText(find.byType(TextField), 'ore aid');
+    await tester.enterText(
+      find.byKey(const ValueKey('rules-search')),
+      'ore aid',
+    );
     await tester.pumpAndSettle();
     expect(find.text('Pledging emergency aid'), findsOneWidget);
-    await tester.tap(find.byTooltip('Clear search'));
+    await tester.tap(find.byKey(const ValueKey('rules-clear-search')));
     await tester.pumpAndSettle();
     expect(find.text('Setup and turn order'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to Home').first);
+    await tester.tap(find.byKey(const ValueKey('page-back')));
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     expect(find.text('Match setup'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to Home').first);
+    await tester.tap(find.byKey(const ValueKey('page-back')));
     await tester.pumpAndSettle();
     expect(find.text('New local match'), findsOneWidget);
   });
@@ -210,13 +219,15 @@ void main() {
   ) async {
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Player names'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('setup-player-names')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('World seed'), findsNothing);
-    await tester.enterText(find.widgetWithText(TextField, 'Player 1'), ' ');
-    await tester.tap(find.text('Start match'));
+    await tester.enterText(find.byKey(const ValueKey('setup-player-0')), ' ');
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     expect(find.text('Enter a name for each human player.'), findsOneWidget);
     expect(find.text('Start match'), findsOneWidget);

@@ -124,7 +124,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Exchanges'), findsOneWidget);
     expect(find.text('2'), findsWidgets);
-    await tester.tap(find.widgetWithText(FilledButton, 'Exchange'));
+    await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();
     expect(events.whereType<BankExchange>().single.times, 2);
     await tester.pumpWidget(const SizedBox.shrink());

@@ -55,9 +55,9 @@ void main() {
       app(FriendsPage(controller: controller, suggested: [mira, rowan])),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add friend').first);
+    await tester.tap(find.byKey(ValueKey('friend-add-${mira.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Add friend').first);
+    await tester.tap(find.byKey(ValueKey('friend-add-${rowan.id}')));
     await tester.pumpAndSettle();
     expect(controller.contacts.map((f) => f.id), [mira.id, rowan.id]);
     expect(controller.legacy, isEmpty);
@@ -70,9 +70,9 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/friends_page.png'),
     );
-    await tester.tap(find.byTooltip('Friend options').first);
+    await tester.tap(find.byKey(ValueKey('friend-options-${mira.id}')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove friend'));
+    await tester.tap(find.byKey(const ValueKey('friend-remove')));
     await tester.pumpAndSettle();
     final restored = FriendsController(networkEnabled: false);
     addTearDown(restored.dispose);
@@ -101,11 +101,14 @@ void main() {
     );
     await tester.pumpWidget(app(const P2pRoomPage()));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Paste invitation'));
+    await tester.tap(find.byKey(const ValueKey('p2p-paste-invite')));
     await tester.pumpAndSettle();
     expect(find.text('Join game'), findsOneWidget);
     expect(
-      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('p2p-name')))
+          .controller!
+          .text,
       'Guest',
     );
   });
@@ -114,7 +117,10 @@ void main() {
     await tester.pumpWidget(app(const P2pRoomPage()));
     await tester.pumpAndSettle();
     expect(
-      tester.widget<TextField>(find.byType(TextField).last).controller!.text,
+      tester
+          .widget<TextField>(find.byKey(const ValueKey('p2p-name')))
+          .controller!
+          .text,
       'Mira',
     );
   });
@@ -126,9 +132,9 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/multiplayer_setup_compact.png'),
     );
-    await tester.tap(find.text('Host game'));
+    await tester.tap(find.byKey(const ValueKey('p2p-host')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Fill with bots'));
+    await tester.tap(find.byKey(const ValueKey('p2p-fill-bots')));
     await tester.pumpAndSettle();
     expect(find.textContaining('Start with 2 bot opponents'), findsOneWidget);
     if (autoUpdateGoldenFiles) {
@@ -137,8 +143,8 @@ void main() {
         matchesGoldenFile('goldens/multiplayer_lobby_compact.png'),
       );
     }
-    await tester.ensureVisible(find.text('Remove all bots'));
-    await tester.tap(find.text('Remove all bots'));
+    await tester.ensureVisible(find.byKey(const ValueKey('p2p-remove-bots')));
+    await tester.tap(find.byKey(const ValueKey('p2p-remove-bots')));
     await tester.pumpAndSettle();
     expect(find.text('Start multiplayer match'), findsOneWidget);
   });
@@ -194,7 +200,7 @@ void main() {
     await tester.pumpAndSettle();
     final actions = find.byKey(const ValueKey('mobile-action-hub'));
     if (actions.evaluate().isEmpty) {
-      await tester.tap(find.text('Actions').first);
+      await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
       await tester.pumpAndSettle();
     }
     final controller = tester.widget<TabBar>(find.byType(TabBar)).controller!;

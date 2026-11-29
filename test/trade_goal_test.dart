@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
-import 'package:stone_and_banner/ui/resource_icon.dart';
 import 'package:stone_and_banner/ui/trade_picker.dart';
 import 'package:stone_and_banner/engine/board.dart';
 
@@ -36,7 +35,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(ResourceIcon).first);
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pumpAndSettle();
     expect(find.text('Bank exchange'), findsOneWidget);
     expect(find.text('AIM FOR'), findsNothing);
@@ -51,7 +50,7 @@ void main() {
         isNotNull,
       ),
     );
-    await tester.tap(find.text('Player'));
+    await tester.tap(find.byKey(const ValueKey('trade-kind-player')));
     await tester.pumpAndSettle();
     expect(find.text('Standing offer'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -94,7 +94,7 @@ void main() {
     expect(find.text('Extend your road?'), findsOneWidget);
     expect(find.textContaining('Cost:'), findsWidgets);
 
-    await tester.tap(find.text('Choose location'));
+    await tester.tap(find.byKey(const ValueKey('road-choose-location')));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Cancel selection'), findsOneWidget);
     expect(find.text('Build a road'), findsNothing);
@@ -126,7 +126,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Build').hitTestable());
+    await tester.tap(
+      find.byKey(const ValueKey('match-tab-build')).hitTestable(),
+    );
     await tester.pumpAndSettle();
     expect(
       resourceLabel('Town: 2 wheat · 3 ore', contains: true),

@@ -47,16 +47,16 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Player trade');
-    await tester.tap(find.text('Player trade'));
+    await scrollToAction(tester, 'create-player-offer');
+    await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pumpAndSettle();
     final addWheat = find.byKey(const ValueKey('trade-give-wheat'));
     await tester.ensureVisible(addWheat);
     await tester.tap(addWheat);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Send offer'));
+    await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();
     final offer = events.whereType<ProposeTrade>().single;
     expect(offer.gives.length, 2);

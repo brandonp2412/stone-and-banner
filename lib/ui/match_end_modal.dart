@@ -70,16 +70,19 @@ class _MatchEndModalState extends State<MatchEndModal>
     super.dispose();
   }
 
-  Widget _playAgainButton(Color accent, bool compact) => FilledButton.icon(
-    key: const ValueKey('match-finale-play-again'),
-    onPressed: widget.onPlayAgain,
-    icon: const Icon(Icons.replay_rounded, size: 18),
-    label: const Text('Play again'),
-    style: FilledButton.styleFrom(
-      backgroundColor: accent,
-      foregroundColor: gameColor(context, const Color(0xff17242b)),
-      minimumSize: Size.fromHeight(compact ? 35 : 44),
-      padding: const EdgeInsets.symmetric(horizontal: 9),
+  Widget _playAgainButton(Color accent, bool compact) => Semantics(
+    identifier: 'match-finale-play-again',
+    child: FilledButton.icon(
+      key: const ValueKey('match-finale-play-again'),
+      onPressed: widget.onPlayAgain,
+      icon: const Icon(Icons.replay_rounded, size: 18),
+      label: const Text('Play again'),
+      style: FilledButton.styleFrom(
+        backgroundColor: accent,
+        foregroundColor: gameColor(context, const Color(0xff17242b)),
+        minimumSize: Size.fromHeight(compact ? 35 : 44),
+        padding: const EdgeInsets.symmetric(horizontal: 9),
+      ),
     ),
   );
 

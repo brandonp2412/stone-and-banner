@@ -51,16 +51,18 @@ void main() {
         );
         await tester.pumpAndSettle();
         if (size.width < 900) {
-          await tester.tap(find.text('Actions'));
+          await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
           await tester.pumpAndSettle();
-          await scrollToAction(tester, 'Cards');
+          await scrollToAction(tester, 'strategy-hand');
         } else {
-          await tester.tap(find.text('Cards'));
+          await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
           await tester.pumpAndSettle();
         }
         expect(find.text('Forecast'), findsOneWidget);
-        await tester.ensureVisible(find.text('Forecast'));
-        await tester.tap(find.text('Forecast'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('hand-card-forecast-0')),
+        );
+        await tester.tap(find.byKey(const ValueKey('hand-card-forecast-0')));
         await tester.pumpAndSettle();
         expect(find.text('No legal play right now.'), findsNothing);
         expect(
@@ -99,9 +101,9 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cards'));
+    await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
-    final card = find.widgetWithText(InkWell, 'Forecast');
+    final card = find.byKey(const ValueKey('hand-card-forecast-0'));
     expect(card, findsOneWidget);
     final node = tester.getSemantics(card);
     expect(node.label, contains('Forecast'));
@@ -140,15 +142,17 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Cards');
+    await scrollToAction(tester, 'strategy-hand');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.textContaining('Strategy hand'));
+    await tester.ensureVisible(find.byKey(const ValueKey('strategy-hand')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Forecast'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hand-card-forecast-0')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Forecast'));
+    await tester.tap(find.byKey(const ValueKey('hand-card-forecast-0')));
     await tester.pumpAndSettle();
     expect(
       find.descendant(
@@ -157,10 +161,10 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(resourceLabel('Collect 1 wood'));
+    await tester.tap(find.byKey(const ValueKey('card-option---------wood')));
     await tester.pumpAndSettle();
     expect(state.current.cards, hasLength(1), reason: 'Selection is not play');
-    await tester.tap(find.text('Play selected card'));
+    await tester.tap(find.byKey(const ValueKey('card-play')));
     await tester.pumpAndSettle();
     expect(state.current.cards, isEmpty);
     expect(state.current.stores[Resource.wood], before + 1);
@@ -189,15 +193,19 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Cards');
+    await scrollToAction(tester, 'strategy-hand');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.textContaining('Strategy hand'));
+    await tester.ensureVisible(find.byKey(const ValueKey('strategy-hand')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Fortification Plans'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hand-card-fortification-plans-0')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Fortification Plans'));
+    await tester.tap(
+      find.byKey(const ValueKey('hand-card-fortification-plans-0')),
+    );
     await tester.pumpAndSettle();
     expect(find.text('No legal play right now.'), findsNothing);
     expect(
@@ -208,15 +216,15 @@ void main() {
           .onPressed,
       isNull,
     );
-    await tester.tap(find.text('Discard this card'));
+    await tester.tap(find.byKey(const ValueKey('card-discard')));
     await tester.pumpAndSettle();
     expect(find.text('Discard this card?'), findsOneWidget);
-    await tester.tap(find.text('Keep card'));
+    await tester.tap(find.byKey(const ValueKey('card-keep')));
     await tester.pumpAndSettle();
     expect(state.current.cards, hasLength(1));
-    await tester.tap(find.text('Discard this card'));
+    await tester.tap(find.byKey(const ValueKey('card-discard')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Discard', skipOffstage: false).last);
+    await tester.tap(find.byKey(const ValueKey('card-confirm-discard')));
     await tester.pumpAndSettle();
     expect(state.current.cards, isEmpty);
   });
@@ -243,25 +251,36 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Cards');
+    await scrollToAction(tester, 'strategy-hand');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.textContaining('Strategy hand'));
+    await tester.ensureVisible(find.byKey(const ValueKey('strategy-hand')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Open Routes'));
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('hand-card-open-routes-0')),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Open Routes'));
+    await tester.tap(find.byKey(const ValueKey('hand-card-open-routes-0')));
     await tester.pumpAndSettle();
     expect(find.text('Choose what to give'), findsOneWidget);
-    final group = resourceLabel('Give 1 ', contains: true).first;
+    final group = find.byKey(const ValueKey('card-group-give-wood'));
     await tester.tap(group);
     await tester.pumpAndSettle();
     expect(find.text('Choose a legal target or exchange'), findsOneWidget);
-    await tester.tap(resourceLabel('receive 1 ', contains: true).first);
+    final option = find.byKey(const ValueKey('card-option-------wood-ore'));
+    await tester.scrollUntilVisible(
+      option,
+      80,
+      scrollable: find.descendant(
+        of: find.byKey(const ValueKey('card-options-list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.tap(option);
     await tester.pumpAndSettle();
     expect(state.current.cards, hasLength(1));
-    await tester.tap(find.text('Play selected card'));
+    await tester.tap(find.byKey(const ValueKey('card-play')));
     await tester.pumpAndSettle();
     expect(state.current.cards, isEmpty);
     expect(tester.takeException(), isNull);

@@ -63,7 +63,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text(card.name));
+        await tester.tap(find.byKey(ValueKey('hand-card-${card.id}-0')));
         await tester.pumpAndSettle();
         final option = MatchEngine.legalCardPlays(initial, 0).first;
         final targetLabel = switch (card.power) {
@@ -81,7 +81,7 @@ void main() {
           _ => null,
         };
         if (targetLabel != null) expect(find.text(targetLabel), findsOneWidget);
-        final confirm = find.widgetWithText(FilledButton, 'Play selected card');
+        final confirm = find.byKey(const ValueKey('card-play'));
         expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
         expect(accepted, isEmpty);
         // Exchanges and raids first choose a resource or rival, then a target.

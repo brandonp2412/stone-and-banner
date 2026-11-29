@@ -117,6 +117,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         content: ResourceLabel('Cost: $cost', showNames: true),
         actions: [
           TextButton(
+            key: ValueKey('board-dialog-cancel'),
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
@@ -144,10 +145,12 @@ extension _MatchBoardInteraction on _MatchViewState {
         ),
         actions: [
           TextButton(
+            key: ValueKey('board-dialog-cancel'),
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
           FilledButton(
+            key: ValueKey('road-choose-location'),
             onPressed: available ? () => Navigator.pop(context, true) : null,
             child: const Text('Choose location'),
           ),
@@ -200,6 +203,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         ),
         actions: [
           TextButton(
+            key: ValueKey('board-dialog-cancel'),
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
@@ -264,6 +268,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         ),
         actions: [
           TextButton(
+            key: ValueKey('board-dialog-cancel'),
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
@@ -517,11 +522,13 @@ extension _MatchBoardInteraction on _MatchViewState {
             ),
             actions: [
               TextButton(
+                key: ValueKey('board-dialog-cancel'),
                 onPressed: () => Navigator.pop(context),
                 child: const Text('Cancel'),
               ),
               for (final n in victims)
                 FilledButton(
+                  key: ValueKey('bandit-victim-$n'),
                   style: FilledButton.styleFrom(
                     backgroundColor: seatColors[n],
                     foregroundColor: const Color(0xff172025),
@@ -564,6 +571,7 @@ extension _MatchBoardInteraction on _MatchViewState {
                   child: const Text('Close'),
                 ),
                 FilledButton(
+                  key: ValueKey('guard-confirm-upgrade'),
                   onPressed: MatchEngine.legalPromote(s, vertex)
                       ? () {
                           Navigator.pop(dialogContext);
@@ -664,6 +672,7 @@ extension _MatchBoardInteraction on _MatchViewState {
               ),
               actions: [
                 TextButton(
+                  key: ValueKey('board-dialog-cancel'),
                   onPressed: () => Navigator.pop(context),
                   child: const Text('Cancel'),
                 ),

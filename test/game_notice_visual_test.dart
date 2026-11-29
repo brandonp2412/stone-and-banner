@@ -34,14 +34,27 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Host game'));
-      await tester.tap(find.text('Host game'));
+      await tester.ensureVisible(find.byKey(const ValueKey('p2p-host')));
+      await tester.tap(find.byKey(const ValueKey('p2p-host')));
       await tester.pumpAndSettle();
       expect(find.textContaining('WebRTC tries'), findsNothing);
+      final pane = tester.element(find.byKey(const ValueKey('p2p-main-pane')));
+      final viewport = find.byElementPredicate((element) {
+        if (element.widget is! Scrollable) return false;
+        var belongsToPane = false;
+        element.visitAncestorElements((ancestor) {
+          if (ancestor == pane) {
+            belongsToPane = true;
+            return false;
+          }
+          return ancestor.widget is! Scrollable;
+        });
+        return belongsToPane;
+      });
       await tester.scrollUntilVisible(
-        find.text('Copy connection diagnostics'),
+        find.byKey(const ValueKey('p2p-copy-diagnostics')),
         180,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: viewport,
       );
       expect(find.text('Copy connection diagnostics'), findsOneWidget);
       final notice = GameNotice.snackBar(

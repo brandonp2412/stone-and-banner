@@ -78,17 +78,21 @@ extension _MatchPlayerControls on _MatchViewState {
         },
       ),
     if (widget.onLeaveRoom != null)
-      ListTile(
-        key: const ValueKey('match-leave-room-menu'),
-        leading: const Icon(Icons.exit_to_app_outlined),
-        title: const Text('Leave room'),
-        onTap: () {
-          Navigator.of(context).pop();
-          widget.onLeaveRoom?.call();
-        },
+      Semantics(
+        identifier: 'match-leave-room-menu',
+        child: ListTile(
+          key: const ValueKey('match-leave-room-menu'),
+          leading: const Icon(Icons.exit_to_app_outlined),
+          title: const Text('Leave room'),
+          onTap: () {
+            Navigator.of(context).pop();
+            widget.onLeaveRoom?.call();
+          },
+        ),
       ),
     if (widget.onSettings != null)
       ListTile(
+        key: ValueKey('match-menu-settings'),
         leading: const Icon(Icons.settings),
         title: const Text("Settings"),
         onTap: () async {
@@ -99,6 +103,7 @@ extension _MatchPlayerControls on _MatchViewState {
       ),
     if (widget.onRules != null)
       ListTile(
+        key: ValueKey('match-menu-rules'),
         leading: const Icon(Icons.menu_book),
         title: const Text('Rules'),
         onTap: () {
@@ -108,6 +113,7 @@ extension _MatchPlayerControls on _MatchViewState {
       ),
     if (widget.onHome != null)
       ListTile(
+        key: ValueKey('match-menu-home'),
         leading: const Icon(Icons.home_outlined),
         title: const Text('Home'),
         onTap: () {
@@ -118,8 +124,9 @@ extension _MatchPlayerControls on _MatchViewState {
   ];
 
   Widget _emoteButton() => PopupMenuButton<String>(
+    key: const ValueKey('match-react'),
     tooltip: 'React',
-    constraints: const BoxConstraints.tightFor(width: 48),
+    constraints: const BoxConstraints.tightFor(width: 64),
     menuPadding: const EdgeInsets.symmetric(vertical: 4),
     icon: const Text('🙂', style: TextStyle(fontSize: 22)),
     onSelected: (emoji) {
@@ -133,11 +140,15 @@ extension _MatchPlayerControls on _MatchViewState {
       }
     },
     itemBuilder: (context) => [
-      for (final emoji in ['👋', '😄', '😤', '😏', '👏', '🤝'])
+      for (final emoji in gameEmotes)
         PopupMenuItem(
+          key: ValueKey('emote-$emoji'),
           value: emoji,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: Center(child: GameEmoteIcon(emoji, size: 24)),
+          child: Tooltip(
+            message: emoji == '👉⌚' ? 'Hurry up' : emoji,
+            child: Center(child: GameEmoteIcon(emoji, size: 24)),
+          ),
         ),
     ],
   );
@@ -215,6 +226,10 @@ extension _MatchPlayerControls on _MatchViewState {
           SizedBox(
             height: height - 6,
             child: Semantics(
+              key: i == viewerSeat ? const ValueKey('own-player-tile') : null,
+              identifier: i == viewerSeat
+                  ? 'own-player-tile'
+                  : 'player-tile-$i',
               label:
                   '${s.players[i].id}, ${MatchEngine.score(s, i)} of 15 Renown${i == winner
                       ? ', winner'
@@ -276,26 +291,6 @@ extension _MatchPlayerControls on _MatchViewState {
                                       ),
                                     ),
                                   ),
-                                  if (!portrait &&
-                                      MediaQuery.sizeOf(context).width < 900 &&
-                                      !_hasTopActivitySpace)
-                                    Expanded(
-                                      child: MatchActivity(
-                                        key: ValueKey('player-emote-$i'),
-                                        state: s,
-                                        viewerSeat: viewerSeat,
-                                        targetSeat: i,
-                                        emotesOnly: true,
-                                        computerSeats: widget.computerSeats,
-                                        emote: widget.networkEmote ?? _emote,
-                                        emoteSerial:
-                                            widget.online &&
-                                                widget.onEmote != null
-                                            ? widget.networkEmoteSerial
-                                            : _emoteSerial,
-                                        emoteSeat: widget.networkEmoteSeat,
-                                      ),
-                                    ),
                                 ],
                               ),
                             ),
@@ -389,24 +384,6 @@ extension _MatchPlayerControls on _MatchViewState {
                               ),
                           ],
                         ),
-                        if (!portrait && !_hasTopActivitySpace)
-                          Positioned.fill(
-                            child: MatchActivity(
-                              key: ValueKey('activity-seat-$i'),
-                              state: s,
-                              viewerSeat: viewerSeat,
-                              targetSeat: i,
-                              showEmotes: false,
-                              fastForwardingBots: widget.fastForwardingBots,
-                              computerSeats: widget.computerSeats,
-                              emote: widget.networkEmote ?? _emote,
-                              emoteSerial:
-                                  widget.online && widget.onEmote != null
-                                  ? widget.networkEmoteSerial
-                                  : _emoteSerial,
-                              emoteSeat: widget.networkEmoteSeat,
-                            ),
-                          ),
                       ],
                     ),
                   ),
@@ -688,40 +665,50 @@ extension _MatchPlayerControls on _MatchViewState {
   Widget _matchTab(int index, IconData icon, String label) => Tooltip(
     key: index == 3 ? _realmHintTarget : _tabHintTargets[index],
     message: label,
-    child: Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        if (index == 2)
-          AnimatedBuilder(
-            animation: _cardsTabController,
-            builder: (context, _) => Transform.translate(
-              offset: Offset(0, -3 * _cardsTabPulse),
-              child: Transform.scale(
-                key: const ValueKey('cards-tab-pulse'),
-                scale: 1 + 0.2 * _cardsTabPulse,
-                child: Badge(
-                  backgroundColor: gameColor(context, const Color(0xffe5c183)),
-                  textColor: const Color(0xff28271e),
-                  offset: const Offset(8, -3),
-                  label: Text(
-                    '$_cardCount',
-                    key: const ValueKey('cards-count-badge'),
-                  ),
-                  child: Icon(
-                    icon,
-                    size: 20,
-                    color: _cardsTabController.isAnimating
-                        ? gameColor(context, const Color(0xffefd6a3))
-                        : null,
+    child: Semantics(
+      identifier:
+          'match-tab-${const ['build', 'trade', 'cards', 'realm'][index]}',
+      child: Column(
+        key: ValueKey(
+          'match-tab-${const ['build', 'trade', 'cards', 'realm'][index]}',
+        ),
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          if (index == 2)
+            AnimatedBuilder(
+              animation: _cardsTabController,
+              builder: (context, _) => Transform.translate(
+                offset: Offset(0, -3 * _cardsTabPulse),
+                child: Transform.scale(
+                  key: const ValueKey('cards-tab-pulse'),
+                  scale: 1 + 0.2 * _cardsTabPulse,
+                  child: Badge(
+                    backgroundColor: gameColor(
+                      context,
+                      const Color(0xffe5c183),
+                    ),
+                    textColor: const Color(0xff28271e),
+                    offset: const Offset(8, -3),
+                    label: Text(
+                      '$_cardCount',
+                      key: const ValueKey('cards-count-badge'),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 20,
+                      color: _cardsTabController.isAnimating
+                          ? gameColor(context, const Color(0xffefd6a3))
+                          : null,
+                    ),
                   ),
                 ),
               ),
-            ),
-          )
-        else
-          Icon(icon, size: 20),
-        Text(label),
-      ],
+            )
+          else
+            Icon(icon, size: 20),
+          Text(label),
+        ],
+      ),
     ),
   );
 }

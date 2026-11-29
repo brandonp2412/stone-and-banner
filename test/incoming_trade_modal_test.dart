@@ -85,7 +85,7 @@ void main() {
     refresh(() => state = state.copyWith(round: state.round + 1));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsNothing);
-    await tester.tap(find.text('Trade').first);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     final decline = find.byKey(ValueKey('decline-offer-$offerId'));
     expect(decline, findsOneWidget);
@@ -169,9 +169,9 @@ void main() {
     expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsNothing);
     expect(find.byKey(const ValueKey('restore-bot-trade')), findsNothing);
     expect(actions, isEmpty);
-    await tester.tap(find.text('Actions').first);
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pump();
-    await tester.tap(find.text('Trade').first);
+    await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
     final decline = find.byKey(
       ValueKey('decline-offer-${state.offers.single.id}'),

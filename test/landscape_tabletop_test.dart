@@ -108,10 +108,10 @@ Future<void> selectMobileCategory(WidgetTester tester, String category) async {
   await scrollToAction(
     tester,
     {
-      'Build': 'Road',
-      'Trade': 'Player trade',
-      'Cards': 'Cards',
-      'Realm': 'Town Developments',
+      'Build': 'build-road',
+      'Trade': 'create-player-offer',
+      'Cards': 'strategy-hand',
+      'Realm': 'realm-developments',
     }[category]!,
   );
 }
@@ -137,7 +137,7 @@ void main() {
       textScaler: const NonlinearTestScaler(),
     );
     expect(tester.takeException(), isNull);
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
     for (final tab in ['Trade', 'Cards', 'Realm', 'Build']) {
       await selectMobileCategory(tester, tab);
@@ -221,14 +221,14 @@ void main() {
         find.byKey(const ValueKey('realm-map')),
       );
       expect(tester.takeException(), isNull);
-      await tester.tap(find.text('Actions'));
+      await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
       await tester.pumpAndSettle();
       for (final tab in ['Trade', 'Cards', 'Realm', 'Build']) {
         await selectMobileCategory(tester, tab);
         expect(find.text('Done'), findsNothing);
         expect(tester.takeException(), isNull, reason: tab);
       }
-      await tester.tap(find.byTooltip('Back to map'));
+      await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byKey(const ValueKey('realm-map'))),
@@ -311,18 +311,19 @@ void main() {
     tester,
   ) async {
     await display(tester, const Size(640, 320), tableWithSupplies());
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Road');
+    await scrollToAction(tester, 'build-road');
     await tester.pumpAndSettle();
     expect(find.text('Done'), findsNothing);
-    for (final label in ['Road', 'Village', 'Upgrade']) {
-      await tester.ensureVisible(find.text(label));
+    for (final id in ['build-road', 'build-village', 'build-upgrade']) {
+      final control = find.byKey(ValueKey(id));
+      await tester.ensureVisible(control);
       await tester.pumpAndSettle();
-      expect(find.text(label).hitTestable(), findsOneWidget);
+      expect(control.hitTestable(), findsOneWidget);
     }
 
-    await scrollToAction(tester, 'Player trade');
+    await scrollToAction(tester, 'create-player-offer');
     await tester.pumpAndSettle();
     for (final label in ['Bank trade', 'Player trade']) {
       expect(find.text(label).hitTestable(), findsOneWidget);
@@ -338,7 +339,7 @@ void main() {
       const Size(844, 390),
       tableWithSupplies(withCards: true).copyWith(phase: MatchPhase.roll),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
     await selectMobileCategory(tester, 'Cards');
     expect(
@@ -348,7 +349,7 @@ void main() {
     expect(find.textContaining('Strategy hand'), findsOneWidget);
     expect(find.text('Roll'), findsNothing);
     expect(find.byTooltip('Back to map'), findsOneWidget);
-    await tester.tap(find.byTooltip('Back to map'));
+    await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
     await tester.pumpAndSettle();
     expect(find.text('Roll'), findsOneWidget);
     expect(tester.takeException(), isNull);

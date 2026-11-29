@@ -3,10 +3,17 @@ part of 'main.dart';
 extension _AppSetup on _StoneBannerAppState {
   Widget _setupContent(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
+      final compact = isCompactLandscape(context);
+      final showHeader = MediaQuery.sizeOf(context).width < 900;
+      final header = CompactPageHeader(
+        title: 'Match setup',
+        onBack: () => _updateView(() => page = Page.home),
+        backTooltip: 'Back to Home',
+      );
       final optionList = ListView(
         padding: EdgeInsets.all(isCompactLandscape(context) ? 8 : 20),
         children: [
-          if (!isCompactLandscape(context))
+          if (!showHeader)
             Text(
               'Match setup',
               style: Theme.of(context).textTheme.headlineSmall,
@@ -32,16 +39,25 @@ extension _AppSetup on _StoneBannerAppState {
             spacing: 8,
             runSpacing: 4,
             children: [
-              ChoiceChip(
-                label: const Text('Hot-seat'),
-                selected: !computerOpponents,
-                onSelected: (_) =>
-                    _updateSetup(() => computerOpponents = false),
+              Semantics(
+                identifier: 'setup-hot-seat',
+                child: ChoiceChip(
+                  key: ValueKey('setup-hot-seat'),
+                  label: const Text('Hot-seat'),
+                  selected: !computerOpponents,
+                  onSelected: (_) =>
+                      _updateSetup(() => computerOpponents = false),
+                ),
               ),
-              ChoiceChip(
-                label: const Text('Vs bots'),
-                selected: computerOpponents,
-                onSelected: (_) => _updateSetup(() => computerOpponents = true),
+              Semantics(
+                identifier: 'setup-bots',
+                child: ChoiceChip(
+                  key: ValueKey('setup-bots'),
+                  label: const Text('Vs bots'),
+                  selected: computerOpponents,
+                  onSelected: (_) =>
+                      _updateSetup(() => computerOpponents = true),
+                ),
               ),
             ],
           ),
@@ -51,26 +67,26 @@ extension _AppSetup on _StoneBannerAppState {
             runSpacing: 4,
             children: [
               for (final count in [3, 4, 5, 6])
-                ChoiceChip(
-                  label: Text('$count players'),
-                  selected: seats == count,
-                  onSelected: (_) => _updateSetup(() {
-                    seats = count;
-                    if (aiOpponentCount >= seats) aiOpponentCount = seats - 1;
-                  }),
+                Semantics(
+                  identifier: 'setup-seats-$count',
+                  child: ChoiceChip(
+                    key: ValueKey('setup-seats-$count'),
+                    label: Text('$count players'),
+                    selected: seats == count,
+                    onSelected: (_) => _updateSetup(() {
+                      seats = count;
+                      if (aiOpponentCount >= seats) aiOpponentCount = seats - 1;
+                    }),
+                  ),
                 ),
             ],
           ),
         ],
       );
-      final options = isCompactLandscape(context)
+      final options = compact
           ? Column(
               children: [
-                CompactPageHeader(
-                  title: 'Match setup',
-                  onBack: () => _updateView(() => page = Page.home),
-                  backTooltip: 'Back to Home',
-                ),
+                header,
                 Expanded(child: optionList),
               ],
             )
@@ -86,6 +102,7 @@ extension _AppSetup on _StoneBannerAppState {
                 if (isCompactLandscape(context)) ...[
                   Text(
                     'Player names',
+                    key: const ValueKey('setup-player-names'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   if (computerOpponents) ...[
@@ -114,11 +131,15 @@ extension _AppSetup on _StoneBannerAppState {
                     runSpacing: 4,
                     children: [
                       for (var i = 1; i < seats; i++)
-                        ChoiceChip(
-                          label: Text('$i ${i == 1 ? 'bot' : 'bots'}'),
-                          selected: aiOpponentCount == i,
-                          onSelected: (_) =>
-                              _updateSetup(() => aiOpponentCount = i),
+                        Semantics(
+                          identifier: 'setup-bot-count-$i',
+                          child: ChoiceChip(
+                            key: ValueKey('setup-bot-count-$i'),
+                            label: Text('$i ${i == 1 ? 'bot' : 'bots'}'),
+                            selected: aiOpponentCount == i,
+                            onSelected: (_) =>
+                                _updateSetup(() => aiOpponentCount = i),
+                          ),
                         ),
                     ],
                   ),
@@ -130,11 +151,15 @@ extension _AppSetup on _StoneBannerAppState {
                     spacing: 8,
                     children: [
                       for (final level in BotDifficulty.values)
-                        ChoiceChip(
-                          label: Text(level.label),
-                          selected: botDifficulty == level,
-                          onSelected: (_) =>
-                              _updateSetup(() => botDifficulty = level),
+                        Semantics(
+                          identifier: 'setup-difficulty-${level.name}',
+                          child: ChoiceChip(
+                            key: ValueKey('setup-difficulty-${level.name}'),
+                            label: Text(level.label),
+                            selected: botDifficulty == level,
+                            onSelected: (_) =>
+                                _updateSetup(() => botDifficulty = level),
+                          ),
                         ),
                     ],
                   ),
@@ -161,6 +186,7 @@ extension _AppSetup on _StoneBannerAppState {
                   const SizedBox(height: 16),
                   Text(
                     'Player names',
+                    key: const ValueKey('setup-player-names'),
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
@@ -173,19 +199,23 @@ extension _AppSetup on _StoneBannerAppState {
                     padding: EdgeInsets.only(
                       bottom: isCompactLandscape(context) ? 4 : 10,
                     ),
-                    child: TextField(
-                      controller: names[i],
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        labelText: 'Player ${i + 1}',
-                        isDense: isCompactLandscape(context),
-                        contentPadding: isCompactLandscape(context)
-                            ? const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 9,
-                              )
-                            : null,
-                        border: const OutlineInputBorder(),
+                    child: Semantics(
+                      identifier: 'setup-player-$i',
+                      child: TextField(
+                        key: ValueKey('setup-player-$i'),
+                        controller: names[i],
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: 'Player ${i + 1}',
+                          isDense: isCompactLandscape(context),
+                          contentPadding: isCompactLandscape(context)
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 9,
+                                )
+                              : null,
+                          border: const OutlineInputBorder(),
+                        ),
                       ),
                     ),
                   ),
@@ -207,11 +237,15 @@ extension _AppSetup on _StoneBannerAppState {
                       style: TextStyle(fontSize: 11),
                     ),
                   ),
-                FilledButton.icon(
-                  onPressed: () => confirmStart(context),
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(
-                    savedReplay == null ? 'Start match' : 'Start new match',
+                Semantics(
+                  identifier: 'setup-start',
+                  child: FilledButton.icon(
+                    key: ValueKey('setup-start'),
+                    onPressed: () => confirmStart(context),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(
+                      savedReplay == null ? 'Start match' : 'Start new match',
+                    ),
                   ),
                 ),
               ],
@@ -219,31 +253,39 @@ extension _AppSetup on _StoneBannerAppState {
           ),
         ],
       );
+      final content = bounds.maxWidth >= 600
+          ? Row(
+              children: [
+                Expanded(child: options),
+                const VerticalDivider(width: 1),
+                Expanded(child: players),
+              ],
+            )
+          : Column(
+              children: [
+                // Two option chips should not take half of a portrait screen.
+                if (bounds.maxHeight > bounds.maxWidth)
+                  SizedBox(
+                    height: math.min(276, bounds.maxHeight * .39),
+                    child: options,
+                  )
+                else
+                  Expanded(child: options),
+                Expanded(child: players),
+              ],
+            );
       return Material(
         key: const ValueKey('stone-setup-page'),
         color: gameColor(context, const Color(0xff101e25)),
         child: SafeArea(
-          child: bounds.maxWidth >= 600
-              ? Row(
+          child: showHeader && !compact
+              ? Column(
                   children: [
-                    Expanded(child: options),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: players),
+                    header,
+                    Expanded(child: content),
                   ],
                 )
-              : Column(
-                  children: [
-                    // Two option chips should not take half of a portrait screen.
-                    if (bounds.maxHeight > bounds.maxWidth)
-                      SizedBox(
-                        height: math.min(276, bounds.maxHeight * .39),
-                        child: options,
-                      )
-                    else
-                      Expanded(child: options),
-                    Expanded(child: players),
-                  ],
-                ),
+              : content,
         ),
       );
     },

@@ -327,9 +327,13 @@ class _StoneBannerAppState extends State<StoneBannerApp>
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Decline'),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Join'),
+          Semantics(
+            identifier: 'friend-invite-join',
+            child: FilledButton(
+              key: ValueKey('friend-invite-join'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Join'),
+            ),
           ),
         ],
       ),
@@ -469,13 +473,21 @@ class _StoneBannerAppState extends State<StoneBannerApp>
             'Copy its replay first if you want to keep it.',
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Keep saved match'),
+            Semantics(
+              identifier: 'setup-keep-saved',
+              child: TextButton(
+                key: ValueKey('setup-keep-saved'),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Keep saved match'),
+              ),
             ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Start new match'),
+            Semantics(
+              identifier: 'setup-confirm-replace',
+              child: FilledButton(
+                key: ValueKey('setup-confirm-replace'),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Start new match'),
+              ),
             ),
           ],
         ),
@@ -610,6 +622,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                     ])
                       Expanded(
                         child: TextButton.icon(
+                          key: ValueKey('handoff-menu-${entry.$2.name}'),
                           onPressed: () {
                             Navigator.pop(dialogContext);
                             setState(() => page = entry.$2);
@@ -695,11 +708,16 @@ class _StoneBannerAppState extends State<StoneBannerApp>
               'Imported replays continue in hot-seat mode; computer seats are not included in share codes.',
             ),
             actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Keep saved match'),
+              Semantics(
+                identifier: 'setup-keep-saved',
+                child: TextButton(
+                  key: ValueKey('setup-keep-saved'),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Keep saved match'),
+                ),
               ),
               FilledButton(
+                key: ValueKey('replay-confirm-replace'),
                 onPressed: () => Navigator.pop(context, true),
                 child: const Text('Import and replace'),
               ),
@@ -834,6 +852,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                             leading: page == Page.home
                                 ? const Icon(Icons.flag_outlined)
                                 : IconButton(
+                                    key: ValueKey('page-back'),
                                     tooltip: 'Back to Home',
                                     onPressed: () {
                                       _pauseAi();
@@ -957,18 +976,6 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                             onBack: () => setState(() => page = Page.home),
                           ),
                         },
-                        if (MediaQuery.sizeOf(context).width < 900 &&
-                            !isCompactLandscape(context) &&
-                            page == Page.setup)
-                          Positioned(
-                            top: MediaQuery.paddingOf(context).top + 4,
-                            right: MediaQuery.paddingOf(context).right + 8,
-                            child: IconButton.filledTonal(
-                              tooltip: 'Back to Home',
-                              onPressed: () => setState(() => page = Page.home),
-                              icon: const Icon(Icons.arrow_back),
-                            ),
-                          ),
                         if (page == Page.board && handoff && current != null)
                           Positioned.fill(
                             child: Material(
@@ -1034,19 +1041,28 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                                               ],
                                             ),
                                             const SizedBox(height: 20),
-                                            FilledButton.icon(
-                                              onPressed: () {
-                                                setState(() => handoff = false);
-                                                _syncAi();
-                                              },
-                                              icon: const Icon(
-                                                Icons.visibility_outlined,
+                                            Semantics(
+                                              identifier: 'match-ready',
+                                              child: FilledButton.icon(
+                                                key: ValueKey('match-ready'),
+                                                onPressed: () {
+                                                  setState(
+                                                    () => handoff = false,
+                                                  );
+                                                  _syncAi();
+                                                },
+                                                icon: const Icon(
+                                                  Icons.visibility_outlined,
+                                                ),
+                                                label: const Text("I'm ready"),
                                               ),
-                                              label: const Text("I'm ready"),
                                             ),
                                             Builder(
                                               builder: (context) =>
                                                   TextButton.icon(
+                                                    key: const ValueKey(
+                                                      'handoff-actions',
+                                                    ),
                                                     onPressed: () =>
                                                         _showMatchActions(
                                                           context,

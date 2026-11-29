@@ -136,7 +136,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('Upgrade cost:'), findsOneWidget);
-    await tester.tap(find.text('Upgrade Guard'));
+    await tester.tap(find.byKey(const ValueKey('guard-confirm-upgrade')));
     await tester.pumpAndSettle();
     expect(state.guards[vertex]!.rank, GuardRank.warden);
     expect(tester.takeException(), isNull);
@@ -160,7 +160,7 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pump();
     expect(find.textContaining('1:30'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2));

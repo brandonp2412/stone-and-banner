@@ -108,8 +108,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Move Guard');
-    await tester.tap(find.text('Move Guard'));
+    await scrollToAction(tester, 'build-guardMove');
+    await tester.tap(find.byKey(const ValueKey('build-guardMove')));
     await tester.pumpAndSettle();
     await tapBoardTarget(tester, current, vertex: from);
     await golden(tester, 'guard_through_town');

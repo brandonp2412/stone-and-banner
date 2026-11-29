@@ -28,6 +28,7 @@ class _ReplayImportDialogState extends State<ReplayImportDialog> {
     contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     actionsPadding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
     content: TextField(
+      key: ValueKey('replay-input'),
       controller: controller,
       minLines: 1,
       maxLines: 3,
@@ -42,12 +43,17 @@ class _ReplayImportDialogState extends State<ReplayImportDialog> {
     ),
     actions: [
       TextButton(
+        key: ValueKey('replay-cancel'),
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, controller.text),
-        child: const Text('Load'),
+      Semantics(
+        identifier: 'replay-load',
+        child: FilledButton(
+          key: ValueKey('replay-load'),
+          onPressed: () => Navigator.pop(context, controller.text),
+          child: const Text('Load'),
+        ),
       ),
     ],
   );

@@ -170,11 +170,11 @@ void main() {
     await tester.pumpWidget(app(pending));
     await tester.pumpWidget(app(answered));
     await tester.pump();
-    expect(find.byKey(const ValueKey('activity-seat-1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('match-activity-notice')), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
-    await tester.tap(find.text('Actions'));
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    await scrollToAction(tester, 'Player trade');
+    await scrollToAction(tester, 'create-player-offer');
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('trade-result')), findsOneWidget);
     expect(tester.takeException(), isNull);

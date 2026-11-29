@@ -40,25 +40,25 @@ void main() {
     );
     // Rules live on the home page; the action hub intentionally has no
     // duplicate Rules tab on compact landscape.
-    await tester.tap(find.text('Learn the rules'));
+    await tester.tap(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(Scaffold),
       matchesGoldenFile('goldens/rules.png'),
     );
-    await tester.tap(find.byTooltip('Back to Home'));
+    await tester.tap(find.byKey(const ValueKey('page-back')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('New local match'));
+    await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(Scaffold),
       matchesGoldenFile('goldens/setup.png'),
     );
-    await tester.ensureVisible(find.text('Start match'));
+    await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Start match'));
+    await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text("I'm ready"));
+    await tester.tap(find.byKey(const ValueKey('match-ready')));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(Scaffold),

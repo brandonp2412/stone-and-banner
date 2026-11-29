@@ -76,7 +76,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Upgrade'));
+      await tester.tap(find.byKey(const ValueKey('build-upgrade')));
       await tester.pumpAndSettle();
       final map = find.byKey(const ValueKey('realm-map'));
       final position =

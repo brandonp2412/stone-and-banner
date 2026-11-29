@@ -156,7 +156,15 @@ class _FriendsPageState extends State<FriendsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(hosting ? 'Invite friends' : 'Friends')),
+    appBar: AppBar(
+      leading: ModalRoute.of(context)?.impliesAppBarDismissal == true
+          ? Semantics(
+              identifier: 'friends-back',
+              child: const BackButton(key: ValueKey('friends-back')),
+            )
+          : null,
+      title: Text(hosting ? 'Invite friends' : 'Friends'),
+    ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -210,10 +218,14 @@ class _FriendsPageState extends State<FriendsPage> {
                     leading: const Icon(Icons.person_outline),
                     title: Text(contact.name),
                     subtitle: const Text('In this room'),
-                    trailing: TextButton.icon(
-                      onPressed: () => friends.add(contact),
-                      icon: const Icon(Icons.person_add_alt_1),
-                      label: const Text('Add friend'),
+                    trailing: Semantics(
+                      identifier: 'friend-add-${contact.id}',
+                      child: TextButton.icon(
+                        key: ValueKey('friend-add-${contact.id}'),
+                        onPressed: () => friends.add(contact),
+                        icon: const Icon(Icons.person_add_alt_1),
+                        label: const Text('Add friend'),
+                      ),
                     ),
                   ),
                 for (final name in unavailable)
@@ -232,45 +244,61 @@ class _FriendsPageState extends State<FriendsPage> {
                   ListTile(
                     leading: _presenceIcon(friend),
                     title: Text(friend.name),
-                    subtitle: Text(
-                      joined.contains(friend.id)
-                          ? 'In this lobby'
-                          : switch (_status(friend)) {
-                              FriendPresence.online => 'Online',
-                              FriendPresence.offline => 'Offline',
-                              FriendPresence.unknown => 'Unknown',
-                            },
+                    subtitle: Semantics(
+                      identifier: joined.contains(friend.id)
+                          ? 'friend-joined-${friend.id}'
+                          : 'friend-presence-${friend.id}-${_status(friend).name}',
+                      child: Text(
+                        joined.contains(friend.id)
+                            ? 'In this lobby'
+                            : switch (_status(friend)) {
+                                FriendPresence.online => 'Online',
+                                FriendPresence.offline => 'Offline',
+                                FriendPresence.unknown => 'Unknown',
+                              },
+                      ),
                     ),
                     trailing: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (hosting && !joined.contains(friend.id))
-                          FilledButton.tonalIcon(
-                            onPressed:
-                                _sending.contains(friend.id) ||
-                                    roomKey == null ||
-                                    !hasRoomSpace
-                                ? null
-                                : () => _invite(friend),
-                            icon: Icon(
-                              _sent.contains(friend.id)
-                                  ? Icons.check
-                                  : Icons.send,
-                              size: 18,
-                            ),
-                            label: Text(
-                              _sent.contains(friend.id)
-                                  ? 'Invite again'
-                                  : _sending.contains(friend.id)
-                                  ? 'Sending…'
-                                  : 'Invite',
+                          Semantics(
+                            identifier: 'friend-invite-${friend.id}',
+                            child: FilledButton.tonalIcon(
+                              key: ValueKey('friend-invite-${friend.id}'),
+                              onPressed:
+                                  _sending.contains(friend.id) ||
+                                      roomKey == null ||
+                                      !hasRoomSpace
+                                  ? null
+                                  : () => _invite(friend),
+                              icon: Icon(
+                                _sent.contains(friend.id)
+                                    ? Icons.check
+                                    : Icons.send,
+                                size: 18,
+                              ),
+                              label: Semantics(
+                                identifier: _sent.contains(friend.id)
+                                    ? 'friend-invite-sent-${friend.id}'
+                                    : 'friend-invite-label-${friend.id}',
+                                child: Text(
+                                  _sent.contains(friend.id)
+                                      ? 'Invite again'
+                                      : _sending.contains(friend.id)
+                                      ? 'Sending…'
+                                      : 'Invite',
+                                ),
+                              ),
                             ),
                           ),
                         PopupMenuButton<String>(
+                          key: ValueKey('friend-options-${friend.id}'),
                           tooltip: 'Friend options',
                           onSelected: (_) => friends.remove(friend.id),
                           itemBuilder: (_) => [
                             const PopupMenuItem(
+                              key: ValueKey('friend-remove'),
                               value: 'remove',
                               child: Text('Remove friend'),
                             ),

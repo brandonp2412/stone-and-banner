@@ -102,66 +102,106 @@ class LandingHall extends StatelessWidget {
                 ),
                 SizedBox(height: compactLandscape ? 10 : 20),
                 if (onReconnect != null)
-                  FilledButton.icon(
-                    onPressed: onReconnect,
-                    icon: const Icon(Icons.link),
-                    label: const Text('Reconnect to multiplayer'),
+                  Semantics(
+                    identifier: 'home-reconnect',
+                    child: FilledButton.icon(
+                      key: ValueKey('home-reconnect'),
+                      onPressed: onReconnect,
+                      icon: const Icon(Icons.link),
+                      label: const Text('Reconnect to multiplayer'),
+                    ),
                   ),
                 if (onContinue != null) ...[
-                  FilledButton.icon(
-                    onPressed: onContinue,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: const Text('Continue saved match'),
+                  Semantics(
+                    identifier: 'home-continue',
+                    child: FilledButton.icon(
+                      key: ValueKey('home-continue'),
+                      onPressed: onContinue,
+                      icon: const Icon(Icons.play_arrow_rounded),
+                      label: const Text('Continue saved match'),
+                    ),
                   ),
                   SizedBox(height: compactLandscape ? 4 : 8),
                 ],
-                FilledButton.tonalIcon(
-                  onPressed: onNew,
-                  icon: const Icon(Icons.add),
-                  label: const Text('New local match'),
+                Semantics(
+                  identifier: 'home-new-match',
+                  child: FilledButton.tonalIcon(
+                    key: ValueKey('home-new-match'),
+                    onPressed: onNew,
+                    icon: const Icon(Icons.add),
+                    label: const Text('New local match'),
+                  ),
                 ),
                 SizedBox(height: compactLandscape ? 4 : 8),
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 6,
                   children: [
-                    TextButton.icon(
-                      onPressed: onRules,
-                      icon: const Icon(Icons.menu_book_outlined, size: 18),
-                      label: const Text('Learn the rules'),
+                    Semantics(
+                      identifier: 'home-rules',
+                      child: TextButton.icon(
+                        key: ValueKey('home-rules'),
+                        onPressed: onRules,
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: const Text('Learn the rules'),
+                      ),
                     ),
                     if (onP2p != null)
-                      TextButton.icon(
-                        onPressed: onP2p,
-                        icon: const Icon(Icons.link, size: 18),
-                        label: const Text('P2P multiplayer'),
+                      Semantics(
+                        identifier: 'home-p2p',
+                        child: TextButton.icon(
+                          key: ValueKey('home-p2p'),
+                          onPressed: onP2p,
+                          icon: const Icon(Icons.link, size: 18),
+                          label: const Text('P2P multiplayer'),
+                        ),
                       ),
-                    TextButton.icon(
-                      onPressed: onLan,
-                      icon: const Icon(Icons.groups_outlined, size: 18),
-                      label: const Text('Host / join multiplayer'),
+                    Semantics(
+                      identifier: 'home-multiplayer',
+                      child: TextButton.icon(
+                        key: ValueKey('home-multiplayer'),
+                        onPressed: onLan,
+                        icon: const Icon(Icons.groups_outlined, size: 18),
+                        label: const Text('Host / join multiplayer'),
+                      ),
                     ),
-                    TextButton.icon(
-                      onPressed: onFriends,
-                      icon: const Icon(Icons.people_outline, size: 18),
-                      label: const Text('Friends'),
+                    Semantics(
+                      identifier: 'home-friends',
+                      child: TextButton.icon(
+                        key: ValueKey('home-friends'),
+                        onPressed: onFriends,
+                        icon: const Icon(Icons.people_outline, size: 18),
+                        label: const Text('Friends'),
+                      ),
                     ),
-                    TextButton.icon(
-                      onPressed: onImport,
-                      icon: const Icon(Icons.history, size: 18),
-                      label: const Text('Import replay'),
+                    Semantics(
+                      identifier: 'home-import',
+                      child: TextButton.icon(
+                        key: ValueKey('home-import'),
+                        onPressed: onImport,
+                        icon: const Icon(Icons.history, size: 18),
+                        label: const Text('Import replay'),
+                      ),
                     ),
-                    TextButton.icon(
-                      onPressed: onHistory,
-                      icon: const Icon(Icons.history_toggle_off, size: 18),
-                      label: const Text('Match history'),
+                    Semantics(
+                      identifier: 'home-history',
+                      child: TextButton.icon(
+                        key: ValueKey('home-history'),
+                        onPressed: onHistory,
+                        icon: const Icon(Icons.history_toggle_off, size: 18),
+                        label: const Text('Match history'),
+                      ),
                     ),
                     Tooltip(
                       message: 'Settings',
-                      child: TextButton.icon(
-                        onPressed: onSettings,
-                        icon: const Icon(Icons.settings_outlined, size: 18),
-                        label: const Text('Settings'),
+                      child: Semantics(
+                        identifier: 'home-settings',
+                        child: TextButton.icon(
+                          key: ValueKey('home-settings'),
+                          onPressed: onSettings,
+                          icon: const Icon(Icons.settings_outlined, size: 18),
+                          label: const Text('Settings'),
+                        ),
                       ),
                     ),
                   ],

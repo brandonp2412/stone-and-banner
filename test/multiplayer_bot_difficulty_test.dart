@@ -64,10 +64,10 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.text('Easy'));
+    await tester.tap(find.byKey(const ValueKey('bot-difficulty-easy')));
     await tester.pumpAndSettle();
     expect(difficulty, BotDifficulty.easy);
-    await tester.tap(find.text('Medium'));
+    await tester.tap(find.byKey(const ValueKey('bot-difficulty-medium')));
     await tester.pumpAndSettle();
     expect(difficulty, BotDifficulty.medium);
     expect(tester.takeException(), isNull);

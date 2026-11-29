@@ -67,12 +67,14 @@ class CompactPageHeader extends StatelessWidget {
     required this.title,
     required this.onBack,
     this.backTooltip = 'Back',
+    this.backId = 'page-back',
     this.actions = const [],
   });
 
   final String title;
   final VoidCallback onBack;
   final String backTooltip;
+  final String backId;
   final List<Widget> actions;
 
   @override
@@ -82,12 +84,16 @@ class CompactPageHeader extends StatelessWidget {
       height: compact ? 38 : 52,
       child: Row(
         children: [
-          IconButton(
-            tooltip: backTooltip,
-            onPressed: onBack,
-            icon: const Icon(Icons.arrow_back),
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
-            padding: EdgeInsets.zero,
+          Semantics(
+            identifier: backId,
+            child: IconButton(
+              key: ValueKey(backId),
+              tooltip: backTooltip,
+              onPressed: onBack,
+              icon: const Icon(Icons.arrow_back),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
+              padding: EdgeInsets.zero,
+            ),
           ),
           const SizedBox(width: 4),
           Expanded(

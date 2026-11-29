@@ -156,19 +156,19 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Trade').first);
+      await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('create-player-offer')));
       await tester.pumpAndSettle();
-      final selector = find.byType(DropdownButton<int>);
+      final selector = find.byKey(const ValueKey('offer-target-selector'));
       expect(selector, findsOneWidget);
       expect(tester.widget<DropdownButton<int>>(selector).value, -1);
       await tester.tap(selector);
       await tester.pumpAndSettle();
       expect(find.text('To everyone'), findsWidgets);
-      await tester.tap(find.text('To everyone').last);
+      await tester.tap(find.byKey(const ValueKey('offer-target-everyone')));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Send offer'));
+      await tester.tap(find.byKey(const ValueKey('trade-submit')));
       await tester.pumpAndSettle();
       expect(events.whereType<ProposeTrade>().single.target, -1);
       await tester.pumpWidget(const SizedBox.shrink());
