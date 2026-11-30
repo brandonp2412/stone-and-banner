@@ -25,7 +25,17 @@ class BotTurnTransition extends StatefulWidget {
 }
 
 class _BotTurnTransitionState extends State<BotTurnTransition>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
+  late final _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 220),
+  );
+  late final Animation<double> _entranceOpacity = _entrance.drive(
+    CurveTween(curve: Curves.easeOutCubic),
+  );
+  late final Animation<double> _scale = _entranceOpacity.drive(
+    Tween<double>(begin: .92, end: 1),
+  );
   late final _reveal =
       AnimationController(
         vsync: this,
@@ -58,6 +68,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
   void _clear() {
     _running = false;
     _completed = 0;
+    _entrance.reset();
     _reveal.value = 1;
   }
 
@@ -102,6 +113,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
       _running = true;
       _reveal.stop();
       _reveal.value = 0;
+      _entrance.forward(from: 0);
     } else if (!_running) {
       // Once control returns, never keep the fading card over a human action.
       if (after.events.length != before.events.length) _clear();
@@ -120,6 +132,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
 
   @override
   void dispose() {
+    _entrance.dispose();
     _reveal.dispose();
     super.dispose();
   }
@@ -139,48 +152,55 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
             Center(
               child: FadeTransition(
                 opacity: _opacity,
-                child: RepaintBoundary(
-                  child: Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: Material(
-                      key: const ValueKey('bot-turn-transition'),
-                      color: colors.surface,
-                      elevation: 2,
-                      borderRadius: BorderRadius.circular(18),
+                child: FadeTransition(
+                  opacity: _entranceOpacity,
+                  child: ScaleTransition(
+                    scale: _scale,
+                    child: RepaintBoundary(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.fast_forward_rounded,
-                              color: colors.primary,
+                        padding: const EdgeInsets.all(12),
+                        child: Material(
+                          key: const ValueKey('bot-turn-transition'),
+                          color: colors.surface,
+                          elevation: 2,
+                          borderRadius: BorderRadius.circular(18),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
                             ),
-                            const SizedBox(width: 12),
-                            Flexible(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Bot turns',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.fast_forward_rounded,
+                                  color: colors.primary,
+                                ),
+                                const SizedBox(width: 12),
+                                Flexible(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Bot turns',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleMedium,
+                                      ),
+                                      Text(
+                                        'Skipping computer turns…',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    'Skipping computer turns…',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),

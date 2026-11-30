@@ -112,7 +112,7 @@ void main() {
     expect(label, findsNothing);
   });
 
-  testWidgets('bot handoff fades without rebuilding its material card', (
+  testWidgets('bot handoff animates without rebuilding its material card', (
     tester,
   ) async {
     final human = tableWithSupplies();
@@ -151,7 +151,9 @@ void main() {
     await tester.pump();
     final card = find.byKey(const ValueKey('bot-turn-transition'));
     final original = tester.widget(card);
+    final entranceWidth = tester.getRect(card).width;
     await tester.pump(const Duration(milliseconds: 250));
+    expect(tester.getRect(card).width, greaterThan(entranceWidth));
     expect(tester.widget(card), same(original));
     await tester.pumpAndSettle();
     expect(card, findsNothing);
