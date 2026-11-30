@@ -596,49 +596,54 @@ class _Painter extends CustomPainter {
       canvas.drawLine(c + const Offset(3, 0), c + const Offset(-3, 4), paint);
       canvas.drawLine(c + const Offset(-3, 4), c + const Offset(8, 14), paint);
     }
-    final legal = <int>{
-      ...switch (mode) {
-        _Move.inspect => {
-          ...MatchEngine.legalVertices(state),
-          ...MatchEngine.legalUpgrades(state),
-          for (var v = 0; v < state.topology.vertices.length; v++)
-            if (MatchEngine.legalRecruit(state, v)) v,
-        },
-        _Move.village => MatchEngine.legalVertices(state).toSet(),
-        _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
-        _Move.fortify => {
-          for (final v in state.sites.keys)
-            if (MatchEngine.legalFort(state, v)) v,
-        },
-        _Move.recruit => {
-          for (var v = 0; v < state.topology.vertices.length; v++)
-            if (MatchEngine.legalRecruit(state, v)) v,
-        },
-        _Move.activate => {
-          for (final v in state.guards.keys)
-            if (MatchEngine.legalActivate(state, v)) v,
-        },
-        _Move.promote => {
-          for (final v in state.guards.keys)
-            if (MatchEngine.legalPromote(state, v)) v,
-        },
-        _Move.guardMove =>
-          selectedGuard == null
-              ? {
-                  for (final v in state.guards.keys)
-                    if (state.guards[v]!.owner == state.active &&
-                        state.guards[v]!.active &&
-                        state.guards[v]!.actedTurn != state.turnSerial &&
-                        MatchEngine.legalGuardDestinations(state, v).isNotEmpty)
-                      v,
-                }
-              : MatchEngine.legalGuardDestinations(
-                  state,
-                  selectedGuard!,
-                ).toSet(),
-        _ => <int>{},
-      },
-    };
+    final legal = !showTargets
+        ? const <int>{}
+        : <int>{
+            ...switch (mode) {
+              _Move.inspect => {
+                ...MatchEngine.legalVertices(state),
+                ...MatchEngine.legalUpgrades(state),
+                for (var v = 0; v < state.topology.vertices.length; v++)
+                  if (MatchEngine.legalRecruit(state, v)) v,
+              },
+              _Move.village => MatchEngine.legalVertices(state).toSet(),
+              _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
+              _Move.fortify => {
+                for (final v in state.sites.keys)
+                  if (MatchEngine.legalFort(state, v)) v,
+              },
+              _Move.recruit => {
+                for (var v = 0; v < state.topology.vertices.length; v++)
+                  if (MatchEngine.legalRecruit(state, v)) v,
+              },
+              _Move.activate => {
+                for (final v in state.guards.keys)
+                  if (MatchEngine.legalActivate(state, v)) v,
+              },
+              _Move.promote => {
+                for (final v in state.guards.keys)
+                  if (MatchEngine.legalPromote(state, v)) v,
+              },
+              _Move.guardMove =>
+                selectedGuard == null
+                    ? {
+                        for (final v in state.guards.keys)
+                          if (state.guards[v]!.owner == state.active &&
+                              state.guards[v]!.active &&
+                              state.guards[v]!.actedTurn != state.turnSerial &&
+                              MatchEngine.legalGuardDestinations(
+                                state,
+                                v,
+                              ).isNotEmpty)
+                            v,
+                      }
+                    : MatchEngine.legalGuardDestinations(
+                        state,
+                        selectedGuard!,
+                      ).toSet(),
+              _ => <int>{},
+            },
+          };
     // Every junction is legal at the start of a match. Use restrained
     // markers so that dozens of bright dots do not overpower the hexes.
     final setupVillage = state.phase == MatchPhase.setupVillage;
@@ -883,9 +888,24 @@ class _Painter extends CustomPainter {
   bool _sameTargets(Set<int> a, Set<int> b) =>
       a.length == b.length && a.containsAll(b);
 
+  // A passive board has no legal-target overlays. Hand/bank/offer changes
+  // must not invalidate the board's pieces and static port labels.
+  bool _samePassiveBoard(MatchState before, MatchState after) =>
+      identical(before.board, after.board) &&
+      identical(before.topology, after.topology) &&
+      before.banditTile == after.banditTile &&
+      mapEquals(before.roads, after.roads) &&
+      mapEquals(before.sites, after.sites) &&
+      mapEquals(before.guards, after.guards) &&
+      _sameTargets(before.fortified, after.fortified) &&
+      _sameTargets(before.reaverScars, after.reaverScars);
+
   @override
   bool shouldRepaint(_Painter old) =>
-      !identical(old.state, state) ||
+      (!identical(old.state, state) &&
+          (showTargets ||
+              old.showTargets ||
+              !_samePassiveBoard(old.state, state))) ||
       old.devicePixelRatio != devicePixelRatio ||
       old.mode != mode ||
       old.showTargets != showTargets ||
@@ -895,7 +915,13 @@ class _Painter extends CustomPainter {
       !_sameTargets(old.cardTileTargets, cardTileTargets) ||
       old.selectedGuard != selectedGuard ||
       old.animatedRoad != animatedRoad ||
+      old.animatedRoadStart != animatedRoadStart ||
       old.roadReveal != roadReveal ||
+      old.roadBreak != roadBreak ||
+      old.roadBreakVertex != roadBreakVertex ||
+      !identical(old.brokenRoads, brokenRoads) ||
+      old.roadCelebration != roadCelebration ||
+      !identical(old.highlightedRoads, highlightedRoads) ||
       old.banditBlock != banditBlock ||
       old.humiliatedBanditTile != humiliatedBanditTile;
 }

@@ -1,3 +1,4 @@
+import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/board.dart';
@@ -173,7 +174,12 @@ void main() {
       findsNothing,
       reason: 'Reactions sit below the sender avatar without a name',
     );
-    expect(find.text('👏'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is GameEmoteIcon && widget.emoji == '👏',
+      ),
+      findsOneWidget,
+    );
     expect(state.events, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());
   });

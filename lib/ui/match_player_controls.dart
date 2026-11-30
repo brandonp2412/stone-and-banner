@@ -172,7 +172,58 @@ extension _MatchPlayerControls on _MatchViewState {
     ),
   );
 
-  Widget _playerBar(double availableHeight) => LayoutBuilder(
+  List<double> _desktopPlayerWidths(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double textWidth(String text, double fontSize, {bool bold = false}) {
+      final painter = TextPainter(
+        text: TextSpan(
+          text: text,
+          style: DefaultTextStyle.of(context).style.copyWith(
+            fontSize: fontSize,
+            fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+          ),
+        ),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final measured = painter.width;
+      painter.dispose();
+      return measured;
+    }
+
+    double desktopWidth(int seat) {
+      final name = textWidth(s.players[seat].id, 12, bold: true);
+      // Reserve the widest normal turn label so the cards do not jump
+      // as the timer ticks or control passes between players.
+      final subtitle = s.crownRoadHolder == seat
+          ? math.max(
+              textWidth('Respond · 8:88 · Road +2', 10),
+              textWidth('Crown road · +2 Renown', 10),
+            )
+          : textWidth('Respond · 8:88', 10);
+      final content =
+          math.max(name, subtitle) +
+          29 +
+          6 +
+          10 +
+          2 +
+          scaler.scale(20) * 1.4 +
+          textWidth(' /15', 10);
+      return content.ceilToDouble().clamp(
+        124.0 * scaler.scale(12) / 12,
+        260.0 * scaler.scale(12) / 12,
+      );
+    }
+
+    return List.generate(s.players.length, desktopWidth);
+  }
+
+  Widget _playerBar(
+    double availableHeight, {
+    required List<double>? desktopWidths,
+    required bool raidInPlayerBar,
+  }) => LayoutBuilder(
     builder: (context, bounds) {
       final winner = MatchEngine.winner(s);
       final actingLabel = s.pendingDiscards.isNotEmpty
@@ -236,49 +287,6 @@ extension _MatchPlayerControls on _MatchViewState {
               124.0 * MediaQuery.textScalerOf(context).scale(12) / 12,
               (bounds.maxWidth - 50) / s.players.length - 6,
             );
-      final scaler = MediaQuery.textScalerOf(context);
-      double textWidth(String text, double fontSize, {bool bold = false}) {
-        final painter = TextPainter(
-          text: TextSpan(
-            text: text,
-            style: DefaultTextStyle.of(context).style.copyWith(
-              fontSize: fontSize,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
-            ),
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout();
-        final measured = painter.width;
-        painter.dispose();
-        return measured;
-      }
-
-      double desktopWidth(int seat) {
-        final name = textWidth(s.players[seat].id, 12, bold: true);
-        // Reserve the widest normal turn label so the cards do not jump
-        // as the timer ticks or control passes between players.
-        final subtitle = s.crownRoadHolder == seat
-            ? math.max(
-                textWidth('Respond · 8:88 · Road +2', 10),
-                textWidth('Crown road · +2 Renown', 10),
-              )
-            : textWidth('Respond · 8:88', 10);
-        final content =
-            math.max(name, subtitle) +
-            29 +
-            6 +
-            10 +
-            2 +
-            scaler.scale(20) * 1.4 +
-            textWidth(' /15', 10);
-        return content.ceilToDouble().clamp(
-          124.0 * scaler.scale(12) / 12,
-          260.0 * scaler.scale(12) / 12,
-        );
-      }
-
       final tiles = <Widget>[
         for (final i in [
           viewerSeat,
@@ -306,7 +314,7 @@ extension _MatchPlayerControls on _MatchViewState {
                   onTap: i == viewerSeat ? _openPlayerOptions : null,
                   child: Container(
                     key: ValueKey('player-tile-$i'),
-                    width: size.width >= 900 ? desktopWidth(i) : width,
+                    width: desktopWidths?[i] ?? width,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
@@ -455,6 +463,34 @@ extension _MatchPlayerControls on _MatchViewState {
             ),
           ),
       ];
+      if (raidInPlayerBar) {
+        final tilesWidth = desktopWidths!.fold<double>(
+          0,
+          (sum, width) => sum + width + 6,
+        );
+        // Retain the old centred player group when possible, but never let
+        // the left-pinned HUD overlap the first player.
+        final leadingGap = math.max(
+          6.0,
+          (bounds.maxWidth - 8 - 42 - tilesWidth) / 2 - _raidHudMaxWidth,
+        );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 3, 42, 3),
+          child: Row(
+            children: [
+              SizedBox(
+                width: _raidHudMaxWidth,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: _raidDefenseHud(mobileFullscreen: false),
+                ),
+              ),
+              SizedBox(width: leadingGap),
+              ...tiles,
+            ],
+          ),
+        );
+      }
       return Container(
         height: twoRows ? twoRowHeight : height,
         padding: EdgeInsets.fromLTRB(8, 3, portrait ? 0 : 42, 3),

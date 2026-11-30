@@ -17,6 +17,7 @@ class AiTurnCoordinator {
     this.onProgress,
     this.onError,
     this.delay = const Duration(milliseconds: 45),
+    this.humanOfferDelay = Duration.zero,
     this.maxEventsPerRun = 96,
     AiDecision? decide,
     this.difficulty,
@@ -32,6 +33,7 @@ class AiTurnCoordinator {
   final void Function(int count)? onProgress;
   final void Function(Object error)? onError;
   Duration delay;
+  final Duration humanOfferDelay;
   Completer<void>? _delayGate;
   bool _fastForward = false;
 
@@ -45,11 +47,14 @@ class AiTurnCoordinator {
   void skipDelay() =>
       _delayGate?.isCompleted == false ? _delayGate!.complete() : null;
 
-  Future<void> _presentationDelay() async {
+  Future<void> _presentationDelay({bool humanOffer = false}) async {
     if (_fastForward) return;
     final gate = Completer<void>();
     _delayGate = gate;
-    await Future.any([Future<void>.delayed(delay), gate.future]);
+    final duration = humanOffer && humanOfferDelay > delay
+        ? humanOfferDelay
+        : delay;
+    await Future.any([Future<void>.delayed(duration), gate.future]);
     if (identical(_delayGate, gate)) _delayGate = null;
   }
 
@@ -136,6 +141,7 @@ class AiTurnCoordinator {
         }
         final seat = actingSeat(before, isComputerSeat);
         final immediateReply = seat != (before.actingSeat);
+        final humanOffer = immediateReply && !isComputerSeat(before.active);
         if (!isComputerSeat(seat)) {
           _fastForward = false;
           return;
@@ -185,7 +191,7 @@ class AiTurnCoordinator {
                 'Computer exceeded the safe action limit for this turn.',
               );
             }
-            await _presentationDelay();
+            await _presentationDelay(humanOffer: humanOffer);
             if (_paused || ticket != _generation) return;
             if (!identical(before, read())) continue;
             var expected = before;
@@ -230,7 +236,7 @@ class AiTurnCoordinator {
           // Every visible computer action receives the same presentation
           // interval, regardless of whether the previous event was a trade,
           // dice roll, construction or turn transition.
-          _presentationDelay(),
+          _presentationDelay(humanOffer: humanOffer),
         ]);
         if (_paused || ticket != _generation) return;
 

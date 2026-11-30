@@ -98,21 +98,25 @@ class _DiceRollState extends State<DiceRoll>
                               angle: landed
                                   ? 0
                                   : (1 - t / .65) * math.pi * (i == 0 ? 4 : -4),
-                              child: CustomPaint(
-                                size: const Size(64, 64),
-                                painter: _DiePainter(
-                                  landed
-                                      ? (i == 0 ? widget.first : widget.second)
-                                      : 1 + ((t * 30).floor() + i * 3) % 6,
-                                  i == 0
-                                      ? gameColor(
-                                          context,
-                                          const Color(0xffefd6a3),
-                                        )
-                                      : gameColor(
-                                          context,
-                                          const Color(0xff70d8bf),
-                                        ),
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  size: const Size(64, 64),
+                                  painter: _DiePainter(
+                                    landed
+                                        ? (i == 0
+                                              ? widget.first
+                                              : widget.second)
+                                        : 1 + ((t * 30).floor() + i * 3) % 6,
+                                    i == 0
+                                        ? gameColor(
+                                            context,
+                                            const Color(0xffefd6a3),
+                                          )
+                                        : gameColor(
+                                            context,
+                                            const Color(0xff70d8bf),
+                                          ),
+                                  ),
                                 ),
                               ),
                             ),

@@ -105,7 +105,7 @@ void main() {
     );
     await tester.pumpWidget(view(78));
     await tester.pump();
-    final timer = find.text('1:18');
+    final timer = find.textContaining('1:18');
     expect(timer, findsOneWidget);
     expect(
       tester.renderObject<RenderParagraph>(timer).didExceedMaxLines,
@@ -113,7 +113,12 @@ void main() {
     );
     await tester.pumpWidget(view(33));
     await tester.pump();
-    expect(find.text('0:33'), findsOneWidget);
+    final updated = find.textContaining('0:33');
+    expect(updated, findsOneWidget);
+    expect(
+      tester.renderObject<RenderParagraph>(updated).didExceedMaxLines,
+      isFalse,
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -1,3 +1,4 @@
+import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -78,7 +79,12 @@ void main() {
     await tester.pumpWidget(app(0));
     await tester.pumpWidget(app(1));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('👏'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is GameEmoteIcon && widget.emoji == '👏',
+      ),
+      findsOneWidget,
+    );
     expect(find.text(state.players[0].id), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

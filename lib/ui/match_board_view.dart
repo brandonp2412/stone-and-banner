@@ -1,5 +1,7 @@
 part of 'match_screen.dart';
 
+const _raidHudMaxWidth = 180.0;
+
 extension _MatchBoardView on _MatchViewState {
   Offset _eventAnchor(Size size) {
     final g = BoardGeometry(size);
@@ -90,7 +92,7 @@ extension _MatchBoardView on _MatchViewState {
         key: const ValueKey('raid-defense-hud'),
         constraints: BoxConstraints(
           minWidth: mobileFullscreen ? 0 : 145,
-          maxWidth: mobileFullscreen ? 145 : 180,
+          maxWidth: mobileFullscreen ? 145 : _raidHudMaxWidth,
         ),
         child: Container(
           key: mobileFullscreen
@@ -238,235 +240,252 @@ extension _MatchBoardView on _MatchViewState {
     ];
   }
 
-  Widget _map({bool mobileFullscreen = false}) => Stack(
+  Widget _map({
+    bool mobileFullscreen = false,
+    bool showRaidHud = true,
+  }) => Stack(
     key: _boardHintTarget,
     children: [
       Positioned.fill(
-        child: ValueListenableBuilder<Offset?>(
-          valueListenable: _boardHoverPosition,
-          builder: (context, hoverPosition, _) => LayoutBuilder(
-            builder: (context, box) {
-              // Keep pointer motion local to the map, rather than rebuilding the
-              // player bar, action panel, and trade calculations on every event.
-              // Keep the instruction strip outside the interactive map coordinates.
-              final size = Size(box.maxWidth, math.max(1, box.maxHeight));
-              final hover = hoverPosition == null
-                  ? null
-                  : _boardHover(hoverPosition, size);
-              return Align(
-                alignment: Alignment.topCenter,
-                child: SizedBox(
-                  width: size.width,
-                  height: size.height,
-                  child: ClipRect(
-                    child: Semantics(
-                      key: const ValueKey('realm-map'),
-                      identifier: 'realm-map',
-                      label: 'Realm map. $_instruction. $_hint',
-                      child: MouseRegion(
-                        cursor: hover == null
-                            ? SystemMouseCursors.basic
-                            : SystemMouseCursors.click,
-                        onHover: (event) =>
-                            _boardHoverPosition.value = event.localPosition,
-                        onExit: (_) => _boardHoverPosition.value = null,
-                        child: GestureDetector(
-                          // A single accessibility tap for the entire canvas
-                          // loses the pointer's board coordinates on web.
-                          // Retain the descriptive Semantics wrapper above,
-                          // but leave coordinate-based taps to the gesture.
-                          excludeFromSemantics: true,
-                          behavior: HitTestBehavior.opaque,
-                          onTapUp:
-                              s.tactical == null &&
-                                  s.pendingDiscards.isEmpty &&
-                                  !widget.observing
-                              ? (details) =>
-                                    tapBoard(details.localPosition, size)
-                              : null,
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              RepaintBoundary(
-                                child: CustomPaint(
-                                  isComplex: true,
-                                  painter: _TerrainPainter(
-                                    s.board,
-                                    !widget.observing &&
-                                        s.tactical == null &&
-                                        move == _Move.bandit,
-                                    s.banditTile,
+        child: ScaleTransition(
+          key: const ValueKey('board-entrance'),
+          scale: MediaQuery.disableAnimationsOf(context)
+              ? const AlwaysStoppedAnimation(1.0)
+              : _boardEntranceScale,
+          child: ValueListenableBuilder<Offset?>(
+            valueListenable: _boardHoverPosition,
+            builder: (context, hoverPosition, _) => LayoutBuilder(
+              builder: (context, box) {
+                // Keep pointer motion local to the map, rather than rebuilding the
+                // player bar, action panel, and trade calculations on every event.
+                // Keep the instruction strip outside the interactive map coordinates.
+                final size = Size(box.maxWidth, math.max(1, box.maxHeight));
+                final hover = hoverPosition == null
+                    ? null
+                    : _boardHover(hoverPosition, size);
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    width: size.width,
+                    height: size.height,
+                    child: ClipRect(
+                      child: Semantics(
+                        key: const ValueKey('realm-map'),
+                        identifier: 'realm-map',
+                        label: 'Realm map. $_instruction. $_hint',
+                        child: MouseRegion(
+                          cursor: hover == null
+                              ? SystemMouseCursors.basic
+                              : SystemMouseCursors.click,
+                          onHover: (event) =>
+                              _boardHoverPosition.value = event.localPosition,
+                          onExit: (_) => _boardHoverPosition.value = null,
+                          child: GestureDetector(
+                            // A single accessibility tap for the entire canvas
+                            // loses the pointer's board coordinates on web.
+                            // Retain the descriptive Semantics wrapper above,
+                            // but leave coordinate-based taps to the gesture.
+                            excludeFromSemantics: true,
+                            behavior: HitTestBehavior.opaque,
+                            onTapUp:
+                                s.tactical == null &&
+                                    s.pendingDiscards.isEmpty &&
+                                    !widget.observing
+                                ? (details) =>
+                                      tapBoard(details.localPosition, size)
+                                : null,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                RepaintBoundary(
+                                  child: CustomPaint(
+                                    isComplex: true,
+                                    painter: _TerrainPainter(
+                                      s.board,
+                                      !widget.observing &&
+                                          s.tactical == null &&
+                                          move == _Move.bandit,
+                                      s.banditTile,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: _ProductionPainter(s),
-                                ),
-                              ),
-                              RepaintBoundary(
-                                child: CustomPaint(
-                                  painter: _ProductionPainter(
-                                    s,
-                                    numberPulse: _numberPulseController,
+                                RepaintBoundary(
+                                  child: CustomPaint(
+                                    painter: _ProductionPainter(s),
                                   ),
                                 ),
-                              ),
-                              RepaintBoundary(
-                                child: CustomPaint(
-                                  key: const ValueKey(
-                                    'board-interactive-paint',
+                                RepaintBoundary(
+                                  child: CustomPaint(
+                                    painter: _ProductionPainter(
+                                      s,
+                                      numberPulse: _numberPulseController,
+                                    ),
                                   ),
-                                  painter: _Painter(
-                                    s,
-                                    widget.observing || s.tactical != null
-                                        ? _Move.inspect
-                                        : move,
-                                    selectedGuard,
-                                    devicePixelRatio: View.of(context)
-                                        .devicePixelRatio,
-                                    boardOrigin: () =>
-                                        (context.findRenderObject()!
-                                                as RenderBox)
-                                            .localToGlobal(Offset.zero),
-                                    showTargets:
-                                        !widget.observing &&
-                                        !_choosingCardTarget &&
-                                        viewerSeat == s.actingSeat &&
-                                        s.tactical == null,
-                                    hoveredRoad:
-                                        hoverPosition != null &&
-                                            !widget.observing &&
-                                            !_choosingCardTarget &&
-                                            viewerSeat == s.actingSeat &&
-                                            s.tactical == null &&
-                                            (move == _Move.road ||
-                                                (move == _Move.inspect &&
-                                                    s.phase ==
-                                                        MatchPhase.actions))
-                                        ? _roadNear(
-                                            hoverPosition,
-                                            BoardGeometry(size),
-                                            MatchEngine.legalEdges(s),
-                                          )
-                                        : null,
-                                    cardRoadTargets: _mapCardEdges,
-                                    cardVertexTargets: _mapCardVertices,
-                                    cardTileTargets: _mapCardTiles,
-                                    animatedRoad: _animatedRoad,
-                                    animatedRoadStart: _animatedRoadStart,
-                                    roadReveal: _roadReveal,
-                                    roadBreak: _roadBreakController,
-                                    brokenRoads: _brokenRoadRoute,
-                                    roadBreakVertex: _roadBreakVertex,
-                                    roadCelebration: _crownRoadController,
-                                    highlightedRoads: _crownRoadRoute,
-                                    banditBlock: _banditBlockController,
-                                    humiliatedBanditTile: _humiliatedBanditTile,
-                                  ),
-                                  child: SizedBox.expand(
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        ..._boardTargetAnchors(size),
-                                        if (hover != null)
-                                          Positioned(
-                                            left: (hoverPosition!.dx + 16)
-                                                .clamp(
-                                                  8.0,
-                                                  math.max(
+                                ),
+                                RepaintBoundary(
+                                  child: CustomPaint(
+                                    key: const ValueKey(
+                                      'board-interactive-paint',
+                                    ),
+                                    painter: _Painter(
+                                      s,
+                                      widget.observing || s.tactical != null
+                                          ? _Move.inspect
+                                          : move,
+                                      selectedGuard,
+                                      devicePixelRatio: View.of(context)
+                                          .devicePixelRatio,
+                                      boardOrigin: () =>
+                                          (context.findRenderObject()!
+                                                  as RenderBox)
+                                              .localToGlobal(Offset.zero),
+                                      showTargets:
+                                          !widget.observing &&
+                                          !_choosingCardTarget &&
+                                          viewerSeat == s.actingSeat &&
+                                          s.tactical == null,
+                                      hoveredRoad:
+                                          hoverPosition != null &&
+                                              !widget.observing &&
+                                              !_choosingCardTarget &&
+                                              viewerSeat == s.actingSeat &&
+                                              s.tactical == null &&
+                                              (move == _Move.road ||
+                                                  (move == _Move.inspect &&
+                                                      s.phase ==
+                                                          MatchPhase.actions))
+                                          ? _roadNear(
+                                              hoverPosition,
+                                              BoardGeometry(size),
+                                              MatchEngine.legalEdges(s),
+                                            )
+                                          : null,
+                                      cardRoadTargets: _mapCardEdges,
+                                      cardVertexTargets: _mapCardVertices,
+                                      cardTileTargets: _mapCardTiles,
+                                      animatedRoad: _animatedRoad,
+                                      animatedRoadStart: _animatedRoadStart,
+                                      roadReveal: _roadReveal,
+                                      roadBreak: _roadBreakController,
+                                      brokenRoads: _brokenRoadRoute,
+                                      roadBreakVertex: _roadBreakVertex,
+                                      roadCelebration: _crownRoadController,
+                                      highlightedRoads: _crownRoadRoute,
+                                      banditBlock: _banditBlockController,
+                                      humiliatedBanditTile:
+                                          _humiliatedBanditTile,
+                                    ),
+                                    child: SizedBox.expand(
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          ..._boardTargetAnchors(size),
+                                          if (hover != null)
+                                            Positioned(
+                                              left: (hoverPosition!.dx + 16)
+                                                  .clamp(
                                                     8.0,
-                                                    size.width - 268,
-                                                  ),
-                                                ),
-                                            top: (hoverPosition.dy + 24).clamp(
-                                              8.0,
-                                              math.max(8.0, size.height - 100),
-                                            ),
-                                            child: IgnorePointer(
-                                              child: Container(
-                                                key: const ValueKey(
-                                                  'board-hover-hint',
-                                                ),
-                                                width: 250,
-                                                padding: const EdgeInsets.all(
-                                                  10,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: gameColor(
-                                                    context,
-                                                    const Color(0xff101e25),
-                                                  ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                    color: gameColor(
-                                                      context,
-                                                      const Color(0xffd6bd80),
+                                                    math.max(
+                                                      8.0,
+                                                      size.width - 268,
                                                     ),
                                                   ),
-                                                ),
-                                                child: Text(
-                                                  hover,
-                                                  style: TextStyle(
+                                              top: (hoverPosition.dy + 24)
+                                                  .clamp(
+                                                    8.0,
+                                                    math.max(
+                                                      8.0,
+                                                      size.height - 100,
+                                                    ),
+                                                  ),
+                                              child: IgnorePointer(
+                                                child: Container(
+                                                  key: const ValueKey(
+                                                    'board-hover-hint',
+                                                  ),
+                                                  width: 250,
+                                                  padding: const EdgeInsets.all(
+                                                    10,
+                                                  ),
+                                                  decoration: BoxDecoration(
                                                     color: gameColor(
                                                       context,
-                                                      const Color(0xfff5ead3),
+                                                      const Color(0xff101e25),
                                                     ),
-                                                    fontSize: 13,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                    border: Border.all(
+                                                      color: gameColor(
+                                                        context,
+                                                        const Color(0xffd6bd80),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    hover,
+                                                    style: TextStyle(
+                                                      color: gameColor(
+                                                        context,
+                                                        const Color(0xfff5ead3),
+                                                      ),
+                                                      fontSize: 13,
+                                                    ),
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        if (!widget.fastForwardingBots)
-                                          BoardEventEffects(
-                                            key: const ValueKey(
-                                              'board-event-effects',
+                                          if (!widget.fastForwardingBots)
+                                            BoardEventEffects(
+                                              key: const ValueKey(
+                                                'board-event-effects',
+                                              ),
+                                              eventIndex: s.events.length,
+                                              event:
+                                                  s.events.isEmpty ||
+                                                      s.events.last
+                                                          is ResolveInvasion
+                                                  ? null
+                                                  : s.events.last,
+                                              anchor: _eventAnchor(size),
                                             ),
-                                            eventIndex: s.events.length,
-                                            event:
-                                                s.events.isEmpty ||
-                                                    s.events.last
-                                                        is ResolveInvasion
-                                                ? null
-                                                : s.events.last,
-                                            anchor: _eventAnchor(size),
+                                          // Later bot moves must not replace the
+                                          // invasion burst before it finishes.
+                                          BoardEventEffects(
+                                            key: ValueKey((
+                                              'invasion-effects',
+                                              s.seed,
+                                            )),
+                                            eventIndex: s.invasions,
+                                            event: const ResolveInvasion(),
+                                            anchor: BoardGeometry(size).center,
                                           ),
-                                        // Later bot moves must not replace the
-                                        // invasion burst before it finishes.
-                                        BoardEventEffects(
-                                          key: ValueKey((
-                                            'invasion-effects',
-                                            s.seed,
-                                          )),
-                                          eventIndex: s.invasions,
-                                          event: const ResolveInvasion(),
-                                          anchor: BoardGeometry(size).center,
-                                        ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
         ),
       ),
       // Show raid progress and defence versus bandit strength.
-      Positioned(
-        top: 8,
-        left: 10,
-        child: _raidDefenseHud(mobileFullscreen: mobileFullscreen),
-      ),
+      if (showRaidHud)
+        Positioned(
+          top: 8,
+          left: 10,
+          child: _raidDefenseHud(mobileFullscreen: mobileFullscreen),
+        ),
       if (MediaQuery.sizeOf(context).height >
               MediaQuery.sizeOf(context).width &&
           MediaQuery.sizeOf(context).width < 600)

@@ -155,7 +155,9 @@ class P2pRoom extends ChangeNotifier {
   int? _botTradeGraceExpiredId;
   bool _fastForwardingBots = false;
   bool autoSkipBots = false;
-  bool get skippingBots => _fastForwardingBots || (autoSkipBots && botsActing);
+  bool get skippingBots =>
+      _fastForwardingBots ||
+      (autoSkipBots && botsActing && botSeats.contains(game?.actingSeat));
   void setAutoSkipBots(bool value) {
     autoSkipBots = value;
     _syncAi();

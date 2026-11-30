@@ -113,7 +113,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   int? _localTradeExpiredId;
   bool _fastForwardingBots = false;
   bool autoSkipBots = false;
-  bool get _skippingBots => _fastForwardingBots || (autoSkipBots && aiActing);
+  // A computer answering a human's offer is not a computer turn.
+  // Keep the normal presentation interval and visible trade feedback.
+  bool get _skippingBots =>
+      _fastForwardingBots ||
+      (autoSkipBots && aiActing && aiSeats.contains(match?.actingSeat));
   void _setAutoSkipBots(bool value) {
     setState(() => autoSkipBots = value);
     _syncAi();
@@ -255,14 +259,34 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         next.phase == MatchPhase.roll &&
         next.tactical == null &&
         !aiSeats.contains(nextOwner);
-    setState(() {
+    // During a skipped computer turn the board only needs a new snapshot
+    // at turn boundaries (or an event requiring immediate human attention).
+    // The authoritative match, saves and AI still consume every legal event.
+    // This prevents rebuilding/painting the full board for every hidden move.
+    final hiddenIntermediate =
+        _skippingBots &&
+        aiSeats.contains(expected.active) &&
+        expected.active == next.active &&
+        aiSeats.contains(nextOwner) &&
+        expected.turnSerial == next.turnSerial &&
+        expected.invasions == next.invasions &&
+        next.phase != MatchPhase.finished &&
+        next.pendingDiscards.keys.every(aiSeats.contains) &&
+        (next.tactical == null || aiSeats.contains(next.tactical!.responder));
+    void advance() {
       match = next;
       aiMoveCount++;
       handoff =
           oldOwner != nextOwner &&
           !aiSeats.contains(nextOwner) &&
           !oneHumanMatch;
-    });
+    }
+
+    if (hiddenIntermediate) {
+      advance();
+    } else {
+      setState(advance);
+    }
     _save(next, previous: expected, batch: _skippingBots && aiActing);
     _syncAi();
     if (rollAfterSkip) {
@@ -381,6 +405,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       difficulty: () => matchBotDifficulty,
       // Give each committed computer action room for its on-screen animation.
       delay: const Duration(milliseconds: 2400),
+      humanOfferDelay: const Duration(milliseconds: 800),
       decide: (state) =>
           compute(_chooseComputerEvent, (state, matchBotDifficulty)),
       onError: _onLocalAiFailure,

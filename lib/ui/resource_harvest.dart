@@ -27,10 +27,20 @@ class ResourceHarvest extends StatefulWidget {
 
 class _ResourceHarvestState extends State<ResourceHarvest>
     with SingleTickerProviderStateMixin {
-  late final _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2000),
-    value: 1,
+  late final _motion =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 2000),
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) setState(() {});
+      });
+  late final Animation<double> _opacity = _motion.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 6),
+      TweenSequenceItem(tween: ConstantTween(1), weight: 82),
+      TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 12),
+    ]),
   );
   Map<Resource, int> _gains = {};
 
@@ -70,31 +80,27 @@ class _ResourceHarvestState extends State<ResourceHarvest>
   }
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-    child: LayoutBuilder(
-      builder: (context, bounds) => AnimatedBuilder(
-        animation: _motion,
-        builder: (context, _) {
-          final t = _motion.value;
-          if (t >= 1) return const SizedBox.shrink();
-          return Stack(
-            children: [
-              for (final entry in _gains.entries)
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  child: CompositedTransformFollower(
-                    link: widget.anchors[entry.key]!,
-                    showWhenUnlinked: false,
-                    targetAnchor: Alignment.topCenter,
-                    followerAnchor: Alignment.bottomCenter,
-                    offset: const Offset(0, -12),
-                    child: Opacity(
-                      opacity: t < .06
-                          ? (t / .06).clamp(0.0, 1.0)
-                          : t > .88
-                          ? ((1 - t) / .12).clamp(0.0, 1.0)
-                          : 1,
+  Widget build(BuildContext context) {
+    if (_motion.isCompleted) return const SizedBox.shrink();
+    // Keep the positioned labels and their text layout stable while fading.
+    // The composited follower continues tracking the bouncing inventory tile.
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: Stack(
+          children: [
+            for (final entry in _gains.entries)
+              Positioned(
+                left: 0,
+                top: 0,
+                child: CompositedTransformFollower(
+                  link: widget.anchors[entry.key]!,
+                  showWhenUnlinked: false,
+                  targetAnchor: Alignment.topCenter,
+                  followerAnchor: Alignment.bottomCenter,
+                  offset: const Offset(0, -12),
+                  child: FadeTransition(
+                    opacity: _opacity,
+                    child: RepaintBoundary(
                       child: Container(
                         key: ValueKey('resource-gain-${entry.key.name}'),
                         padding: const EdgeInsets.symmetric(
@@ -119,12 +125,12 @@ class _ResourceHarvestState extends State<ResourceHarvest>
                     ),
                   ),
                 ),
-            ],
-          );
-        },
+              ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Celebrate gains on the inventory tile that received them.
@@ -184,35 +190,62 @@ class _ResourceRewardPulseState extends State<ResourceRewardPulse>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _motion,
-    child: widget.anchor == null
-        ? widget.child
-        : CompositedTransformTarget(link: widget.anchor!, child: widget.child),
-    builder: (context, child) {
-      final t = _motion.value;
-      final pulse = t < .2
-          ? Curves.easeOut.transform(t / .2)
-          : 1 - Curves.easeInOut.transform((t - .2) / .8);
-      return Transform.translate(
-        offset: Offset(0, -5 * pulse),
-        child: Transform.scale(
-          scale: 1 + .1 * pulse,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              boxShadow: [
-                BoxShadow(
-                  color: widget.color.withValues(alpha: .65 * pulse),
-                  blurRadius: 14 * pulse,
-                  spreadRadius: 2 * pulse,
-                ),
-              ],
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: AnimatedBuilder(
+      animation: _motion,
+      child: widget.anchor == null
+          ? RepaintBoundary(child: widget.child)
+          : CompositedTransformTarget(
+              link: widget.anchor!,
+              child: RepaintBoundary(child: widget.child),
             ),
-            child: child,
+      builder: (context, child) {
+        final t = _motion.value;
+        final pulse = t < .2
+            ? Curves.easeOut.transform(t / .2)
+            : 1 - Curves.easeInOut.transform((t - .2) / .8);
+        return Transform.translate(
+          offset: Offset(0, -5 * pulse),
+          child: Transform.scale(
+            scale: 1 + .1 * pulse,
+            child: CustomPaint(
+              painter: _ResourcePulseGlow(widget.color, pulse),
+              child: child,
+            ),
           ),
-        ),
-      );
-    },
+        );
+      },
+    ),
   );
+}
+
+// A feathered rounded glow, composed from inexpensive translucent fills.
+// The animated halo does not allocate a blur layer on each frame.
+class _ResourcePulseGlow extends CustomPainter {
+  const _ResourcePulseGlow(this.color, this.pulse);
+
+  final Color color;
+  final double pulse;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (pulse <= 0) return;
+    final bounds = Offset.zero & size;
+    final paint = Paint();
+    for (var ring = 8; ring >= 1; ring--) {
+      final spread = 16 * pulse * ring / 8;
+      paint.color = color.withValues(alpha: .095 * pulse * (1 - ring / 10));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          bounds.inflate(spread),
+          Radius.circular(8 + spread),
+        ),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ResourcePulseGlow old) =>
+      old.color != color || old.pulse != pulse;
 }

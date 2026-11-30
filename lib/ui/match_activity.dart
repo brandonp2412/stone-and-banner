@@ -137,7 +137,16 @@ class _MatchActivityState extends State<MatchActivity> {
         : event is RollDice
         ? state.active
         : oldWidget.state.active;
-    if (oldWidget.fastForwardingBots && widget.computerSeats.contains(actor)) {
+    final responseProposal = event is RespondTrade
+        ? proposalForResponse(state, event)
+        : null;
+    final humanTradeResponse =
+        responseProposal != null &&
+        tradeProposerForEvent(state, state.events.indexOf(responseProposal)) ==
+            widget.viewerSeat;
+    if (oldWidget.fastForwardingBots &&
+        widget.computerSeats.contains(actor) &&
+        !humanTradeResponse) {
       return;
     }
     final cue =

@@ -198,6 +198,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   bool _skipBotDice = false;
   int _diceAnimationSerial = 0;
   late final AnimationController _roadController;
+  late final AnimationController _boardEntrance;
+  late final Animation<double> _boardEntranceScale;
   late final Animation<double> _roadReveal;
   int? _animatedRoad;
   int? _animatedRoadStart;
@@ -444,6 +446,19 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         }
       }
     });
+    _boardEntrance = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+      value: 1,
+    );
+    _boardEntranceScale = Tween<double>(begin: .12, end: 1).animate(
+      CurvedAnimation(parent: _boardEntrance, curve: Curves.easeOutCubic),
+    );
+    if (!widget.archivedReplay &&
+        s.events.isEmpty &&
+        s.phase == MatchPhase.setupVillage) {
+      _boardEntrance.forward(from: 0);
+    }
     _roadController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 700),
@@ -698,6 +713,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     FocusManager.instance.removeEarlyKeyEventHandler(_handleMainActionKey);
     _boardHoverPosition.dispose();
     _turnClock?.cancel();
+    _boardEntrance.dispose();
     _roadController.dispose();
     _numberPulseController.dispose();
     _banditBlockController.dispose();
@@ -1138,178 +1154,211 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           children: [
             SafeArea(
               child: LayoutBuilder(
-                builder: (context, bounds) => Column(
-                  children: [
-                    if (!mobile || _mobilePage == null)
-                      _playerBar(bounds.maxHeight),
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          Positioned.fill(
-                            child: LayoutBuilder(
-                              key: _panelHintTarget,
-                              builder: (context, bounds) {
-                                if (mobile) return _mobileLayout();
-                                final desktop =
-                                    bounds.maxWidth >= 1200 &&
-                                    bounds.maxHeight >= 550;
-                                final railWidth = desktop
-                                    ? (bounds.maxWidth * .25).clamp(
-                                        320.0,
-                                        420.0,
-                                      )
-                                    : math.min(320.0, bounds.maxWidth * .48);
-                                return Column(
-                                  children: [
-                                    Expanded(
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Expanded(child: _map()),
-                                          SizedBox(
-                                            width: railWidth,
-                                            child: Material(
-                                              color: gameColor(
-                                                context,
-                                                const Color(0xff182a31),
-                                              ),
-                                              child: Column(
-                                                children: [
-                                                  if (s.tactical == null ||
-                                                      widget.observing)
-                                                    _tabs(),
-                                                  Expanded(
-                                                    child:
-                                                        s.tactical != null &&
-                                                            !widget.observing
-                                                        ? TacticalPanel(
-                                                            state: s,
-                                                            onEvent: send,
-                                                            online:
-                                                                widget.online,
-                                                          )
-                                                        : _actionTabView(
-                                                            (tab) =>
-                                                                _desktopActionPanel(
-                                                                  phase,
-                                                                  tab,
-                                                                ),
-                                                          ),
-                                                  ),
-                                                ],
+                builder: (context, bounds) {
+                  final desktopWidths = mobile
+                      ? null
+                      : _desktopPlayerWidths(context);
+                  // Reserve the React control and the maximum HUD width.
+                  // Keep the board HUD when all content-sized cards won't fit.
+                  final raidInPlayerBar =
+                      desktopWidths != null &&
+                      bounds.maxWidth >=
+                          desktopWidths.fold<double>(
+                                0,
+                                (sum, width) => sum + width + 6,
+                              ) +
+                              8 +
+                              42 +
+                              _raidHudMaxWidth +
+                              6;
+                  return Column(
+                    children: [
+                      if (!mobile || _mobilePage == null)
+                        _playerBar(
+                          bounds.maxHeight,
+                          desktopWidths: desktopWidths,
+                          raidInPlayerBar: raidInPlayerBar,
+                        ),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: LayoutBuilder(
+                                key: _panelHintTarget,
+                                builder: (context, bounds) {
+                                  if (mobile) return _mobileLayout();
+                                  final desktop =
+                                      bounds.maxWidth >= 1200 &&
+                                      bounds.maxHeight >= 550;
+                                  final railWidth = desktop
+                                      ? (bounds.maxWidth * .25).clamp(
+                                          320.0,
+                                          420.0,
+                                        )
+                                      : math.min(320.0, bounds.maxWidth * .48);
+                                  return Column(
+                                    children: [
+                                      Expanded(
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Expanded(
+                                              child: _map(
+                                                showRaidHud: !raidInPlayerBar,
                                               ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    _desktopFooter(railWidth),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                          Positioned.fill(
-                            child: BotTurnTransition(
-                              state: s,
-                              viewerSeat: viewerSeat,
-                              computerSeats: widget.computerSeats,
-                              enabled:
-                                  widget.autoSkipBots && !widget.archivedReplay,
-                              skipping: widget.fastForwardingBots,
-                              interrupted:
-                                  s.pendingDiscards.containsKey(viewerSeat) ||
-                                  s.tactical?.responder == viewerSeat ||
-                                  (s.phase == MatchPhase.invasion &&
-                                      s.active == viewerSeat),
-                            ),
-                          ),
-                          // Keep the roll above the changing turn layout so a
-                          // bot-to-human handoff cannot remount its animation.
-                          if (_rollingDice case final dice?)
-                            Positioned.fill(
-                              key: ValueKey(
-                                'dice-overlay-$_diceAnimationSerial',
-                              ),
-                              child: IgnorePointer(
-                                child: LayoutBuilder(
-                                  builder: (context, bounds) {
-                                    final width = bounds.maxWidth;
-                                    final rail = mobile
-                                        ? 0.0
-                                        : width >= 1200 &&
-                                              bounds.maxHeight >= 550
-                                        ? (width * .25).clamp(320.0, 420.0)
-                                        : math.min(320.0, width * .48);
-                                    return Padding(
-                                      padding: EdgeInsets.only(right: rail),
-                                      child: RepaintBoundary(
-                                        child: DiceRoll(
-                                          first: dice.first,
-                                          second: dice.second,
-                                          onComplete: () {
-                                            if (mounted &&
-                                                identical(_rollingDice, dice)) {
-                                              setState(
-                                                () => _rollingDice = null,
-                                              );
-                                            }
-                                          },
+                                            SizedBox(
+                                              width: railWidth,
+                                              child: Material(
+                                                color: gameColor(
+                                                  context,
+                                                  const Color(0xff182a31),
+                                                ),
+                                                child: Column(
+                                                  children: [
+                                                    if (s.tactical == null ||
+                                                        widget.observing)
+                                                      _tabs(),
+                                                    Expanded(
+                                                      child:
+                                                          s.tactical != null &&
+                                                              !widget.observing
+                                                          ? TacticalPanel(
+                                                              state: s,
+                                                              onEvent: send,
+                                                              online:
+                                                                  widget.online,
+                                                            )
+                                                          : _actionTabView(
+                                                              (tab) =>
+                                                                  _desktopActionPanel(
+                                                                    phase,
+                                                                    tab,
+                                                                  ),
+                                                            ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ),
-                                    );
-                                  },
-                                ),
+                                      _desktopFooter(railWidth),
+                                    ],
+                                  );
+                                },
                               ),
                             ),
-                          Positioned(
-                            top: 4,
-                            left: mobile ? 12 : 132,
-                            right: mobile
-                                ? 12
-                                : 132 +
-                                      (mobile
-                                          ? 0
-                                          : MediaQuery.sizeOf(context).width >=
-                                                    1200 &&
-                                                MediaQuery.sizeOf(context)
-                                                            .height -
-                                                        MediaQuery.paddingOf(
-                                                          context,
-                                                        ).vertical -
-                                                        160 -
-                                                        _instructionHeight >=
-                                                    550
-                                          ? (MediaQuery.sizeOf(context).width *
-                                                    .25)
-                                                .clamp(320.0, 420.0)
-                                          : math.min(
-                                              320.0,
-                                              MediaQuery.sizeOf(context).width *
-                                                  .48,
-                                            )),
-                            child: Center(
-                              child: MatchActivity(
-                                key: const ValueKey('top-reaction-toast'),
-                                fastForwardingBots: widget.fastForwardingBots,
+                            Positioned.fill(
+                              child: BotTurnTransition(
                                 state: s,
                                 viewerSeat: viewerSeat,
                                 computerSeats: widget.computerSeats,
-                                showEmotes: !_showingFinale,
-                                emote: _currentEmote,
-                                emoteSerial: _currentEmoteSerial,
-                                emoteSeat: widget.networkEmoteSeat,
+                                enabled:
+                                    widget.autoSkipBots &&
+                                    !widget.archivedReplay,
+                                skipping: widget.fastForwardingBots,
+                                interrupted:
+                                    s.pendingDiscards.containsKey(viewerSeat) ||
+                                    s.tactical?.responder == viewerSeat ||
+                                    (s.phase == MatchPhase.invasion &&
+                                        s.active == viewerSeat),
                               ),
                             ),
-                          ),
-                        ],
+                            // Keep the roll above the changing turn layout so a
+                            // bot-to-human handoff cannot remount its animation.
+                            if (_rollingDice case final dice?)
+                              Positioned.fill(
+                                key: ValueKey(
+                                  'dice-overlay-$_diceAnimationSerial',
+                                ),
+                                child: IgnorePointer(
+                                  child: LayoutBuilder(
+                                    builder: (context, bounds) {
+                                      final width = bounds.maxWidth;
+                                      final rail = mobile
+                                          ? 0.0
+                                          : width >= 1200 &&
+                                                bounds.maxHeight >= 550
+                                          ? (width * .25).clamp(320.0, 420.0)
+                                          : math.min(320.0, width * .48);
+                                      return Padding(
+                                        padding: EdgeInsets.only(right: rail),
+                                        child: RepaintBoundary(
+                                          child: DiceRoll(
+                                            first: dice.first,
+                                            second: dice.second,
+                                            onComplete: () {
+                                              if (mounted &&
+                                                  identical(
+                                                    _rollingDice,
+                                                    dice,
+                                                  )) {
+                                                setState(
+                                                  () => _rollingDice = null,
+                                                );
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            Positioned(
+                              top: 4,
+                              left: mobile ? 12 : 132,
+                              right: mobile
+                                  ? 12
+                                  : 132 +
+                                        (mobile
+                                            ? 0
+                                            : MediaQuery.sizeOf(context)
+                                                          .width >=
+                                                      1200 &&
+                                                  MediaQuery.sizeOf(context)
+                                                              .height -
+                                                          MediaQuery.paddingOf(
+                                                            context,
+                                                          ).vertical -
+                                                          160 -
+                                                          _instructionHeight >=
+                                                      550
+                                            ? (MediaQuery.sizeOf(context)
+                                                          .width *
+                                                      .25)
+                                                  .clamp(320.0, 420.0)
+                                            : math.min(
+                                                320.0,
+                                                MediaQuery.sizeOf(context)
+                                                        .width *
+                                                    .48,
+                                              )),
+                              child: Center(
+                                child: MatchActivity(
+                                  key: const ValueKey('top-reaction-toast'),
+                                  fastForwardingBots: widget.fastForwardingBots,
+                                  state: s,
+                                  viewerSeat: viewerSeat,
+                                  computerSeats: widget.computerSeats,
+                                  showEmotes: !_showingFinale,
+                                  emote: _currentEmote,
+                                  emoteSerial: _currentEmoteSerial,
+                                  emoteSeat: widget.networkEmoteSeat,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    if (!mobile || _mobilePage == null || _tradeComposerOpen)
-                      _resourceTray(anchorHarvest: true),
-                  ],
-                ),
+                      if (!mobile || _mobilePage == null || _tradeComposerOpen)
+                        _resourceTray(anchorHarvest: true),
+                    ],
+                  );
+                },
               ),
             ),
             if (!widget.fastForwardingBots)

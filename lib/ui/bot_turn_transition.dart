@@ -26,10 +26,25 @@ class BotTurnTransition extends StatefulWidget {
 
 class _BotTurnTransitionState extends State<BotTurnTransition>
     with SingleTickerProviderStateMixin {
-  late final _reveal = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 560),
-    value: 1,
+  late final _reveal =
+      AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 560),
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) setState(() {});
+      });
+  late final Animation<double> _opacity = _reveal.drive(
+    TweenSequence<double>([
+      TweenSequenceItem(tween: ConstantTween(1), weight: 30),
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 1,
+          end: 0,
+        ).chain(CurveTween(curve: Curves.easeOutCubic)),
+        weight: 70,
+      ),
+    ]),
   );
   bool _running = false;
   int _completed = 0;
@@ -110,84 +125,91 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: _reveal,
-    builder: (context, _) {
-      if (!_available || (!_running && _reveal.isCompleted)) {
-        return const SizedBox.shrink();
-      }
-      final opacity = _running
-          ? 1.0
-          : 1 -
-                Curves.easeOutCubic.transform(
-                  ((_reveal.value - .30) / .70).clamp(0.0, 1.0),
-                );
-      final colors = Theme.of(context).colorScheme;
-      final title = _running
-          ? 'Bot turns'
-          : widget.state.active == widget.viewerSeat
-          ? 'Your turn'
-          : 'Turns complete';
-      final turns = _completed == 1 ? '1 bot turn' : '$_completed bot turns';
-      return IgnorePointer(
-        child: ExcludeSemantics(
-          child: Opacity(
-            opacity: opacity,
-            child: ColoredBox(
-              color: Colors.black.withValues(alpha: .20),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Material(
-                    key: const ValueKey('bot-turn-transition'),
-                    color: colors.surface,
-                    elevation: 6,
-                    borderRadius: BorderRadius.circular(18),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _running
-                                ? Icons.fast_forward_rounded
-                                : Icons.flag_rounded,
-                            color: colors.primary,
-                          ),
-                          const SizedBox(width: 12),
-                          Flexible(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .titleMedium,
-                                ),
-                                Text(
-                                  _completed == 0
-                                      ? 'Round ${widget.state.round}'
-                                      : '$turns completed · Round ${widget.state.round}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
+  Widget build(BuildContext context) {
+    if (!_available || (!_running && _reveal.isCompleted)) {
+      return const SizedBox.shrink();
+    }
+    // Update the composited opacity only; the card and full-size scrim
+    // should not rebuild or repaint the board during the handoff fade.
+    final colors = Theme.of(context).colorScheme;
+    final title = _running
+        ? 'Bot turns'
+        : widget.state.active == widget.viewerSeat
+        ? 'Your turn'
+        : 'Turns complete';
+    final turns = _completed == 1 ? '1 bot turn' : '$_completed bot turns';
+    return IgnorePointer(
+      child: ExcludeSemantics(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Paint a flat scrim with its alpha directly; fading a full-screen
+            // opacity layer forces an unnecessary offscreen render target.
+            AnimatedBuilder(
+              animation: _opacity,
+              builder: (_, _) => ColoredBox(
+                color: Colors.black.withValues(alpha: .20 * _opacity.value),
+              ),
+            ),
+            Center(
+              child: FadeTransition(
+                opacity: _opacity,
+                child: RepaintBoundary(
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Material(
+                      key: const ValueKey('bot-turn-transition'),
+                      color: colors.surface,
+                      elevation: 6,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _running
+                                  ? Icons.fast_forward_rounded
+                                  : Icons.flag_rounded,
+                              color: colors.primary,
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                  Text(
+                                    _completed == 0
+                                        ? 'Round ${widget.state.round}'
+                                        : '$turns completed · Round ${widget.state.round}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
