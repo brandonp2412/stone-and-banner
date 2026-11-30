@@ -26,7 +26,9 @@ enum BotDifficulty {
 /// invents placements, exchanges or dice outcomes.
 class AiLegalActions {
   AiLegalActions(MatchState state)
-    : _options = AiActionAdapter.observe(state, state.actingSeat).legalActions;
+    : this._(AiActionAdapter.observe(state, state.actingSeat));
+
+  AiLegalActions._(AiTurnView view) : _options = view.legalActions;
 
   // The adapter is the authoritative whitelist. No opponent hand queries,
   // speculative reducer events or private target checks are done here.
@@ -285,11 +287,11 @@ class HeuristicAi {
         return value;
       }, (event) => event.tile * 4 + (event.victim ?? 0));
 
-  MatchEvent _tactical(MatchState state, AiLegalActions legal) {
+  MatchEvent _tactical(MatchState state) {
     final view = AiActionAdapter.observe(state, state.tactical!.responder);
     return AiCardStrategy.tactical(view) ??
         AiActionAdapter.advancedDecision(view) ??
-        legal.tactical.first;
+        view.legalActions.whereType<RespondTactical>().first;
   }
 
   MatchEvent? choose(MatchState state) {
@@ -300,18 +302,17 @@ class HeuristicAi {
         state.actingSeat,
       ).legalActions.single;
     }
-    final legal = AiLegalActions(state);
-    if (state.tactical != null) return _tactical(state, legal);
+    if (state.tactical != null) return _tactical(state);
     switch (state.phase) {
       case MatchPhase.setupVillage:
         return _best<PlaceVillage>(
-          legal.villages,
+          AiLegalActions(state).villages,
           (e) => siteValue(state, e.vertex),
           (e) => e.vertex,
         );
       case MatchPhase.setupRoad:
         return _best<PlaceRoad>(
-          legal.roads,
+          AiLegalActions(state).roads,
           (e) => _roadValue(state, e.edge),
           (e) => e.edge,
         );
@@ -319,11 +320,11 @@ class HeuristicAi {
         final (a, b) = MatchEngine.expectedDice(state);
         return RollDice(a, b);
       case MatchPhase.bandit:
-        return _bandit(state, legal);
+        return _bandit(state, AiLegalActions(state));
       case MatchPhase.invasion:
         return const ResolveInvasion();
       case MatchPhase.actions:
-        return _action(state, legal);
+        return _action(state);
       case MatchPhase.finished:
         return null;
     }
@@ -503,9 +504,10 @@ class HeuristicAi {
     );
   }
 
-  MatchEvent _action(MatchState state, AiLegalActions legal) {
+  MatchEvent _action(MatchState state) {
     final view = AiActionAdapter.observe(state, state.active);
     if (view.actionsSinceRoll >= difficulty.actionLimit) return const EndTurn();
+    final legal = AiLegalActions._(view);
     final hard = difficulty == BotDifficulty.hard;
     final goal = hard ? _hardGoal(state) : null;
     // Never sacrifice an immediate winning construction action for shared defence.

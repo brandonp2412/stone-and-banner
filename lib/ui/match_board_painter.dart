@@ -180,18 +180,118 @@ Path _terrainHex(BoardGeometry g, Offset c) {
   return hex;
 }
 
-// Dice and piece animations repaint the foreground throughout their ticker.
-// The terrain is stable across those frames and stays in its own layer.
-class _TerrainPainter extends CustomPainter {
-  _TerrainPainter(this.board, this.banditTargeting, this.banditTile)
-    : super(repaint: _tabletopRevision);
+typedef _TerrainSurface = ({
+  Board board,
+  Size size,
+  double pixelRatio,
+  int artRevision,
+});
 
-  final Board board;
+// Repaint boundaries retain the display list, so an animated frame can still
+// rasterize every terrain clip and texture. Keep a viewport-sized image of
+// the static terrain to composite under the changing pieces and effects.
+class _TerrainLayer extends StatefulWidget {
+  const _TerrainLayer({
+    required this.surface,
+    required this.banditTargeting,
+    required this.banditTile,
+  });
+
+  final _TerrainSurface surface;
   final bool banditTargeting;
   final int banditTile;
 
   @override
+  State<_TerrainLayer> createState() => _TerrainLayerState();
+}
+
+class _TerrainLayerState extends State<_TerrainLayer> {
+  ui.Image? _image;
+  bool _rasterizing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_rasterize());
+  }
+
+  @override
+  void didUpdateWidget(_TerrainLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.surface == widget.surface) return;
+    _image?.dispose();
+    _image = null;
+    unawaited(_rasterize());
+  }
+
+  Future<void> _rasterize() async {
+    if (_rasterizing) return;
+    final surface = widget.surface;
+    final size = surface.size;
+    if (surface.artRevision == 0 || size.isEmpty || !size.isFinite) return;
+    _rasterizing = true;
+    final recorder = ui.PictureRecorder();
+    final width = (size.width * surface.pixelRatio).ceil();
+    final height = (size.height * surface.pixelRatio).ceil();
+    final canvas = Canvas(recorder)
+      ..scale(width / size.width, height / size.height);
+    _TerrainPainter(surface.board, false, 0).paint(canvas, size);
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(width, height);
+      if (mounted && widget.surface == surface) {
+        setState(() => _image = image);
+      } else {
+        image.dispose();
+      }
+    } on Exception {
+      // Keep drawing the terrain directly if this renderer cannot cache it.
+    } finally {
+      picture.dispose();
+      _rasterizing = false;
+      if (mounted && widget.surface != surface) unawaited(_rasterize());
+    }
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(
+      isComplex: _image == null || widget.banditTargeting,
+      painter: _TerrainPainter(
+        widget.surface.board,
+        widget.banditTargeting,
+        widget.banditTile,
+        image: widget.banditTargeting ? null : _image,
+      ),
+    ),
+  );
+}
+
+class _TerrainPainter extends CustomPainter {
+  _TerrainPainter(
+    this.board,
+    this.banditTargeting,
+    this.banditTile, {
+    this.image,
+  }) : super(repaint: _tabletopRevision);
+
+  final Board board;
+  final bool banditTargeting;
+  final int banditTile;
+  final ui.Image? image;
+
+  @override
   void paint(Canvas canvas, Size size) {
+    if (image case final cached?) {
+      _paintTabletop(canvas, cached, Offset.zero & size);
+      return;
+    }
     final g = BoardGeometry(size);
     for (var i = 0; i < board.tiles.length; i++) {
       final tile = board.tiles[i];
@@ -246,6 +346,7 @@ class _TerrainPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TerrainPainter old) =>
       !identical(old.board, board) ||
+      old.image != image ||
       old.banditTargeting != banditTargeting ||
       (banditTargeting && old.banditTile != banditTile);
 }

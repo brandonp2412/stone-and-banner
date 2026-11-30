@@ -1,20 +1,39 @@
 part of 'match.dart';
 
-String _exportReplay(MatchState s) => jsonEncode({
-  'format': 'stone-and-banner-replay-v1',
-  'invasionInvitesFromEvent': s.invasionInvitesFromEvent,
-  'raidPledgeFixFromEvent': s.raidPledgeFixFromEvent,
-  'raidTieCardsFromEvent': s.raidTieCardsFromEvent,
-  'knightIsolationFromEvent': s.knightIsolationFromEvent,
-  'cardDeckVersion': s.cardDeckVersion,
-  'raidInterval': s.raidInterval,
-  'turnOrder': s.turnOrder,
-  'seed': s.seed,
-  'boardSeed': s.board.seed,
-  'balance': s.balance.toJson(),
-  'names': [for (final p in s.players) p.id],
-  'events': [for (final e in s.events) e.toJson()],
-});
+final _replayEventJson = Expando<String>();
+
+String _encodeReplayEvent(MatchEvent event) {
+  // A bundled proposal can reference caller-owned maps.
+  if (event is ProposeTrade &&
+      (event.giveBundle != null || event.wantBundle != null)) {
+    return jsonEncode(event.toJson());
+  }
+  return _replayEventJson[event] ??= jsonEncode(event.toJson());
+}
+
+String _exportReplay(MatchState s) {
+  final header = jsonEncode({
+    'format': 'stone-and-banner-replay-v1',
+    'invasionInvitesFromEvent': s.invasionInvitesFromEvent,
+    'raidPledgeFixFromEvent': s.raidPledgeFixFromEvent,
+    'raidTieCardsFromEvent': s.raidTieCardsFromEvent,
+    'knightIsolationFromEvent': s.knightIsolationFromEvent,
+    'cardDeckVersion': s.cardDeckVersion,
+    'raidInterval': s.raidInterval,
+    'turnOrder': s.turnOrder,
+    'seed': s.seed,
+    'boardSeed': s.board.seed,
+    'balance': s.balance.toJson(),
+    'names': [for (final p in s.players) p.id],
+  });
+  // Autosave writes the full replay. Encode each immutable event once while
+  // preserving the JSON payload and order used by existing shares and saves.
+  return (StringBuffer(header.substring(0, header.length - 1))
+        ..write(',"events":[')
+        ..writeAll(s.events.map(_encodeReplayEvent), ',')
+        ..write(']}'))
+      .toString();
+}
 
 MatchState _importReplay(String json) {
   final value = jsonDecode(json) as Map<String, dynamic>;

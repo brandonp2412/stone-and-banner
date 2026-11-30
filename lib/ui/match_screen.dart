@@ -944,9 +944,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         s.seed == previous.seed &&
         s.events.length > previous.events.length) {
       final holder = previous.crownRoadHolder;
-      if (holder != null) {
-        final before = MatchEngine.crownRoad(previous, holder);
-        final after = MatchEngine.crownRoad(s, holder);
+      if (holder != null &&
+          s.guards.entries.any(
+            (entry) =>
+                entry.value.owner != holder &&
+                previous.guards[entry.key]?.owner != entry.value.owner,
+          ) &&
+          !MediaQuery.disableAnimationsOf(context)) {
         final route = MatchEngine.crownRoadPath(previous, holder);
         final vertices = {
           for (final id in route) ...[
@@ -960,16 +964,18 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               s.guards[v]!.owner != holder &&
               previous.guards[v]?.owner != s.guards[v]!.owner,
         );
-        if (after < before &&
-            blockers.isNotEmpty &&
-            !MediaQuery.disableAnimationsOf(context)) {
-          _brokenRoadOwner = holder;
-          _brokenRoadRoute = route;
-          _roadBreakVertex = blockers.first;
-          _roadBeforeBreak = before;
-          _roadAfterBreak = after;
-          _roadAwardLost = s.crownRoadHolder != holder;
-          _roadBreakController.forward(from: 0);
+        final blocker = blockers.firstOrNull;
+        if (blocker != null) {
+          final after = MatchEngine.crownRoad(s, holder);
+          if (after < route.length) {
+            _brokenRoadOwner = holder;
+            _brokenRoadRoute = route;
+            _roadBreakVertex = blocker;
+            _roadBeforeBreak = route.length;
+            _roadAfterBreak = after;
+            _roadAwardLost = s.crownRoadHolder != holder;
+            _roadBreakController.forward(from: 0);
+          }
         }
       }
     }

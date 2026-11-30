@@ -183,6 +183,7 @@ abstract final class AiActionAdapter {
     }
 
     // Preserve enumeration order, de-duplicating by canonical replay payload.
+    final production = _productionBySeat(state);
     final grievances = TradeSentiment.grievances(state, seat);
     final distinct = <String, MatchEvent>{};
     for (final action in actions) {
@@ -204,9 +205,7 @@ abstract final class AiActionAdapter {
                 recipient,
                 grievances[recipient] ?? 0,
               ) &&
-              action.wants.keys.every(
-                (good) => recipientCanProduce(state, recipient, good),
-              ),
+              action.wants.keys.every(production[recipient].contains),
         );
         if (!feasible) continue;
       }
@@ -232,7 +231,7 @@ abstract final class AiActionAdapter {
         for (var i = 0; i < state.players.length; i++)
           Map<Resource, bool>.unmodifiable({
             for (final good in Resource.values)
-              good: recipientCanProduce(state, i, good),
+              good: production[i].contains(good),
           }),
       ]),
       ownGoods: Map.unmodifiable(player.stores),
@@ -259,34 +258,40 @@ abstract final class AiActionAdapter {
 
   static bool recipientCanProduce(MatchState s, int recipient, Resource good) {
     if (recipient < 0 || recipient >= s.players.length) return false;
+    return _productionBySeat(s)[recipient].contains(good);
+  }
+
+  static List<Set<Resource>> _productionBySeat(MatchState s) {
+    final production = List.generate(s.players.length, (_) => <Resource>{});
     for (final entry in s.sites.entries) {
-      if (entry.value.owner != recipient) continue;
+      final site = entry.value;
+      final player = s.players[site.owner];
+      final goods = production[site.owner];
+      final total = switch (site.structure) {
+        Structure.village => 1,
+        Structure.town => 2,
+        Structure.capital => 3,
+      };
       for (final tileId in s.topology.vertices[entry.key].tiles) {
         final land = s.board.tiles[tileId].land;
         final commodity = StrategyDeck.values
             .where(
-              (track) =>
-                  track.sourceLand == land &&
-                  s.players[recipient].level(track) > 0,
+              (track) => track.sourceLand == land && player.level(track) > 0,
             )
             .firstOrNull;
         final converted =
-            entry.value.structure == Structure.village || commodity == null
+            site.structure == Structure.village || commodity == null
             ? 0
-            : s.players[recipient].level(commodity) == 5 &&
-                  s.balance.capstoneBasicBonus == 0
+            : player.level(commodity) == 5 && s.balance.capstoneBasicBonus == 0
             ? 2
             : 1;
-        final total = switch (entry.value.structure) {
-          Structure.village => 1,
-          Structure.town => 2,
-          Structure.capital => 3,
-        };
-        if (land.produces == good && total > converted) return true;
-        if (commodity?.commodity == good) return true;
+        if (land.produces case final good? when total > converted) {
+          goods.add(good);
+        }
+        if (commodity != null) goods.add(commodity.commodity);
       }
     }
-    return false;
+    return production;
   }
 
   static AiStrategySignals _strategySignals(MatchState state, int seat) {

@@ -297,17 +297,23 @@ extension _MatchBoardView on _MatchViewState {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                RepaintBoundary(
-                                  child: CustomPaint(
-                                    isComplex: true,
-                                    painter: _TerrainPainter(
-                                      s.board,
-                                      !widget.observing &&
-                                          s.tactical == null &&
-                                          move == _Move.bandit,
-                                      s.banditTile,
-                                    ),
-                                  ),
+                                ValueListenableBuilder<int>(
+                                  valueListenable: _tabletopRevision,
+                                  builder: (context, revision, _) =>
+                                      _TerrainLayer(
+                                        surface: (
+                                          board: s.board,
+                                          size: size,
+                                          pixelRatio: View.of(context)
+                                              .devicePixelRatio,
+                                          artRevision: revision,
+                                        ),
+                                        banditTargeting:
+                                            !widget.observing &&
+                                            s.tactical == null &&
+                                            move == _Move.bandit,
+                                        banditTile: s.banditTile,
+                                      ),
                                 ),
                                 RepaintBoundary(
                                   child: CustomPaint(

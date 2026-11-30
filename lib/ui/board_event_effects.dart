@@ -28,6 +28,18 @@ class _BoardEventEffectsState extends State<BoardEventEffects>
     with SingleTickerProviderStateMixin {
   late final AnimationController _motion;
 
+  MatchEvent? get _visibleEvent => switch (widget.event) {
+    null ||
+    RollDice() ||
+    EndTurn() ||
+    BankExchange() ||
+    ProposeTrade() ||
+    RespondTrade() ||
+    WithdrawTrade() ||
+    DevelopTown() => null,
+    final event => event,
+  };
+
   @override
   void initState() {
     super.initState();
@@ -41,7 +53,10 @@ class _BoardEventEffectsState extends State<BoardEventEffects>
   @override
   void didUpdateWidget(covariant BoardEventEffects oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.eventIndex > oldWidget.eventIndex && widget.event != null) {
+    if (widget.eventIndex <= oldWidget.eventIndex) return;
+    if (_visibleEvent == null) {
+      _motion.value = 1;
+    } else {
       _motion.forward(from: 0);
     }
   }
@@ -57,7 +72,7 @@ class _BoardEventEffectsState extends State<BoardEventEffects>
     child: RepaintBoundary(
       child: CustomPaint(
         painter: _EventBurstPainter(
-          event: widget.event,
+          event: _visibleEvent,
           anchor: widget.anchor,
           progress: _motion,
         ),
@@ -83,17 +98,6 @@ class _EventBurstPainter extends CustomPainter {
     final event = this.event;
     final t = progress.value;
     if (event == null || t >= 1) return;
-    // Dice now activate their matching production tokens directly. Unplaced
-    // economic/turn events must not produce a misleading centre-map burst.
-    if (event is RollDice ||
-        event is EndTurn ||
-        event is BankExchange ||
-        event is ProposeTrade ||
-        event is RespondTrade ||
-        event is WithdrawTrade ||
-        event is DevelopTown) {
-      return;
-    }
     final invasion = event is ResolveInvasion;
     final theft = event is MoveBandit;
     final construction =
@@ -120,8 +124,6 @@ class _EventBurstPainter extends CustomPainter {
         ? '🔥'
         : theft
         ? '🦹'
-        : event is RollDice
-        ? '🎲'
         : construction
         ? '✨'
         : combat
@@ -186,15 +188,16 @@ class _EventBurstPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
+    final origin =
+        center - Offset(text.width / 2, text.height / 2 + 30 * impulse);
+    // Only the glyph needs group opacity. Keep the offscreen buffer small.
     canvas.saveLayer(
-      null,
+      (origin & Size(text.width, text.height)).inflate(2),
       Paint()..color = Colors.white.withValues(alpha: fade),
     );
-    text.paint(
-      canvas,
-      center - Offset(text.width / 2, text.height / 2 + 30 * impulse),
-    );
+    text.paint(canvas, origin);
     canvas.restore();
+    text.dispose();
   }
 
   @override
