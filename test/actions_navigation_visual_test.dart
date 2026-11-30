@@ -53,6 +53,10 @@ void main() {
     expect(find.text('Fortify'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Paper funds Innovation upgrades'),
+      findsNothing,
+    );
     expect(find.text('Bank exchange'), findsNothing);
     expect(find.byType(Dialog), findsNothing);
     await expectLater(
@@ -79,7 +83,8 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -102,6 +107,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Paper funds Innovation upgrades'),
+      findsNothing,
+    );
     expect(find.byType(Dialog), findsNothing);
     expect(find.text('Player trade'), findsOneWidget);
     expect(find.text('Bank trade'), findsOneWidget);

@@ -98,7 +98,8 @@ void main() {
       findsOneWidget,
       reason: 'Desktop tabs remain navigable on another player’s turn',
     );
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     expect(
       tester
           .widget<OutlinedButton>(

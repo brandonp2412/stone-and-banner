@@ -223,7 +223,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.index, 2);
     expect(find.byTooltip('Cards'), findsNothing);
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     await tester.fling(actions, const Offset(250, 0), 900);
     await tester.pumpAndSettle();
     expect(controller.index, 1);

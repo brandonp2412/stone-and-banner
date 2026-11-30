@@ -60,7 +60,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
       await tester.pumpAndSettle();
       expect(find.text('Your realm'), findsNothing);
-      expect(find.text('Town Developments'), findsOneWidget);
+      expect(find.text('Town Developments'), findsNothing);
+      expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
       expect(
         find.widgetWithText(OutlinedButton, 'Develop innovation'),
         findsOneWidget,

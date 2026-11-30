@@ -118,12 +118,21 @@ void main() {
         await golden(tester, 'actions');
         await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
         await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Paper funds Innovation upgrades'),
+          findsNothing,
+        );
         await golden(tester, 'trade_tab');
         await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
         await tester.pumpAndSettle();
         await golden(tester, 'cards');
         await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
         await tester.pumpAndSettle();
+        expect(find.text('Town Developments'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('realm-developments')),
+          findsOneWidget,
+        );
         await golden(tester, 'realm');
       });
 
@@ -136,6 +145,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
         await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Paper funds Innovation upgrades'),
+          findsNothing,
+        );
         expect(
           find.byKey(const ValueKey('create-player-offer')),
           findsOneWidget,

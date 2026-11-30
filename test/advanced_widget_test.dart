@@ -70,7 +70,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
     await show(ready.copyWith(phase: MatchPhase.roll));
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     expect(find.text('Road'), findsNothing);
   });
 
@@ -101,7 +102,8 @@ void main() {
     await tester.ensureVisible(
       find.byKey(const ValueKey('realm-developments')),
     );
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     await tester.ensureVisible(
       find.byKey(const ValueKey('realm-developments')),
     );

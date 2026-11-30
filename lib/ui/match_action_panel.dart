@@ -378,14 +378,6 @@ extension _MatchActionPanel on _MatchViewState {
           onEvent: send,
           viewerSeat: viewerSeat,
         ),
-        const SizedBox(height: 8),
-        Text(
-          "Paper funds Innovation upgrades; cloth funds Commerce; coin funds Governance.",
-          style: TextStyle(
-            color: gameColor(context, const Color(0xffbac9cc)),
-            fontSize: 12,
-          ),
-        ),
       ];
     }
     if (tab == 2) {
@@ -405,21 +397,14 @@ extension _MatchActionPanel on _MatchViewState {
       ];
     }
     return [
-      Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Semantics(
-          identifier: 'realm-developments',
-          child: const Text(
-            'Town Developments',
-            key: ValueKey('realm-developments'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
+      Semantics(
+        identifier: 'realm-developments',
+        child: AdaptiveActionGrid(
+          key: const ValueKey('realm-developments'),
+          children: [
+            for (final track in StrategyDeck.values) _developmentCard(track),
+          ],
         ),
-      ),
-      AdaptiveActionGrid(
-        children: [
-          for (final track in StrategyDeck.values) _developmentCard(track),
-        ],
       ),
     ];
   }

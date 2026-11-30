@@ -75,7 +75,8 @@ void main() {
         matching: find.byType(Scrollable),
       ),
     );
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     await showMatch(tester, townState(10).copyWith(round: 2));
     expect(hint, findsNothing);
     await showMatch(tester, townState(11));
@@ -97,7 +98,8 @@ void main() {
     expect(find.byKey(const ValueKey('town-production-hint')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
-    expect(find.text('Town Developments'), findsOneWidget);
+    expect(find.text('Town Developments'), findsNothing);
+    expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     expect(find.text('Gameplay hints'), findsNothing);
     expect(find.text('Show first-time hints again'), findsNothing);
   });
