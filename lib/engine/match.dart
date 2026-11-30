@@ -1323,6 +1323,9 @@ class MatchEngine {
             : 'Defended $strength–$threat. No sole Guard leader; no Honour awarded.';
       }
     } else {
+      // Rank eligible buildings by their owner's full current Renown. Keep
+      // the lowest-junction tie-break stable for multiplayer and old replays.
+      // Fortified sites remain eligible: the fort absorbs the failed defence.
       final targets =
           s.sites.keys
               .where((v) => s.sites[v]!.structure != Structure.village)
