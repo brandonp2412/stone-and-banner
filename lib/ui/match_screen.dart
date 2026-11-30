@@ -41,6 +41,7 @@ import 'emote_icon.dart';
 import 'match_end_modal.dart';
 import 'board_event_effects.dart';
 import 'dice_roll.dart';
+import 'bot_turn_transition.dart';
 import 'invasion_meter.dart';
 
 import 'match_tactical_panel.dart';
@@ -1207,6 +1208,21 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                   ],
                                 );
                               },
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: BotTurnTransition(
+                              state: s,
+                              viewerSeat: viewerSeat,
+                              computerSeats: widget.computerSeats,
+                              enabled:
+                                  widget.autoSkipBots && !widget.archivedReplay,
+                              skipping: widget.fastForwardingBots,
+                              interrupted:
+                                  s.pendingDiscards.containsKey(viewerSeat) ||
+                                  s.tactical?.responder == viewerSeat ||
+                                  (s.phase == MatchPhase.invasion &&
+                                      s.active == viewerSeat),
                             ),
                           ),
                           // Keep the roll above the changing turn layout so a
