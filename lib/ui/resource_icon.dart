@@ -178,68 +178,75 @@ Future<void> showResourceIconPicker(BuildContext context) => showDialog<void>(
               for (final style in ResourceIconStyle.values)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: selected == style
-                        ? gameColor(context, const Color(0xff354b50))
-                        : gameColor(context, const Color(0xff182c34)),
-                    borderRadius: BorderRadius.circular(10),
-                    child: InkWell(
-                      key: ValueKey('resource-icon-pack-${style.name}'),
+                  child: Semantics(
+                    identifier: 'resource-icon-pack-${style.name}',
+                    child: Material(
+                      color: selected == style
+                          ? gameColor(context, const Color(0xff354b50))
+                          : gameColor(context, const Color(0xff182c34)),
                       borderRadius: BorderRadius.circular(10),
-                      onTap: () => selectResourceIconStyle(style),
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    style.label,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                if (selected == style)
-                                  const Icon(Icons.check, size: 18),
-                              ],
-                            ),
-                            Text(
-                              style.description,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                for (final resource in Resource.values)
+                      child: InkWell(
+                        key: ValueKey('resource-icon-pack-${style.name}'),
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => selectResourceIconStyle(style),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
                                   Expanded(
-                                    child: Tooltip(
-                                      message: resource.displayName,
-                                      child: Center(
-                                        child: ResourceIcon(
-                                          resource,
-                                          size: 28,
-                                          style: style,
-                                        ),
+                                    child: Text(
+                                      style.label,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ),
-                              ],
-                            ),
-                          ],
+                                  if (selected == style)
+                                    const Icon(Icons.check, size: 18),
+                                ],
+                              ),
+                              Text(
+                                style.description,
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  for (final resource in Resource.values)
+                                    Expanded(
+                                      child: Tooltip(
+                                        message: resource.displayName,
+                                        child: Center(
+                                          child: ResourceIcon(
+                                            resource,
+                                            size: 28,
+                                            style: style,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              TextButton(
-                onPressed: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Stone & Banner',
+              Semantics(
+                identifier: 'resource-icon-picker-credits',
+                child: TextButton(
+                  key: const ValueKey<String>('resource-icon-picker-credits'),
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Stone & Banner',
+                  ),
+                  child: const Text('Icon credits and licences'),
                 ),
-                child: const Text('Icon credits and licences'),
               ),
             ],
           ),
@@ -247,9 +254,13 @@ Future<void> showResourceIconPicker(BuildContext context) => showDialog<void>(
       ),
     ),
     actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Done'),
+      Semantics(
+        identifier: 'resource-icon-picker-done',
+        child: TextButton(
+          key: const ValueKey<String>('resource-icon-picker-done'),
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Done'),
+        ),
       ),
     ],
   ),

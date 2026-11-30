@@ -53,23 +53,16 @@ extension _AppSettings on _StoneBannerAppState {
             );
             final icons = ValueListenableBuilder<ResourceIconStyle>(
               valueListenable: resourceIconStyle,
-              builder: (context, style, _) => ListTile(
-                dense: compact,
-                contentPadding: tilePadding,
-                title: const Text('Resource icons'),
-                trailing: DropdownButton<ResourceIconStyle>(
-                  value: style,
-                  isDense: compact,
-                  items: [
-                    for (final option in ResourceIconStyle.values)
-                      DropdownMenuItem(
-                        value: option,
-                        child: Text(option.label),
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) selectResourceIconStyle(value);
-                  },
+              builder: (context, style, _) => Semantics(
+                identifier: 'settings-resource-icons',
+                child: ListTile(
+                  key: const ValueKey<String>('settings-resource-icons'),
+                  dense: compact,
+                  contentPadding: tilePadding,
+                  title: const Text('Resource icons'),
+                  subtitle: Text(style.label),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showResourceIconPicker(context),
                 ),
               ),
             );

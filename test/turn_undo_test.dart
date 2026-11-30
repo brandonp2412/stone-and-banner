@@ -5,7 +5,6 @@ import 'package:stone_and_banner/engine/turn_undo.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
-import 'new_gameplay_widget_test.dart' show capture;
 import 'portrait_visual_audit_test.dart' show portraitSetup;
 
 void main() {
@@ -36,9 +35,7 @@ void main() {
     ('portrait', const Size(393, 852)),
     ('landscape', const Size(780, 360)),
   ]) {
-    testWidgets('Undo animates above Done on $name and restores board', (
-      tester,
-    ) async {
+    testWidgets('Undo animates on $name and restores board', (tester) async {
       await portraitSetup(tester);
       tester.view.physicalSize = size;
       await tester.runAsync(loadTabletopArt);
@@ -52,15 +49,12 @@ void main() {
       Widget app() => MaterialApp(
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'NotoSans'),
         home: Scaffold(
-          body: RepaintBoundary(
-            key: const ValueKey('capture'),
-            child: MatchView(
-              state: state,
-              onEvent: (_) {},
-              onUndo: history.canUndo(state)
-                  ? () => state = history.take(state)!
-                  : null,
-            ),
+          body: MatchView(
+            state: state,
+            onEvent: (_) {},
+            onUndo: history.canUndo(state)
+                ? () => state = history.take(state)!
+                : null,
           ),
         ),
       );
@@ -69,22 +63,38 @@ void main() {
       await tester.pumpWidget(app());
       await tester.pumpAndSettle();
       expect(undo, findsNothing);
+      final board = find.byKey(const ValueKey('board-entrance'));
+      final boardRect = tester.getRect(board);
+      final doneRect = tester.getRect(done);
+      void expectDesktopLayoutStable() {
+        if (name != 'desktop') return;
+        expect(tester.getRect(board), boardRect);
+        expect(tester.getRect(done), doneRect);
+      }
+
       state = MatchEngine.apply(state, event);
       history.record(before, state, event);
       await tester.pumpWidget(app());
       await tester.pump(const Duration(milliseconds: 100));
       expect(undo, findsOneWidget);
+      expectDesktopLayoutStable();
       await tester.pumpAndSettle();
-      expect(
-        tester.getBottomLeft(undo).dy,
-        lessThan(tester.getTopLeft(done).dy),
-      );
+      expectDesktopLayoutStable();
+      final undoRect = tester.getRect(undo);
+      if (name == 'desktop') {
+        expect(undoRect.right, lessThan(doneRect.left));
+        expect(undoRect.center.dy, doneRect.center.dy);
+      } else {
+        expect(undoRect.bottom, lessThan(tester.getRect(done).top));
+      }
       expect(tester.takeException(), isNull);
-      await tester.runAsync(() => capture(tester, '/tmp/stone-undo-$name.png'));
       await tester.tap(undo);
       expect(state, same(before));
       await tester.pumpWidget(app());
+      await tester.pump(const Duration(milliseconds: 100));
+      expectDesktopLayoutStable();
       await tester.pumpAndSettle();
+      expectDesktopLayoutStable();
       expect(undo, findsNothing);
       expect(tester.takeException(), isNull);
     });

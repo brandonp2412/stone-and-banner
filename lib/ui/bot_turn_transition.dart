@@ -103,7 +103,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
       _reveal.stop();
       _reveal.value = 0;
     } else if (!_running) {
-      // Once control returns, never keep the old handoff over a human action.
+      // Once control returns, never keep the fading card over a human action.
       if (after.events.length != before.events.length) _clear();
       return;
     }
@@ -131,12 +131,6 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
     }
     // Fade only the small card: no full-board dimming or flashing.
     final colors = Theme.of(context).colorScheme;
-    final title = _running
-        ? 'Bot turns'
-        : widget.state.active == widget.viewerSeat
-        ? 'Your turn'
-        : 'Turns complete';
-    final turns = _completed == 1 ? '1 bot turn' : '$_completed bot turns';
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Stack(
@@ -162,9 +156,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              _running
-                                  ? Icons.fast_forward_rounded
-                                  : Icons.flag_rounded,
+                              Icons.fast_forward_rounded,
                               color: colors.primary,
                             ),
                             const SizedBox(width: 12),
@@ -174,15 +166,13 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    title,
+                                    'Bot turns',
                                     style: Theme.of(context)
                                         .textTheme
                                         .titleMedium,
                                   ),
                                   Text(
-                                    _running
-                                        ? 'Skipping computer turns…'
-                                        : '$turns completed · Round ${widget.state.round}',
+                                    'Skipping computer turns…',
                                     style: Theme.of(context)
                                         .textTheme
                                         .bodySmall,

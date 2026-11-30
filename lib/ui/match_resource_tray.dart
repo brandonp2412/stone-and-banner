@@ -130,21 +130,6 @@ extension _MatchResourceTray on _MatchViewState {
                     ? CrossAxisAlignment.stretch
                     : CrossAxisAlignment.center,
                 children: [
-                  IconButton(
-                    tooltip: 'Choose resource icons',
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints(
-                      minWidth: 32,
-                      minHeight: 44,
-                    ),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => showResourceIconPicker(context),
-                    icon: Icon(
-                      Icons.palette_outlined,
-                      size: 20,
-                      color: gameColor(context, const Color(0xffe5c183)),
-                    ),
-                  ),
                   if (portrait)
                     Expanded(
                       child: Column(

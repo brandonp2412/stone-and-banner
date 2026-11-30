@@ -628,65 +628,83 @@ extension _MatchActionPanel on _MatchViewState {
             s.actingSeat == viewerSeat
         ? widget.onUndo
         : null;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AnimatedSwitcher(
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 220),
-          switchInCurve: Curves.easeOutCubic,
-          switchOutCurve: Curves.easeInCubic,
-          layoutBuilder: (current, previous) => Stack(
-            alignment: Alignment.bottomCenter,
-            fit: StackFit.passthrough,
-            children: [...previous, if (current != null) current],
-          ),
-          transitionBuilder: (child, animation) => SizeTransition(
-            sizeFactor: animation,
-            alignment: Alignment.bottomCenter,
-            child: FadeTransition(opacity: animation, child: child),
-          ),
-          child: undo == null
-              ? const SizedBox.shrink(key: ValueKey('no-undo'))
-              : Padding(
-                  key: const ValueKey('undo-visible'),
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('undo-move'),
-                    onPressed: () {
-                      // Read the current callback, including during exit animation.
-                      widget.onUndo?.call();
-                      _cancelActionSelection();
-                    },
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: Size(0, compact ? 42 : 48),
-                      padding: compact
-                          ? const EdgeInsets.symmetric(horizontal: 6)
-                          : null,
-                      backgroundColor: gameColor(
-                        context,
-                        const Color(0xff20343c),
-                      ),
-                      foregroundColor: gameColor(
-                        context,
-                        const Color(0xffefd6a3),
-                      ),
-                      textStyle: compact
-                          ? Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(fontSize: 13)
-                          : null,
+    final undoButton = AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.bottomCenter,
+        fit: StackFit.passthrough,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (child, animation) {
+        final fade = FadeTransition(opacity: animation, child: child);
+        return compact
+            ? SizeTransition(
+                sizeFactor: animation,
+                alignment: Alignment.bottomCenter,
+                child: fade,
+              )
+            : fade;
+      },
+      child: undo == null
+          ? const SizedBox.shrink(key: ValueKey('no-undo'))
+          : Padding(
+              key: const ValueKey('undo-visible'),
+              padding: compact
+                  ? const EdgeInsets.only(bottom: 4)
+                  : const EdgeInsets.only(right: 4),
+              child: Semantics(
+                identifier: 'undo-move',
+                child: OutlinedButton.icon(
+                  key: const ValueKey('undo-move'),
+                  onPressed: () {
+                    // Read the current callback, including during exit animation.
+                    widget.onUndo?.call();
+                    _cancelActionSelection();
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: Size(0, compact ? 42 : 48),
+                    padding: compact
+                        ? const EdgeInsets.symmetric(horizontal: 6)
+                        : null,
+                    backgroundColor: gameColor(
+                      context,
+                      const Color(0xff20343c),
                     ),
-                    icon: const Icon(Icons.undo, size: 18),
-                    label: const Text(
-                      'Undo',
-                      style: TextStyle(fontFamily: 'NotoSans'),
+                    foregroundColor: gameColor(
+                      context,
+                      const Color(0xffefd6a3),
                     ),
+                    textStyle: compact
+                        ? Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(fontSize: 13)
+                        : null,
+                  ),
+                  icon: const Icon(Icons.undo, size: 18),
+                  label: const Text(
+                    'Undo',
+                    style: TextStyle(fontFamily: 'NotoSans'),
                   ),
                 ),
-        ),
-        _turnButton(compact: compact),
+              ),
+            ),
+    );
+    final turnButton = _turnButton(compact: compact);
+    if (compact) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [undoButton, turnButton],
+      );
+    }
+    if (s.phase != MatchPhase.actions) return turnButton;
+    return Row(
+      children: [
+        Expanded(child: undoButton),
+        Expanded(child: turnButton),
       ],
     );
   }

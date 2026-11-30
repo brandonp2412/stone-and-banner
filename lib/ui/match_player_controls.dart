@@ -136,9 +136,10 @@ extension _MatchPlayerControls on _MatchViewState {
 
   Widget _emoteButton({bool finale = false}) => Semantics(
     identifier: 'match-react',
+    label: 'React',
     child: PopupMenuButton<String>(
       key: const ValueKey('match-react'),
-      tooltip: 'React',
+      tooltip: '',
       constraints: const BoxConstraints.tightFor(width: 112),
       menuPadding: const EdgeInsets.symmetric(vertical: 4),
       icon: finale
@@ -167,13 +168,13 @@ extension _MatchPlayerControls on _MatchViewState {
                     Expanded(
                       child: Semantics(
                         identifier: 'emote-$emoji',
+                        label: switch (emoji) {
+                          '👉⌚' => 'Hurry up',
+                          '😂' => 'Laughing with tears',
+                          _ => emoji,
+                        },
                         child: IconButton(
                           key: ValueKey('emote-$emoji'),
-                          tooltip: switch (emoji) {
-                            '👉⌚' => 'Hurry up',
-                            '😂' => 'Laughing with tears',
-                            _ => emoji,
-                          },
                           onPressed: () => Navigator.of(context).pop(emoji),
                           icon: GameEmoteIcon(emoji, size: 24),
                         ),

@@ -105,10 +105,7 @@ void main() {
       );
       expect(after.phase, MatchPhase.roll);
       expect(find.byKey(transition), findsOneWidget);
-      expect(
-        find.text('2 bot turns completed · Round ${after.round}'),
-        findsOneWidget,
-      );
+      expect(find.text('Skipping computer turns…'), findsOneWidget);
       await capture(tester, '$name-live-return');
       final roll = find.byKey(const ValueKey('turn-roll'));
       expect(tester.widget<FilledButton>(roll).onPressed, isNotNull);
@@ -201,11 +198,7 @@ void main() {
         skipping = false;
       });
       await tester.pump();
-      expect(
-        find.text('3 bot turns completed · Round ${returned.round}'),
-        findsOneWidget,
-      );
-      expect(find.text('Your turn'), findsWidgets);
+      expect(find.text('Skipping computer turns…'), findsOneWidget);
       await capture(tester, '$name-return');
       await tester.pump(const Duration(milliseconds: 800));
       await capture(tester, '$name-fade');
@@ -220,10 +213,7 @@ void main() {
       refresh(() => state = returned);
       await tester.pump();
       expect(find.byKey(transition), findsOneWidget);
-      expect(
-        find.text('3 bot turns completed · Round ${returned.round}'),
-        findsOneWidget,
-      );
+      expect(find.text('Skipping computer turns…'), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1300));
       expect(find.byKey(transition), findsNothing);
 
