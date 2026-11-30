@@ -139,7 +139,7 @@ extension _MatchPlayerControls on _MatchViewState {
     child: PopupMenuButton<String>(
       key: const ValueKey('match-react'),
       tooltip: 'React',
-      constraints: const BoxConstraints.tightFor(width: 64),
+      constraints: const BoxConstraints.tightFor(width: 112),
       menuPadding: const EdgeInsets.symmetric(vertical: 4),
       icon: finale
           ? const Icon(Icons.sentiment_satisfied_alt, size: 24)
@@ -154,21 +154,36 @@ extension _MatchPlayerControls on _MatchViewState {
           });
         }
       },
-      itemBuilder: (context) => [
-        for (final emoji in gameEmotes)
-          PopupMenuItem(
-            key: ValueKey('emote-$emoji'),
-            value: emoji,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Tooltip(
-              message: emoji == '👉⌚' ? 'Hurry up' : emoji,
-              child: Semantics(
-                identifier: 'emote-$emoji',
-                child: Center(child: GameEmoteIcon(emoji, size: 24)),
+      itemBuilder: (context) {
+        final emojis = gameEmotes.toList();
+        return [
+          for (var i = 0; i < emojis.length; i += 2)
+            PopupMenuItem<String>(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final emoji in emojis.skip(i).take(2))
+                    Expanded(
+                      child: Semantics(
+                        identifier: 'emote-$emoji',
+                        child: IconButton(
+                          key: ValueKey('emote-$emoji'),
+                          tooltip: switch (emoji) {
+                            '👉⌚' => 'Hurry up',
+                            '😂' => 'Laughing with tears',
+                            _ => emoji,
+                          },
+                          onPressed: () => Navigator.of(context).pop(emoji),
+                          icon: GameEmoteIcon(emoji, size: 24),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-          ),
-      ],
+        ];
+      },
     ),
   );
 
@@ -387,9 +402,9 @@ extension _MatchPlayerControls on _MatchViewState {
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
-                                      child: Text(
+                                      child: _clockLabel(
+                                        (clock) => clock,
                                         key: ValueKey('player-turn-timer-$i'),
-                                        '${_secondsLeft ~/ 60}:${(_secondsLeft % 60).toString().padLeft(2, '0')}',
                                         style: TextStyle(
                                           fontSize: 10,
                                           height: 1.2,
@@ -401,11 +416,11 @@ extension _MatchPlayerControls on _MatchViewState {
                                       ),
                                     )
                                   else if (!portrait)
-                                    Text(
-                                      i == winner
+                                    _clockLabel(
+                                      (clock) => i == winner
                                           ? 'Winner'
                                           : i == s.actingSeat && winner == null
-                                          ? '$actingLabel · ${_secondsLeft ~/ 60}:${(_secondsLeft % 60).toString().padLeft(2, '0')}${s.crownRoadHolder == i ? ' · Road +2' : ''}'
+                                          ? '$actingLabel · $clock${s.crownRoadHolder == i ? ' · Road +2' : ''}'
                                           : s.crownRoadHolder == i
                                           ? 'Crown road · +2 Renown'
                                           : 'Realm ${i + 1}',
@@ -669,7 +684,7 @@ extension _MatchPlayerControls on _MatchViewState {
                       horizontal: 10,
                       vertical: 4,
                     ),
-                    child: _turnButton(),
+                    child: _turnButtons(),
                   ),
                 ),
         ),

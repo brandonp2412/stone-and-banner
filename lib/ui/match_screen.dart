@@ -74,12 +74,14 @@ class MatchView extends StatefulWidget {
     super.key,
     required this.state,
     required this.onEvent,
+    this.onUndo,
     this.observing = false,
     this.archivedReplay = false,
     this.tradeReplyAllowed = false,
     this.online = false,
     this.onlineView,
     this.onlineTurnSeconds,
+    this.multiplayerPaused = false,
     this.viewingSeat,
     this.computerSeats = const <int>{},
     this.visibleSeat,
@@ -101,6 +103,7 @@ class MatchView extends StatefulWidget {
   });
   final MatchState state;
   final ValueChanged<MatchEvent> onEvent;
+  final VoidCallback? onUndo;
   final bool observing;
   final bool archivedReplay;
 
@@ -108,6 +111,7 @@ class MatchView extends StatefulWidget {
   final bool tradeReplyAllowed;
   final bool online;
   final int? onlineTurnSeconds;
+  final bool multiplayerPaused;
   final Map<String, dynamic>? onlineView;
   final int? viewingSeat;
   final Set<int> computerSeats;
@@ -194,7 +198,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     _mobilePage = null;
   });
   final _boardHoverPosition = ValueNotifier<Offset?>(null);
-  RollDice? _rollingDice;
+  final _diceRoll = ValueNotifier<RollDice?>(null);
+  RollDice? get _rollingDice => _diceRoll.value;
+  set _rollingDice(RollDice? value) => _diceRoll.value = value;
   bool _skipBotDice = false;
   int _diceAnimationSerial = 0;
   late final AnimationController _roadController;
@@ -204,7 +210,27 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   int? _animatedRoad;
   int? _animatedRoadStart;
   Timer? _turnClock;
-  int _secondsLeft = 90; // Set from online/offline rules at initialization.
+  final _turnSeconds = ValueNotifier(90);
+  int get _secondsLeft => _turnSeconds.value;
+  set _secondsLeft(int value) => _turnSeconds.value = value;
+
+  // The timer must not rebuild the board, action rail and resource tray.
+  Widget _clockLabel(
+    String Function(String) label, {
+    Key? key,
+    TextStyle? style,
+    int? maxLines,
+    TextOverflow? overflow,
+  }) => ValueListenableBuilder<int>(
+    valueListenable: _turnSeconds,
+    builder: (context, seconds, _) => Text(
+      label('${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}'),
+      key: key,
+      style: style,
+      maxLines: maxLines,
+      overflow: overflow,
+    ),
+  );
   int? _expiredEventCount;
   bool _endModalDismissed = false;
   bool _hintsEnabled = true;
@@ -223,7 +249,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   int _discardSecondsLeft = 45;
   bool _discardTimeoutSent = false;
   final Map<Resource, int> _discardSelection = {};
-  _TradeResume? _minimizedTradeComposer;
 
   Future<void> _loadHints() async {
     final prefs = await SharedPreferences.getInstance();
@@ -368,6 +393,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     _scheduleIncomingTrade();
     _turnClock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted ||
+          widget.multiplayerPaused ||
           s.phase == MatchPhase.finished ||
           (_activeGameplayHint != null &&
               s.pendingDiscards.isEmpty &&
@@ -422,7 +448,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           return;
         }
       }
-      if (_secondsLeft > 0) setState(() => _secondsLeft--);
+      if (_secondsLeft > 0) _secondsLeft--;
       if (_secondsLeft == 0 &&
           !widget.online &&
           (!widget.observing ||
@@ -712,6 +738,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if (s.phase != MatchPhase.finished) P2pTransport.trackActiveMatch(false);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleMainActionKey);
     _boardHoverPosition.dispose();
+    _diceRoll.dispose();
+    _turnSeconds.dispose();
     _turnClock?.cancel();
     _boardEntrance.dispose();
     _roadController.dispose();
@@ -807,7 +835,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       }).toList();
       if (gainedCards.isNotEmpty) {
         _unseenCard = _tab != 2;
-        if (!MediaQuery.disableAnimationsOf(context)) {
+        if (!widget.fastForwardingBots &&
+            !oldWidget.fastForwardingBots &&
+            !MediaQuery.disableAnimationsOf(context)) {
           _cardsTabController.forward(from: 0);
         }
       }
@@ -816,6 +846,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     }
     if (s.seed != oldWidget.state.seed ||
         s.events.length < oldWidget.state.events.length) {
+      _animatedRoad = null;
+      _animatedRoadStart = null;
+      _roadController.value = 1;
       _crownRoadWinner = null;
       _crownRoadRoute = const [];
       _crownRoadController.reset();
@@ -853,8 +886,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                     .skip(rollIndex + 1)
                     .any((event) => event is EndTurn)));
     if (rolled) {
-      _rollingDice = roll;
       _diceAnimationSerial++;
+      _rollingDice = roll;
     } else if (s.seed != oldWidget.state.seed ||
         (skipping && roll != null) ||
         (widget.fastForwardingBots && !oldWidget.fastForwardingBots)) {
@@ -874,7 +907,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if ((rolled &&
             s.dice != null &&
             s.board.tiles[s.banditTile].productionNumber == s.dice) ||
-        blockedTheft) {
+        (blockedTheft && !skipping)) {
       _humiliatedBanditTile = s.banditTile;
       if (!MediaQuery.disableAnimationsOf(context)) {
         _banditBlockController.forward(from: 0);
@@ -942,6 +975,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     }
     if (!skipping &&
         s.seed == oldWidget.state.seed &&
+        s.events.length > oldWidget.state.events.length &&
         s.crownRoadHolder != null &&
         s.crownRoadHolder != oldWidget.state.crownRoadHolder) {
       _crownRoadWinner = s.crownRoadHolder;
@@ -1074,7 +1108,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   String get _hint => widget.fastForwardingBots && !isCompactLandscape(context)
-      ? 'Fast-forwarding bots…'
+      ? (widget.autoSkipBots &&
+                s.phase != MatchPhase.setupVillage &&
+                s.phase != MatchPhase.setupRoad
+            ? ''
+            : 'Fast-forwarding bots…')
       : widget.online && widget.observing && s.phase != MatchPhase.finished
       ? _waitingFeedback ?? ''
       : s.pendingDiscards.isNotEmpty
@@ -1269,45 +1307,49 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                             ),
                             // Keep the roll above the changing turn layout so a
                             // bot-to-human handoff cannot remount its animation.
-                            if (_rollingDice case final dice?)
-                              Positioned.fill(
-                                key: ValueKey(
-                                  'dice-overlay-$_diceAnimationSerial',
-                                ),
-                                child: IgnorePointer(
-                                  child: LayoutBuilder(
-                                    builder: (context, bounds) {
-                                      final width = bounds.maxWidth;
-                                      final rail = mobile
-                                          ? 0.0
-                                          : width >= 1200 &&
-                                                bounds.maxHeight >= 550
-                                          ? (width * .25).clamp(320.0, 420.0)
-                                          : math.min(320.0, width * .48);
-                                      return Padding(
-                                        padding: EdgeInsets.only(right: rail),
-                                        child: RepaintBoundary(
-                                          child: DiceRoll(
-                                            first: dice.first,
-                                            second: dice.second,
-                                            onComplete: () {
-                                              if (mounted &&
-                                                  identical(
-                                                    _rollingDice,
-                                                    dice,
-                                                  )) {
-                                                setState(
-                                                  () => _rollingDice = null,
-                                                );
-                                              }
-                                            },
+                            Positioned.fill(
+                              child: ValueListenableBuilder<RollDice?>(
+                                valueListenable: _diceRoll,
+                                builder: (context, dice, _) {
+                                  if (dice == null)
+                                    return const SizedBox.shrink();
+                                  return IgnorePointer(
+                                    key: ValueKey(
+                                      'dice-overlay-$_diceAnimationSerial',
+                                    ),
+                                    child: LayoutBuilder(
+                                      builder: (context, bounds) {
+                                        final width = bounds.maxWidth;
+                                        final rail = mobile
+                                            ? 0.0
+                                            : width >= 1200 &&
+                                                  bounds.maxHeight >= 550
+                                            ? (width * .25).clamp(320.0, 420.0)
+                                            : math.min(320.0, width * .48);
+                                        return Padding(
+                                          padding: EdgeInsets.only(right: rail),
+                                          child: RepaintBoundary(
+                                            child: DiceRoll(
+                                              first: dice.first,
+                                              second: dice.second,
+                                              onComplete: () {
+                                                if (mounted &&
+                                                    identical(
+                                                      _rollingDice,
+                                                      dice,
+                                                    )) {
+                                                  _rollingDice = null;
+                                                }
+                                              },
+                                            ),
                                           ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
+                                        );
+                                      },
+                                    ),
+                                  );
+                                },
                               ),
+                            ),
                             Positioned(
                               top: 4,
                               left: mobile ? 12 : 132,
@@ -1354,8 +1396,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                           ],
                         ),
                       ),
-                      if (!mobile || _mobilePage == null || _tradeComposerOpen)
-                        _resourceTray(anchorHarvest: true),
+                      _resourceTray(anchorHarvest: true),
                     ],
                   );
                 },
@@ -1363,11 +1404,14 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             ),
             if (!widget.fastForwardingBots)
               Positioned.fill(
-                child: ResourceHarvest(
-                  state: s,
-                  seat: viewerSeat,
-                  anchors: _resourceAnchors,
-                  deferAnimation: _rollingDice != null,
+                child: ValueListenableBuilder<RollDice?>(
+                  valueListenable: _diceRoll,
+                  builder: (context, dice, _) => ResourceHarvest(
+                    state: s,
+                    seat: viewerSeat,
+                    anchors: _resourceAnchors,
+                    deferAnimation: dice != null,
+                  ),
                 ),
               ),
             if (_discardMinimized && s.pendingDiscards.containsKey(viewerSeat))
@@ -1379,29 +1423,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   onPressed: () => setState(() => _discardMinimized = false),
                   icon: const Icon(Icons.inventory_2_outlined),
                   label: Text('Discard · ${_discardSecondsLeft}s'),
-                ),
-              ),
-            if (_minimizedTradeComposer != null &&
-                s.phase == MatchPhase.actions &&
-                s.tactical == null)
-              Positioned(
-                top: MediaQuery.paddingOf(context).top + 198,
-                right: 10,
-                child: FilledButton.tonalIcon(
-                  key: const ValueKey('restore-trade-composer'),
-                  onPressed: () {
-                    final saved = _minimizedTradeComposer!;
-                    setState(() => _minimizedTradeComposer = null);
-                    _openTrade(
-                      saved.kind,
-                      counter: saved.counter,
-                      initialGive: saved.initialGive,
-                      fromTray: saved.fromTray,
-                      draft: saved.draft,
-                    );
-                  },
-                  icon: const Icon(Icons.edit_note_outlined),
-                  label: const Text('Resume trade'),
                 ),
               ),
             if (!_showingFinale &&
@@ -1486,6 +1507,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     final basic = track.sourceLand.produces!.displayName;
     final commodity = track.commodity.displayName;
     final balance = s.balance;
+    final capstone = balance.capstoneBasicBonus == 0
+        ? 'Convert a second $basic to $commodity.'
+        : 'Produce 1 extra $basic per Town or Capital harvest.';
 
     return switch ((track, tier)) {
       (_, 1) => 'Towns and Capitals produce 1 $commodity in place of 1 $basic.',
@@ -1496,20 +1520,18 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         '${balance.stoneworksTier == 3 ? 'Build roads for 1 wood each. ' : ''}Drought relief starts after 2 dry rolls.',
       (StrategyDeck.innovation, 4) =>
         'Drought relief gives your scarcest basic resource in stock.',
-      (StrategyDeck.innovation, 5) =>
-        '+1 invasion defence. Convert a second $basic to $commodity.',
+      (StrategyDeck.innovation, 5) => '+1 invasion defence. $capstone',
       (StrategyDeck.commerce, 2) => '${balance.marketRate}:1 bank trades.',
       (StrategyDeck.commerce, 3) =>
         'Get 2 cloth when trading for cloth. Safe hand size +2.',
       (StrategyDeck.commerce, 4) => '${balance.guildRate}:1 bank trades.',
       (StrategyDeck.commerce, 5) =>
-        'Get ${balance.bazaarGoods} goods per bank trade. Convert a second $basic to $commodity.',
+        'Get ${balance.bazaarGoods} goods per bank trade. $capstone',
       (StrategyDeck.governance, 2) => '+1 invasion defence.',
       (StrategyDeck.governance, 3) =>
         'Protect hand goods from raids. Safe hand size +2.',
       (StrategyDeck.governance, 4) => 'Recruit Guards for 1 sheep each.',
-      (StrategyDeck.governance, 5) =>
-        '+1 more invasion defence. Convert a second $basic to $commodity.',
+      (StrategyDeck.governance, 5) => '+1 more invasion defence. $capstone',
       _ => throw StateError('Invalid development tier: $tier'),
     };
   }

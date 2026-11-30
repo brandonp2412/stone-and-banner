@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/ai_turn_coordinator.dart';
+import 'engine/turn_undo.dart';
 import 'engine/cards.dart';
 import 'engine/heuristic_ai.dart';
 import 'engine/match.dart';
@@ -113,13 +114,19 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   int? _localTradeExpiredId;
   bool _fastForwardingBots = false;
   bool autoSkipBots = false;
+  // While skipping, incidental app rebuilds must also use the last published
+  // snapshot rather than revealing an arbitrary intermediate computer move.
+  MatchState? _skipDisplayState;
   // A computer answering a human's offer is not a computer turn.
   // Keep the normal presentation interval and visible trade feedback.
   bool get _skippingBots =>
       _fastForwardingBots ||
       (autoSkipBots && aiActing && aiSeats.contains(match?.actingSeat));
   void _setAutoSkipBots(bool value) {
-    setState(() => autoSkipBots = value);
+    setState(() {
+      autoSkipBots = value;
+      _skipDisplayState = null;
+    });
     _syncAi();
     unawaited(
       SharedPreferences.getInstance().then(
@@ -223,6 +230,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   void _syncAi() {
     if (!aiActing || page != Page.board) _fastForwardingBots = false;
+    if (!_skippingBots || page != Page.board) _skipDisplayState = null;
     if (mounted &&
         _canRun &&
         page == Page.board &&
@@ -259,17 +267,24 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         next.phase == MatchPhase.roll &&
         next.tactical == null &&
         !aiSeats.contains(nextOwner);
-    // During a skipped computer turn the board only needs a new snapshot
-    // at turn boundaries (or an event requiring immediate human attention).
-    // The authoritative match, saves and AI still consume every legal event.
-    // This prevents rebuilding/painting the full board for every hidden move.
+    // Auto-skip publishes once at the human handoff, not once per bot.
+    // Keep setup and manual fast-forward's existing boundary behavior.
+    // The reducer, saves and AI still consume every legal event.
+    final batchBotTurns =
+        autoSkipBots &&
+        expected.phase != MatchPhase.setupVillage &&
+        expected.phase != MatchPhase.setupRoad &&
+        next.phase != MatchPhase.setupVillage &&
+        next.phase != MatchPhase.setupRoad;
     final hiddenIntermediate =
         _skippingBots &&
         aiSeats.contains(expected.active) &&
-        expected.active == next.active &&
+        aiSeats.contains(next.active) &&
         aiSeats.contains(nextOwner) &&
-        expected.turnSerial == next.turnSerial &&
-        expected.invasions == next.invasions &&
+        (batchBotTurns ||
+            (expected.active == next.active &&
+                expected.turnSerial == next.turnSerial &&
+                expected.invasions == next.invasions)) &&
         next.phase != MatchPhase.finished &&
         next.pendingDiscards.keys.every(aiSeats.contains) &&
         (next.tactical == null || aiSeats.contains(next.tactical!.responder));
@@ -283,9 +298,13 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     }
 
     if (hiddenIntermediate) {
+      if (batchBotTurns) _skipDisplayState ??= expected;
       advance();
     } else {
-      setState(advance);
+      setState(() {
+        _skipDisplayState = null;
+        advance();
+      });
     }
     _save(next, previous: expected, batch: _skippingBots && aiActing);
     _syncAi();
@@ -667,6 +686,23 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     if (mounted) _syncAi();
   }
 
+  final _turnUndo = TurnUndo();
+
+  void _undoMove() {
+    final current = match;
+    if (current == null ||
+        page != Page.board ||
+        handoff ||
+        aiActing ||
+        aiSeats.contains(current.actingSeat))
+      return;
+    final previous = _turnUndo.take(current);
+    if (previous == null) return;
+    setState(() => match = previous);
+    _save(previous);
+    _syncAi();
+  }
+
   void dispatch(MatchEvent event) {
     if (page != Page.board || handoff || match == null) return;
     final previous = match!;
@@ -697,6 +733,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     if (aiSeats.contains(previous.actingSeat) && !humanTradeReply) return;
     try {
       final next = MatchEngine.apply(previous, event);
+      _turnUndo.record(previous, next, event);
       final oldOwner = previous.actingSeat;
       final nextOwner = next.actingSeat;
       setState(() {
@@ -802,7 +839,15 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   @override
   Widget build(BuildContext context) {
-    final current = match;
+    final frozen = _skipDisplayState;
+    final current =
+        _skippingBots &&
+            page == Page.board &&
+            frozen != null &&
+            frozen.seed == match?.seed &&
+            frozen.events.length <= match!.events.length
+        ? frozen
+        : match;
     final recoveryRoomKey = P2pTransport.recoverableGuest()?['key'];
     return MaterialApp(
       title: 'Stone & Banner',
@@ -974,6 +1019,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                                     key: ValueKey(current.seed),
                                     state: current,
                                     onEvent: dispatch,
+                                    onUndo: _turnUndo.canUndo(current)
+                                        ? _undoMove
+                                        : null,
                                     onPlayAgain: _playAgain,
                                     onHome: () {
                                       _pauseAi();
@@ -998,10 +1046,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                                         : null,
                                     tradeReplyAllowed:
                                         oneHumanMatch &&
-                                        match != null &&
-                                        match!.offers.any(
+                                        (!autoSkipBots || !_skippingBots) &&
+                                        current.offers.any(
                                           (offer) =>
-                                              offer.proposer == match!.active &&
+                                              offer.proposer ==
+                                                  current.active &&
                                               offer.canRespond(0),
                                         ),
                                   ),

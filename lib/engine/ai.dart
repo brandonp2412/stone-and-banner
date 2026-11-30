@@ -273,7 +273,8 @@ abstract final class AiActionAdapter {
         final converted =
             entry.value.structure == Structure.village || commodity == null
             ? 0
-            : s.players[recipient].level(commodity) == 5
+            : s.players[recipient].level(commodity) == 5 &&
+                  s.balance.capstoneBasicBonus == 0
             ? 2
             : 1;
         final total = switch (entry.value.structure) {

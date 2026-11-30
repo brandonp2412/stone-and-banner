@@ -232,7 +232,7 @@ final List<RuleSection> rulesReference = [
             '3. Reservoir triggers relief after two dry rolls.\n'
             '4. Supply Network gives your least stocked available basic '
             'good as relief.\n'
-            '5. Observatory converts two wood into paper per harvest '
+            '5. Observatory produces 1 extra wood per Town or Capital harvest '
             'and adds 1 realm defence.',
       ),
       (
@@ -244,7 +244,7 @@ final List<RuleSection> rulesReference = [
             'at the bank and raises your safe hand size by 2.\n'
             '4. Guild Exchange opens 2:1 bank exchanges.\n'
             '5. Grand Bazaar gives 2 goods in every bank exchange and '
-            'converts two sheep into cloth per harvest.',
+            'produces 1 extra sheep per Town or Capital harvest.',
       ),
       (
         title: 'Governance (Ore Hills and coin)',
@@ -254,8 +254,8 @@ final List<RuleSection> rulesReference = [
             '3. Fortifications raises your safe hand size by 2 and '
             'protects your goods from Reaver looting.\n'
             '4. Marshal’s Hall removes the ore cost of recruiting Guards.\n'
-            '5. High Council adds another 1 realm defence and converts '
-            'two ore into coin per harvest.',
+            '5. High Council adds another 1 realm defence and produces '
+            '1 extra ore per Town or Capital harvest.',
       ),
     ],
   ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/dice_roll.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
@@ -46,6 +47,44 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.byType(DiceRoll), findsNothing);
     expect(find.byType(MatchView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('dice completion and timer tick retain the board widget', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var state = tableWithSupplies().copyWith(phase: MatchPhase.roll);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, refresh) => MatchView(
+              state: state,
+              onEvent: (event) => refresh(() {
+                state = MatchEngine.apply(state, event);
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('turn-roll')));
+    await tester.pump();
+    final board = find.byKey(const ValueKey('board-interactive-paint'));
+    final original = tester.widget(board);
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump();
+    expect(find.byType(DiceRoll), findsNothing);
+    expect(tester.widget(board), same(original));
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.widget(board), same(original));
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

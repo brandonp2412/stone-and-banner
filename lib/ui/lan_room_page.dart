@@ -368,6 +368,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
                     viewingSeat: seat,
                     computerSeats: client.botSeats.toSet(),
                     onlineTurnSeconds: client.turnSecondsRemaining,
+                    multiplayerPaused: client.paused,
                     observing: !canAct,
                     tradeReplyAllowed: canReplyToTrade,
                     waitingMessage: canAct ? null : wait,

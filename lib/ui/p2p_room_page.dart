@@ -616,6 +616,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                               : null,
                           online: true,
                           onlineView: room.view,
+                          onlineTurnSeconds: room.turnSecondsRemaining,
+                          multiplayerPaused: room.paused,
                           viewingSeat: room.seat,
                           computerSeats: room.botSeats,
                           observing: !canPlayTurn,

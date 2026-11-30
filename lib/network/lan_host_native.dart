@@ -509,7 +509,9 @@ class _LanServerProtocol {
         'turnRemainingMs': (deadline - clock.elapsedMilliseconds).clamp(
           0,
           90000,
-        ),
+        )
+      else if (pausedClockRemaining[room] case final int remaining)
+        'turnRemainingMs': remaining,
       'view': RoomProtocol.view(room.state!, conn.seat!),
     });
   }

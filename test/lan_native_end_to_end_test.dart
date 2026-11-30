@@ -57,7 +57,22 @@ void main() {
       clients[2].dispose();
       clients[2] = LanRoomClient();
       await until(() => host.paused && clients[1].paused);
-      expect(host.turnSecondsRemaining, isNull);
+      await until(() => host.turnSecondsRemaining != null);
+      final frozen = host.turnSecondsRemaining;
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(host.turnSecondsRemaining, frozen);
+      expect(clients[1].turnSecondsRemaining, frozen);
+
+      clients[2].resume(url, code, token);
+      await until(
+        () => clients.every((client) => !client.paused && client.connected),
+      );
+      expect(host.turnSecondsRemaining, closeTo(frozen!, 1));
+      await Future<void>.delayed(const Duration(seconds: 2));
+      expect(host.turnSecondsRemaining, lessThan(frozen));
+      clients[2].dispose();
+      clients[2] = LanRoomClient();
+      await until(() => host.paused && clients[1].paused);
 
       final wire = WebSocketChannel.connect(Uri.parse(url));
       addTearDown(() async => wire.sink.close());

@@ -207,9 +207,10 @@ void main() {
       );
       expect(find.text('Your turn'), findsWidgets);
       await capture(tester, '$name-return');
-      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump(const Duration(milliseconds: 800));
       await capture(tester, '$name-fade');
-      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(transition), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
       expect(find.byKey(transition), findsNothing);
       await capture(tester, '$name-after');
 
@@ -223,7 +224,7 @@ void main() {
         find.text('3 bot turns completed · Round ${returned.round}'),
         findsOneWidget,
       );
-      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(milliseconds: 1300));
       expect(find.byKey(transition), findsNothing);
 
       refresh(() {

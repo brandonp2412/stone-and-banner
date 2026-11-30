@@ -29,20 +29,20 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
   late final _reveal =
       AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 560),
+        duration: const Duration(milliseconds: 1250),
         value: 1,
       )..addStatusListener((status) {
         if (status == AnimationStatus.completed && mounted) setState(() {});
       });
   late final Animation<double> _opacity = _reveal.drive(
     TweenSequence<double>([
-      TweenSequenceItem(tween: ConstantTween(1), weight: 30),
+      TweenSequenceItem(tween: ConstantTween(1), weight: 55),
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 1,
           end: 0,
         ).chain(CurveTween(curve: Curves.easeOutCubic)),
-        weight: 70,
+        weight: 45,
       ),
     ]),
   );
@@ -129,8 +129,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
     if (!_available || (!_running && _reveal.isCompleted)) {
       return const SizedBox.shrink();
     }
-    // Update the composited opacity only; the card and full-size scrim
-    // should not rebuild or repaint the board during the handoff fade.
+    // Fade only the small card: no full-board dimming or flashing.
     final colors = Theme.of(context).colorScheme;
     final title = _running
         ? 'Bot turns'
@@ -143,14 +142,6 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Paint a flat scrim with its alpha directly; fading a full-screen
-            // opacity layer forces an unnecessary offscreen render target.
-            AnimatedBuilder(
-              animation: _opacity,
-              builder: (_, _) => ColoredBox(
-                color: Colors.black.withValues(alpha: .20 * _opacity.value),
-              ),
-            ),
             Center(
               child: FadeTransition(
                 opacity: _opacity,
@@ -160,7 +151,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
                     child: Material(
                       key: const ValueKey('bot-turn-transition'),
                       color: colors.surface,
-                      elevation: 6,
+                      elevation: 2,
                       borderRadius: BorderRadius.circular(18),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
@@ -189,8 +180,8 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
                                         .titleMedium,
                                   ),
                                   Text(
-                                    _completed == 0
-                                        ? 'Round ${widget.state.round}'
+                                    _running
+                                        ? 'Skipping computer turns…'
                                         : '$turns completed · Round ${widget.state.round}',
                                     style: Theme.of(context)
                                         .textTheme

@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/main.dart';
+import 'package:stone_and_banner/ui/match_screen.dart';
 
 void main() {
   setUp(
@@ -135,6 +136,65 @@ void main() {
     expect(find.byKey(const ValueKey('fast-forward-bots')), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 3));
+  });
+
+  testWidgets('auto-skip publishes one bot snapshot then the human handoff', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await startAi(tester);
+    final dynamic app = tester.state(find.byType(StoneBannerApp));
+    app.ai.pause();
+    var state = MatchEngine.newGame(['Ada', 'Ben', 'Cora', 'Dee'], 4613);
+    for (var i = 0; i < 8; i++) {
+      state = MatchEngine.apply(
+        state,
+        PlaceVillage(MatchEngine.legalVertices(state).first),
+      );
+      state = MatchEngine.apply(
+        state,
+        PlaceRoad(MatchEngine.legalEdges(state).first),
+      );
+    }
+    state = state.copyWith(active: 0, phase: MatchPhase.actions);
+    final initialEvents = state.events.length;
+    app.setState(() {
+      app.match = state;
+      app.aiSeats = <int>{1, 2, 3};
+      app.autoSkipBots = true;
+    });
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('turn-actions')));
+    for (var tick = 0; tick < 300; tick++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      // Incidental app rebuilds must not expose hidden authoritative snapshots.
+      app.setState(() {});
+      await tester.pump(const Duration(milliseconds: 16));
+      final view = tester.widget<MatchView>(find.byType(MatchView));
+      if (view.state.active == 0 && view.state.events.length > initialEvents) {
+        expect(view.fastForwardingBots, isFalse);
+        expect(
+          view.state.events.length,
+          (app.match as MatchState).events.length,
+        );
+        break;
+      }
+      expect(view.state.active, 1);
+      expect(view.state.events.length, initialEvents + 1);
+      expect(view.fastForwardingBots, isTrue);
+    }
+    final result = tester.widget<MatchView>(find.byType(MatchView));
+    expect(result.state.active, 0);
+    expect(result.state.phase, MatchPhase.roll);
+    expect(result.state.turnSerial, state.turnSerial + 4);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 31));
   });
 
   testWidgets('desktop Space shortcut resumes a bot waiting for a trade', (

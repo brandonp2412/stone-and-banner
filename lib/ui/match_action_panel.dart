@@ -619,6 +619,78 @@ extension _MatchActionPanel on _MatchViewState {
           _ => null,
         };
 
+  Widget _turnButtons({bool compact = false}) {
+    final undo =
+        s.phase == MatchPhase.actions &&
+            s.tactical == null &&
+            !widget.observing &&
+            !widget.online &&
+            s.actingSeat == viewerSeat
+        ? widget.onUndo
+        : null;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 220),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.bottomCenter,
+            fit: StackFit.passthrough,
+            children: [...previous, if (current != null) current],
+          ),
+          transitionBuilder: (child, animation) => SizeTransition(
+            sizeFactor: animation,
+            alignment: Alignment.bottomCenter,
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+          child: undo == null
+              ? const SizedBox.shrink(key: ValueKey('no-undo'))
+              : Padding(
+                  key: const ValueKey('undo-visible'),
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('undo-move'),
+                    onPressed: () {
+                      // Read the current callback, including during exit animation.
+                      widget.onUndo?.call();
+                      _cancelActionSelection();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size(0, compact ? 42 : 48),
+                      padding: compact
+                          ? const EdgeInsets.symmetric(horizontal: 6)
+                          : null,
+                      backgroundColor: gameColor(
+                        context,
+                        const Color(0xff20343c),
+                      ),
+                      foregroundColor: gameColor(
+                        context,
+                        const Color(0xffefd6a3),
+                      ),
+                      textStyle: compact
+                          ? Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(fontSize: 13)
+                          : null,
+                    ),
+                    icon: const Icon(Icons.undo, size: 18),
+                    label: const Text(
+                      'Undo',
+                      style: TextStyle(fontFamily: 'NotoSans'),
+                    ),
+                  ),
+                ),
+        ),
+        _turnButton(compact: compact),
+      ],
+    );
+  }
+
   Widget _turnButton({bool compact = false}) =>
       s.phase == MatchPhase.setupVillage ||
           s.phase == MatchPhase.setupRoad ||

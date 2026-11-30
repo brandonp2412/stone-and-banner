@@ -209,6 +209,27 @@ class P2pRoom extends ChangeNotifier {
   String? _clockKey;
   final _turnClock = Stopwatch();
   Duration _turnAllowance = const Duration(seconds: 150);
+  final _guestTurnClock = Stopwatch();
+  int? _guestTurnRemainingMs;
+
+  int? get _hostTurnRemainingMs => _clockKey == null
+      ? null
+      : (_turnAllowance.inMilliseconds -
+                (_turnClock.isRunning ? _turnClock.elapsedMilliseconds : 0))
+            .clamp(0, 150000);
+
+  int? get turnSecondsRemaining {
+    final remaining = isHost
+        ? _hostTurnRemainingMs
+        : _guestTurnRemainingMs == null
+        ? null
+        : (_guestTurnRemainingMs! - _guestTurnClock.elapsedMilliseconds).clamp(
+            0,
+            150000,
+          );
+    return remaining == null ? null : (remaining / 1000).ceil();
+  }
+
   String _guestName = 'Player';
   String? _guestRoomKey, _guestToken;
   Timer? _guestRetry;
@@ -341,10 +362,12 @@ class P2pRoom extends ChangeNotifier {
   Map<String, dynamic>? view;
 
   // Ephemeral reactions: never affect turn order, dice, resource accounting or replay.
+  Timer? _botEmoteReply;
   int emoteSerial = 0;
   String? emote;
   int? emoteSeat;
-  static const supportedEmotes = gameEmotes;
+  // Accept the old smile from clients still running a previous release.
+  static const supportedEmotes = {...gameEmotes, '😄'};
 
   void sendEmote(String emoji) {
     if (!started || !connected || !supportedEmotes.contains(emoji)) return;
@@ -371,6 +394,23 @@ class P2pRoom extends ChangeNotifier {
       }
     }
     notifyListeners();
+    // The host chooses one cosmetic reply and broadcasts it to every peer.
+    if (isHost && !botSeats.contains(player)) {
+      _botEmoteReply?.cancel();
+      final candidates = botSeats.toList()..sort();
+      if (candidates.isNotEmpty) {
+        final bot = candidates[Random().nextInt(candidates.length)];
+        final generation = _room?.generation;
+        _botEmoteReply = Timer(const Duration(milliseconds: 1400), () {
+          if (!_disposed &&
+              started &&
+              _room?.generation == generation &&
+              botSeats.contains(bot)) {
+            _publishEmote(bot, emoji == '😤' ? '😏' : emoji);
+          }
+        });
+      }
+    }
   }
 
   void host(String name, int seats, int seed) {
@@ -856,14 +896,16 @@ class P2pRoom extends ChangeNotifier {
     final state = room?.state;
     if (room == null || state == null || state.phase == MatchPhase.finished) {
       _clock?.cancel();
-      _turnClock.reset();
+      _turnClock
+        ..stop()
+        ..reset();
       _clockKey = null;
       _syncAi();
       return;
     }
     if (room.waitingForPlayers) {
       if (_clock?.isActive == true) {
-        _turnAllowance -= _turnClock.elapsed;
+        _turnAllowance = Duration(milliseconds: _hostTurnRemainingMs ?? 0);
         _clock!.cancel();
         _turnClock.stop();
       }
@@ -894,7 +936,7 @@ class P2pRoom extends ChangeNotifier {
     // allowance; they run on their own bounded cadence.
     _clock = Timer(_turnAllowance, () {
       final current = room.state;
-      if (current == null) return;
+      if (current == null || room.waitingForPlayers) return;
       final tactical = current.tactical;
       final advanced = tactical != null
           ? room.timeout(tactical.id, tactical.responder)
@@ -908,6 +950,7 @@ class P2pRoom extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _botEmoteReply?.cancel();
     _ai.pause();
     _clock?.cancel();
     _botRecoveryTimer?.cancel();

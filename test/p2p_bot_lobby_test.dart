@@ -6,6 +6,22 @@ import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/network/p2p_room.dart';
 
 void main() {
+  test('host broadcasts a single bot reaction to a human emote', () async {
+    final room = P2pRoom();
+    addTearDown(room.dispose);
+    room.host('Host', 3, 42);
+    room.setBotCount(2);
+    room.start();
+    final serial = room.emoteSerial;
+    room.sendEmote('😤');
+    expect(room.emoteSeat, 0);
+    expect(room.emoteSerial, serial + 1);
+    await Future<void>.delayed(const Duration(milliseconds: 1550));
+    expect(room.botSeats, contains(room.emoteSeat));
+    expect(room.emote, '😏');
+    expect(room.emoteSerial, serial + 2);
+  });
+
   test('P2P recovers the checkpoint and waits for disconnected humans', () {
     String? checkpoint;
     final original = P2pRoom(onCheckpoint: (saved) => checkpoint = saved);

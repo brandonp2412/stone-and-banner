@@ -67,10 +67,6 @@ extension _MatchMobileControls on _MatchViewState {
                 child: _resultsButton(),
               ),
             ),
-          // Keep inventory visible while trading, without burying it below
-          // offer history in the scrolling panel.
-          if (_tab == 1 && s.tactical == null && !_tradeComposerOpen)
-            _resourceTray(),
         ],
       );
     }
@@ -170,12 +166,13 @@ extension _MatchMobileControls on _MatchViewState {
                   bottom: 8,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       _mobileActionsButton(),
                       if (s.phase != MatchPhase.finished)
                         SizedBox(
                           width: math.min(130, bounds.maxWidth * .26),
-                          child: _turnButton(compact: true),
+                          child: _turnButtons(compact: true),
                         ),
                     ],
                   ),
@@ -209,8 +206,8 @@ extension _MatchMobileControls on _MatchViewState {
           alignment: Alignment.centerRight,
           child: Padding(
             padding: const EdgeInsets.only(bottom: 5),
-            child: Text(
-              'Turn · ${_secondsLeft ~/ 60}:${(_secondsLeft % 60).toString().padLeft(2, '0')}',
+            child: _clockLabel(
+              (clock) => 'Turn · $clock',
               style: TextStyle(
                 fontSize: 11,
                 color: gameColor(context, const Color(0xffa8bfc0)),

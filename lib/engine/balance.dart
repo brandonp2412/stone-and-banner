@@ -1,6 +1,7 @@
 /// Immutable, replayed rule parameters for controlled balance experiments.
 class MatchBalance {
   const MatchBalance({
+    this.capstoneBasicBonus = 1,
     this.catchupRate = 3,
     this.reliefRolls = 3,
     this.stoneworksTier = 2,
@@ -22,6 +23,8 @@ class MatchBalance {
        assert(guardianHonourCap >= 0 && guardianHonourCap <= 5),
        assert(raidAidCap >= 0 && raidAidCap <= 2);
 
+  /// 0 preserves historical conversion; 1 rewards basic goods at max tier.
+  final int capstoneBasicBonus;
   final int catchupRate;
   final int reliefRolls;
   final int stoneworksTier;
@@ -39,6 +42,7 @@ class MatchBalance {
 
   static const baseline = MatchBalance();
   static const legacy = MatchBalance(
+    capstoneBasicBonus: 0,
     raidBonusAfterFirst: 0,
     guardianHonourCap: 0,
     raidAidCap: 0,
@@ -52,6 +56,7 @@ class MatchBalance {
   static const slowerMarket = MatchBalance(marketRate: 4);
 
   Map<String, int> toJson() => {
+    'capstoneBasicBonus': capstoneBasicBonus,
     'catchupRate': catchupRate,
     'reliefRolls': reliefRolls,
     'stoneworksTier': stoneworksTier,
@@ -76,6 +81,7 @@ class MatchBalance {
     }
 
     return MatchBalance(
+      capstoneBasicBonus: read('capstoneBasicBonus', 0, 0, 1),
       catchupRate: read('catchupRate', 3, 2, 4),
       reliefRolls: read('reliefRolls', 3, 2, 4),
       stoneworksTier: read('stoneworksTier', 2, 2, 3),

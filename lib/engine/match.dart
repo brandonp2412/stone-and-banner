@@ -1185,7 +1185,10 @@ class MatchEngine {
           for (final track in StrategyDeck.values) {
             final level = s.players[site.owner].level(track);
             if (level > 0 && track.sourceLand == t.land) {
-              final converted = level == 5 ? 2 : 1;
+              final converted = level == 5 && s.balance.capstoneBasicBonus == 0
+                  ? 2
+                  : 1;
+              if (level == 5) basic += s.balance.capstoneBasicBonus;
               claim(track.commodity, site.owner, converted);
               basic -= converted;
               break;

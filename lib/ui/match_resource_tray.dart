@@ -14,7 +14,19 @@ extension _MatchResourceTray on _MatchViewState {
       ) *
       (portrait ? 2 : 1);
 
-  Widget _resourceTray({bool anchorHarvest = false}) {
+  Widget _resourceTray({bool anchorHarvest = false}) =>
+      ValueListenableBuilder<RollDice?>(
+        valueListenable: _diceRoll,
+        builder: (context, dice, _) => _buildResourceTray(
+          anchorHarvest: anchorHarvest,
+          deferAnimation: dice != null,
+        ),
+      );
+
+  Widget _buildResourceTray({
+    required bool anchorHarvest,
+    required bool deferAnimation,
+  }) {
     final tight = _compact || MediaQuery.sizeOf(context).width < 900;
     final horizontal = anchorHarvest && MediaQuery.sizeOf(context).width >= 900;
     final portrait =
@@ -30,7 +42,9 @@ extension _MatchResourceTray on _MatchViewState {
                 : null,
             child: ResourceRewardPulse(
               key: ValueKey('resource-tile-${r.name}'),
-              deferAnimation: _rollingDice != null,
+              deferAnimation: deferAnimation,
+              suppressAnimation:
+                  widget.autoSkipBots && widget.fastForwardingBots,
               anchor: anchorHarvest ? _resourceAnchors[r] : null,
               count: inventoryOwner.stores[r] ?? 0,
               seat: widget.viewingSeat ?? viewerSeat,

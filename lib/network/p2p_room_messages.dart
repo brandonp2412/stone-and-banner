@@ -37,6 +37,7 @@ extension _P2pRoomMessages on P2pRoom {
         } else if (!isHost && peer == guestPeer) {
           final wasConnected = connected;
           connected = false;
+          _guestTurnClock.stop();
           pending = false;
           if (wasConnected && !_guestLeaving) {
             message = null;
@@ -289,6 +290,7 @@ extension _P2pRoomMessages on P2pRoom {
         }
 
         started = msg['started'] as bool;
+        if (paused) _guestTurnClock.stop();
         botSeats
           ..clear()
           ..addAll((msg['bots'] as List? ?? const []).cast<int>());
@@ -297,6 +299,11 @@ extension _P2pRoomMessages on P2pRoom {
       case 'state':
         version = msg['version'] as int;
         generation = (msg['generation'] as int?) ?? 0;
+        _guestTurnRemainingMs = msg['turnRemainingMs'] as int?;
+        _guestTurnClock
+          ..stop()
+          ..reset();
+        if (!paused) _guestTurnClock.start();
         view = Map<String, dynamic>.from(msg['view'] as Map);
         game = RoomProtocol.readView(view!);
         pending = false;
@@ -325,6 +332,7 @@ extension _P2pRoomMessages on P2pRoom {
         'op': 'state',
         'version': _room!.version,
         'generation': _room!.generation,
+        'turnRemainingMs': _hostTurnRemainingMs,
         'view': RoomProtocol.view(state, seat),
       });
     }
@@ -345,6 +353,7 @@ extension _P2pRoomMessages on P2pRoom {
   void _broadcast() {
     _saveCheckpoint();
     _refreshHost();
+    _schedule();
     for (final peer in _peerSeats.keys) {
       _send(peer, {
         ..._room!.lobby(),

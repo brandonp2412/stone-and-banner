@@ -14,7 +14,6 @@ extension _MatchTrade on _MatchViewState {
     TradeProposal? counter,
     Resource? initialGive,
     bool fromTray = false,
-    _TradeDraft? draft,
   }) async {
     if ((widget.observing && counter == null) ||
         (s.active != viewerSeat && counter == null) ||
@@ -23,7 +22,6 @@ extension _MatchTrade on _MatchViewState {
       return;
     }
     _updateView(() => _tradeComposerOpen = true);
-    _minimizedTradeComposer = null;
     final mobileTrade = MediaQuery.sizeOf(context).width < 900;
     final event = await showDialog<MatchEvent>(
       context: context,
@@ -51,16 +49,6 @@ extension _MatchTrade on _MatchViewState {
                 kind: kind,
                 counter: counter,
                 initialGive: initialGive,
-                draft: draft,
-                onMinimize: (saved) => _updateView(
-                  () => _minimizedTradeComposer = (
-                    kind: kind,
-                    counter: counter,
-                    initialGive: initialGive,
-                    fromTray: fromTray,
-                    draft: saved,
-                  ),
-                ),
                 onKindSelected: counter == null
                     ? (value) => updateKind(() => kind = value)
                     : null,
@@ -202,30 +190,6 @@ extension _MatchTrade on _MatchViewState {
 
 enum _TradeKind { bank, player }
 
-class _TradeDraft {
-  const _TradeDraft({
-    required this.target,
-    required this.give,
-    required this.take,
-    required this.giveCount,
-    required this.takeCount,
-    required this.bankTimes,
-    required this.extraGive,
-    required this.extraTake,
-  });
-  final int target, giveCount, takeCount, bankTimes;
-  final Resource give, take;
-  final Map<Resource, int> extraGive, extraTake;
-}
-
-typedef _TradeResume = ({
-  _TradeKind kind,
-  TradeProposal? counter,
-  Resource? initialGive,
-  bool fromTray,
-  _TradeDraft draft,
-});
-
 /// A focused dialog composes a trade while the table remains in place.
 class _TradeComposer extends StatefulWidget {
   const _TradeComposer({
@@ -234,11 +198,7 @@ class _TradeComposer extends StatefulWidget {
     this.counter,
     this.initialGive,
     this.onKindSelected,
-    this.draft,
-    this.onMinimize,
   });
-  final _TradeDraft? draft;
-  final ValueChanged<_TradeDraft>? onMinimize;
   final MatchState state;
   final _TradeKind kind;
   final TradeProposal? counter;
@@ -258,16 +218,6 @@ class _TradeComposerState extends State<_TradeComposer> {
   late int giveCount;
   late int takeCount;
   int bankTimes = 1;
-  _TradeDraft get currentDraft => _TradeDraft(
-    target: target,
-    give: give,
-    take: take,
-    giveCount: giveCount,
-    takeCount: takeCount,
-    bankTimes: bankTimes,
-    extraGive: Map.of(extraGive),
-    extraTake: Map.of(extraTake),
-  );
   void _selectUsefulExchange() {
     final s = widget.state;
     final stores = s.current.stores;
@@ -415,16 +365,6 @@ class _TradeComposerState extends State<_TradeComposer> {
         take = Resource.values.firstWhere((good) => good != give);
       }
     }
-    if (widget.draft case final saved?) {
-      target = saved.target;
-      give = saved.give;
-      take = saved.take;
-      giveCount = saved.giveCount;
-      takeCount = saved.takeCount;
-      bankTimes = saved.bankTimes;
-      extraGive = Map.of(saved.extraGive);
-      extraTake = Map.of(saved.extraTake);
-    }
   }
 
   @override
@@ -485,17 +425,6 @@ class _TradeComposerState extends State<_TradeComposer> {
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
-              actions: [
-                IconButton(
-                  key: const ValueKey('minimize-trade-composer'),
-                  tooltip: 'Minimize trade',
-                  onPressed: () {
-                    widget.onMinimize?.call(currentDraft);
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.close_fullscreen),
-                ),
-              ],
             ),
       body: ListView(
         padding: compactLandscape
@@ -549,16 +478,6 @@ class _TradeComposerState extends State<_TradeComposer> {
                     ),
                   ),
                 IconButton(
-                  key: const ValueKey('mobile-minimize-trade'),
-                  tooltip: 'Minimize trade',
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () {
-                    widget.onMinimize?.call(currentDraft);
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.close_fullscreen, size: 19),
-                ),
-                IconButton(
                   key: ValueKey('trade-close'),
                   tooltip: 'Close trade',
                   visualDensity: VisualDensity.compact,
@@ -573,17 +492,6 @@ class _TradeComposerState extends State<_TradeComposer> {
               backId: 'trade-close',
               backTooltip: 'Close trade',
               onBack: () => Navigator.pop(context),
-              actions: [
-                IconButton(
-                  tooltip: 'Minimize trade',
-                  key: const ValueKey('mobile-minimize-trade'),
-                  onPressed: () {
-                    widget.onMinimize?.call(currentDraft);
-                    Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.close_fullscreen, size: 19),
-                ),
-              ],
             ),
           if (compactLandscape && widget.onKindSelected != null)
             SizedBox(

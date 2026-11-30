@@ -142,6 +142,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('guard inspection enters legal destination selection', (
+    tester,
+  ) async {
+    final base = tableWithSupplies();
+    final edge =
+        base.topology.edges[base.roads.keys.firstWhere(
+          (id) => base.roads[id] == base.active,
+        )];
+    final state = base.copyWith(
+      sites: {},
+      guards: {edge.a: GuardPiece(base.active, GuardRank.sentinel, true, -1)},
+    );
+    final events = <MatchEvent>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MatchView(state: state, onEvent: events.add),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(MatchEngine.legalGuardDestinations(state, edge.a), contains(edge.b));
+    final map = find.byKey(const ValueKey('realm-map'));
+    Offset at(int v) =>
+        tester.getTopLeft(map) +
+        BoardGeometry(tester.getSize(map)).vertex(state.topology.vertices[v]);
+    await tester.tapAt(at(edge.a));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('guard-confirm-move')));
+    await tester.pumpAndSettle();
+    await tester.tapAt(at(edge.b));
+    await tester.pumpAndSettle();
+    expect(events.single.toJson(), MoveGuard(edge.a, edge.b).toJson());
+  });
+
   testWidgets('turn reminder counts down in actions and resets next turn', (
     tester,
   ) async {

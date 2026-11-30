@@ -25,7 +25,7 @@ void main() {
   test(
     'every reaction has complete antialiased assets at each resolution',
     () async {
-      expect(_names.keys.toSet(), {...gameEmotes, '😈'});
+      expect(_names.keys.toSet(), {...gameEmotes, '😄', '😈'});
       for (final name in _names.values) {
         for (final height in [24, 48, 96, 192, 384]) {
           final data = await rootBundle.load(

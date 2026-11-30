@@ -87,7 +87,7 @@ void main() {
     expect(after.players[1].stores[Resource.ore], 1);
   });
 
-  testWidgets('bank quantity and trade composer restore keep draft', (
+  testWidgets('bank quantity submits multiple exchanges without resume', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1000, 850);
@@ -113,16 +113,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('bank-bundles-plus')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bank-bundle-count')), findsOneWidget);
-    expect(find.text('2'), findsWidgets);
-    await tester.tap(find.byKey(const ValueKey('minimize-trade-composer')));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('restore-trade-composer')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('restore-trade-composer')));
-    await tester.pumpAndSettle();
-    expect(find.text('Exchanges'), findsOneWidget);
     expect(find.text('2'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();

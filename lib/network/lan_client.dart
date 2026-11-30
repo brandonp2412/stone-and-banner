@@ -66,6 +66,7 @@ class LanRoomClient extends ChangeNotifier {
     _retry?.cancel();
     _socket?.sink.close();
     _socket = null;
+    _turnClock.stop();
     _connectionGeneration++;
     url = address.trim();
     final uri = Uri.tryParse(url);
@@ -130,7 +131,7 @@ class LanRoomClient extends ChangeNotifier {
   void _disconnected(WebSocketChannel socket) {
     if (_disposed || _socket != socket) return;
     connected = false;
-    _turnRemainingMs = null;
+    _turnClock.stop();
     connecting = false;
     _socket = null;
     if (socket.closeReason == 'Reconnected') {
@@ -178,6 +179,7 @@ class LanRoomClient extends ChangeNotifier {
         players = (msg['players'] as List).cast<String>();
         connectedPlayers = (msg['connected'] as List).cast<bool>();
         started = msg['started'] as bool;
+        if (paused) _turnClock.stop();
       case 'state':
         final nextGeneration = (msg['generation'] as int?) ?? 0;
         if (nextGeneration != generation) {
@@ -189,8 +191,9 @@ class LanRoomClient extends ChangeNotifier {
         version = msg['version'] as int;
         _turnRemainingMs = msg['turnRemainingMs'] as int?;
         _turnClock
-          ..reset()
-          ..start();
+          ..stop()
+          ..reset();
+        if (!paused) _turnClock.start();
         view = Map<String, dynamic>.from(msg['view'] as Map);
         game = RoomProtocol.readView(view!);
       case 'history':

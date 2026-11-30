@@ -226,6 +226,15 @@ void main() {
       for (final tab in ['Trade', 'Cards', 'Realm', 'Build']) {
         await selectMobileCategory(tester, tab);
         expect(find.text('Done'), findsNothing);
+        for (final resource in Resource.values) {
+          expect(
+            find
+                .byKey(ValueKey('resource-tile-${resource.name}'))
+                .hitTestable(),
+            findsOneWidget,
+            reason: tab,
+          );
+        }
         expect(tester.takeException(), isNull, reason: tab);
       }
       await tester.tap(find.byKey(const ValueKey('match-back-to-map')));

@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/match_end_modal.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/emotes.dart';
 
 import 'animation_history_regression_test.dart' show capture;
 
@@ -68,6 +69,63 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+  for (final size in [
+    const Size(393, 852),
+    const Size(844, 390),
+    const Size(1440, 900),
+  ]) {
+    testWidgets('two-column reaction picker at ${size.width}x${size.height}', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final sent = <String>[];
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: const ValueKey('capture'),
+          child: app(
+            MatchView(
+              state: tableWithSupplies(),
+              online: true,
+              viewingSeat: 0,
+              onEvent: (_) {},
+              onEmote: sent.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('match-react')));
+      await tester.pumpAndSettle();
+      final options = [
+        for (final emoji in gameEmotes) find.byKey(ValueKey('emote-$emoji')),
+      ];
+      expect(options, hasLength(10));
+      expect(find.byKey(const ValueKey('emote-😄')), findsNothing);
+      final centers = options.map(tester.getCenter).toList();
+      expect(centers.map((p) => p.dx).toSet(), hasLength(2));
+      for (var i = 0; i < centers.length; i += 2) {
+        expect(centers[i].dy, centers[i + 1].dy);
+        expect(centers[i].dx, lessThan(centers[i + 1].dx));
+      }
+      if (Platform.environment['STONE_CAPTURE'] == '1') {
+        await tester.runAsync(() async {
+          // Let the asynchronous asset decode complete before capturing.
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        });
+        await tester.pump();
+        await capture(
+          tester,
+          '/tmp/stone-emote-grid-${size.width.toInt()}.png',
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey('emote-😂')));
+      await tester.pumpAndSettle();
+      expect(sent, ['😂']);
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('reactions appear above the results screen', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;

@@ -210,7 +210,8 @@ extension _MatchBoardInteraction on _MatchViewState {
       }
       final anchor = geometry.vertex(s.topology.vertices[entry.key]);
       final bounds = _siteSpriteBounds(geometry, anchor, entry.value);
-      if (!bounds.inflate(3).contains(point)) continue;
+      if (!bounds.inflate(math.max(10, geometry.radius * .18)).contains(point))
+        continue;
       final d = (point - bounds.center).distance;
       if (d < distance) {
         distance = d;
@@ -218,6 +219,40 @@ extension _MatchBoardInteraction on _MatchViewState {
       }
     }
     return nearest;
+  }
+
+  int? _ownedVillageAt(Offset point, BoardGeometry geometry) {
+    int? nearest;
+    var distance = double.infinity;
+    for (final entry in s.sites.entries) {
+      if (entry.value.owner != viewerSeat ||
+          entry.value.structure != Structure.village)
+        continue;
+      final anchor = geometry.vertex(s.topology.vertices[entry.key]);
+      final bounds = _siteSpriteBounds(geometry, anchor, entry.value);
+      final d = (point - anchor).distance;
+      if ((bounds
+                  .inflate(math.max(10, geometry.radius * .18))
+                  .contains(point) ||
+              d <= math.max(24, geometry.radius * .38)) &&
+          d < distance) {
+        nearest = entry.key;
+        distance = d;
+      }
+    }
+    return nearest;
+  }
+
+  bool _canMoveGuard(int vertex) {
+    final guard = s.guards[vertex];
+    return s.phase == MatchPhase.actions &&
+        s.active == viewerSeat &&
+        !widget.observing &&
+        guard != null &&
+        guard.owner == viewerSeat &&
+        guard.active &&
+        guard.actedTurn != s.turnSerial &&
+        MatchEngine.legalGuardDestinations(s, vertex).isNotEmpty;
   }
 
   Future<void> _openBuildingOptions(int vertex) async {
@@ -395,11 +430,18 @@ extension _MatchBoardInteraction on _MatchViewState {
         final actions = [
           if (MatchEngine.legalActivate(s, id)) 'activate',
           if (MatchEngine.legalPromote(s, id)) 'upgrade',
+          if (_canMoveGuard(id)) 'move',
         ];
         return actions.isEmpty
             ? 'Inspect Guard · click for details'
             : 'Inspect Guard · ${actions.join(' or ')} available';
       }
+    }
+    final village = _ownedVillageAt(point, g);
+    if (village != null) {
+      return MatchEngine.legalUpgrades(s).contains(village)
+          ? 'Upgrade village · ${_upgradeCostLabel()}'
+          : 'Village · not enough resources to upgrade';
     }
     for (final id in {
       ...MatchEngine.legalVertices(s),
@@ -617,6 +659,21 @@ extension _MatchBoardInteraction on _MatchViewState {
                       : null,
                   child: const Text('Upgrade Guard'),
                 ),
+                if (_canMoveGuard(vertex))
+                  FilledButton.tonal(
+                    key: const ValueKey('guard-confirm-move'),
+                    onPressed: () {
+                      Navigator.pop(dialogContext);
+                      if (!_canMoveGuard(vertex)) return;
+                      _updateView(() {
+                        _clearActionSelection();
+                        choice = _Move.guardMove;
+                        selectedGuard = vertex;
+                        _mobilePage = null;
+                      });
+                    },
+                    child: const Text('Move Guard'),
+                  ),
                 if (MatchEngine.legalActivate(s, vertex))
                   TextButton(
                     onPressed: () {
@@ -632,14 +689,19 @@ extension _MatchBoardInteraction on _MatchViewState {
           );
           return;
         }
+        final village = _ownedVillageAt(tap, g);
+        if (village != null && !MatchEngine.legalUpgrades(s).contains(village))
+          return;
         for (final vertex in {
+          if (village != null) village,
           ...MatchEngine.legalVertices(s),
           ...MatchEngine.legalUpgrades(s),
           for (var v = 0; v < s.topology.vertices.length; v++)
             if (MatchEngine.legalRecruit(s, v)) v,
         }) {
-          if ((tap - g.vertex(s.topology.vertices[vertex])).distance >
-              math.min(18, g.radius * .3)) {
+          if (vertex != village &&
+              (tap - g.vertex(s.topology.vertices[vertex])).distance >
+                  math.min(18, g.radius * .3)) {
             continue;
           }
           if (!mounted) return;

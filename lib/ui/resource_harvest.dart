@@ -139,6 +139,7 @@ class ResourceRewardPulse extends StatefulWidget {
     super.key,
     this.anchor,
     this.deferAnimation = false,
+    this.suppressAnimation = false,
     required this.count,
     required this.seat,
     required this.color,
@@ -146,6 +147,7 @@ class ResourceRewardPulse extends StatefulWidget {
   });
 
   final bool deferAnimation;
+  final bool suppressAnimation;
   final LayerLink? anchor;
   final int count;
   final int seat;
@@ -169,6 +171,8 @@ class _ResourceRewardPulseState extends State<ResourceRewardPulse>
   void didUpdateWidget(covariant ResourceRewardPulse oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.seat != oldWidget.seat ||
+        widget.suppressAnimation ||
+        (oldWidget.suppressAnimation && !widget.deferAnimation) ||
         MediaQuery.disableAnimationsOf(context)) {
       _pendingGain = false;
       _motion.value = 1;

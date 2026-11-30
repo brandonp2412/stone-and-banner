@@ -1,14 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/advanced.dart';
+import 'package:stone_and_banner/engine/balance.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 
-MatchState draft(int seed, [int seats = 3]) {
-  var s = MatchEngine.newGame([
-    for (var i = 0; i < seats; i++) 'Player ${i + 1}',
-  ], seed);
+MatchState draft(
+  int seed, [
+  int seats = 3,
+  MatchBalance balance = MatchBalance.baseline,
+]) {
+  var s = MatchEngine.newGame(
+    [for (var i = 0; i < seats; i++) 'Player ${i + 1}'],
+    seed,
+    balance: balance,
+  );
   for (var i = 0; i < seats * 2; i++) {
     s = MatchEngine.apply(s, PlaceVillage(MatchEngine.legalVertices(s).first));
     s = MatchEngine.apply(s, PlaceRoad(MatchEngine.legalEdges(s).first));
@@ -134,69 +141,78 @@ void main() {
     );
   });
 
-  test(
-    'Town replaces one basic yield with matching commodity; fifth tier two',
-    () {
-      for (final track in StrategyDeck.values) {
-        MatchState? chosen;
-        Resource? basic;
-        for (var seed = 0; seed < 200; seed++) {
-          final base = draft(seed);
-          final number = MatchEngine.expectedDice(base);
-          final value = number.$1 + number.$2;
-          if (value == 7) continue;
-          for (final entry in base.sites.entries) {
-            if (entry.value.owner != 0) continue;
-            if (base.topology.vertices[entry.key].tiles.any(
-              (i) =>
-                  i != base.banditTile &&
-                  base.board.tiles[i].land == track.sourceLand &&
-                  base.board.tiles[i].productionNumber == value,
-            )) {
-              chosen = base.copyWith(
-                sites: {
-                  ...base.sites,
-                  entry.key: const Site(0, Structure.town),
-                },
-                players: [
-                  base.players[0].copyWith(
-                    buildings: [Structure.town, Structure.village],
-                    developments: {track: 1},
-                  ),
-                  ...base.players.skip(1),
-                ],
-              );
-              basic = track.sourceLand.produces;
-              break;
-            }
+  test('Town max-tier bonus gives basic goods; legacy conversion remains deterministic', () {
+    for (final track in StrategyDeck.values) {
+      MatchState? chosen;
+      Resource? basic;
+      for (var seed = 0; seed < 200; seed++) {
+        final base = draft(seed);
+        final number = MatchEngine.expectedDice(base);
+        final value = number.$1 + number.$2;
+        if (value == 7) continue;
+        for (final entry in base.sites.entries) {
+          if (entry.value.owner != 0) continue;
+          if (base.topology.vertices[entry.key].tiles.any(
+            (i) =>
+                i != base.banditTile &&
+                base.board.tiles[i].land == track.sourceLand &&
+                base.board.tiles[i].productionNumber == value,
+          )) {
+            chosen = base.copyWith(
+              sites: {...base.sites, entry.key: const Site(0, Structure.town)},
+              players: [
+                base.players[0].copyWith(
+                  buildings: [Structure.town, Structure.village],
+                  developments: {track: 1},
+                ),
+                ...base.players.skip(1),
+              ],
+            );
+            basic = track.sourceLand.produces;
+            break;
           }
-          if (chosen != null) break;
         }
-        expect(chosen, isNotNull, reason: track.name);
-        final s = chosen!;
-        final rolled = MatchEngine.roll(s);
-        expect(
-          rolled.players[0].stores[track.commodity] ?? 0,
-          greaterThan(s.players[0].stores[track.commodity] ?? 0),
-        );
-        expect(
-          rolled.players[0].stores[basic!] ?? 0,
-          greaterThanOrEqualTo(s.players[0].stores[basic] ?? 0),
-        );
-        conserved(rolled);
-        final players = s.players.toList();
-        players[0] = players[0].copyWith(developments: {track: 5});
-        final top = MatchEngine.roll(s.copyWith(players: players));
-        expect(
-          top.players[0].stores[track.commodity] ?? 0,
-          greaterThanOrEqualTo(
-            (rolled.players[0].stores[track.commodity] ?? 0) + 1,
-          ),
-        );
-        conserved(top);
+        if (chosen != null) break;
       }
-    },
-  );
+      expect(chosen, isNotNull, reason: track.name);
+      final s = chosen!;
+      final rolled = MatchEngine.roll(s);
+      expect(
+        rolled.players[0].stores[track.commodity] ?? 0,
+        greaterThan(s.players[0].stores[track.commodity] ?? 0),
+      );
+      expect(
+        rolled.players[0].stores[basic!] ?? 0,
+        greaterThanOrEqualTo(s.players[0].stores[basic] ?? 0),
+      );
+      conserved(rolled);
+      final players = s.players.toList();
+      players[0] = players[0].copyWith(developments: {track: 5});
+      final top = MatchEngine.roll(s.copyWith(players: players));
+      expect(
+        top.players[0].stores[track.commodity] ?? 0,
+        rolled.players[0].stores[track.commodity] ?? 0,
+      );
+      expect(
+        top.players[0].stores[basic] ?? 0,
+        greaterThan(rolled.players[0].stores[basic] ?? 0),
+      );
+      conserved(top);
+      final legacy = MatchEngine.roll(
+        draft(
+          s.seed,
+          s.players.length,
+          MatchBalance.legacy,
+        ).copyWith(sites: s.sites, players: players),
+      );
+      expect(
+        legacy.players[0].stores[track.commodity] ?? 0,
+        greaterThan(rolled.players[0].stores[track.commodity] ?? 0),
+      );
+      expect(MatchBalance.fromJson(s.balance.toJson()).capstoneBasicBonus, 1);
+      expect(MatchBalance.fromJson({}).capstoneBasicBonus, 0);
+    }
+  });
 
   test('Guards and villages cannot share a corner', () {
     var s = draft(76).copyWith(phase: MatchPhase.actions, sites: {});
