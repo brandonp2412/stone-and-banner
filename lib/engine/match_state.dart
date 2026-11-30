@@ -79,12 +79,15 @@ class TacticalWindow {
     List<int> responders, {
     this.bandit,
     this.card,
+    this.visibleCounterCardId,
   }) : responders = List.unmodifiable(responders);
   final int id, actor;
   final TacticalKind kind;
   final List<int> responders;
   final MoveBandit? bandit;
   final PlayStrategyCard? card;
+  // Derived by the host for the responder’s redacted network view only.
+  final String? visibleCounterCardId;
   int get responder => responders.first;
 }
 

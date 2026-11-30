@@ -50,6 +50,10 @@ class StrategyHand extends StatelessWidget {
 
   static bool usesMap(CardPower power) => {
     CardPower.freeRoad,
+    CardPower.sabotageRoad,
+    CardPower.razeVillage,
+    CardPower.siege,
+    CardPower.annex,
     CardPower.freeFort,
     CardPower.activate,
     CardPower.promote,
@@ -61,6 +65,13 @@ class StrategyHand extends StatelessWidget {
 
   String _optionLabel(StrategyCard card, PlayStrategyCard option) {
     switch (card.power) {
+      case CardPower.sabotageRoad:
+        return 'Remove rival road on edge ${option.vertex! + 1}';
+      case CardPower.razeVillage:
+      case CardPower.siege:
+        return 'Destroy ${state.sites[option.vertex]!.structure.name} at junction ${option.vertex! + 1}';
+      case CardPower.annex:
+        return 'Annex ${state.sites[option.vertex]!.structure.name} at junction ${option.vertex! + 1}';
       case CardPower.fixedGoods:
         return 'Collect listed supplies';
       case CardPower.chooseBasic:

@@ -136,7 +136,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   List<PlayStrategyCard> _mapCardOptions = const [];
   bool get _choosingCardTarget =>
       _mapCard != null && _mapCardOptions.isNotEmpty;
-  bool get _mapCardUsesRoads => _mapCard?.power == CardPower.freeRoad;
+  bool get _mapCardUsesRoads =>
+      {CardPower.freeRoad, CardPower.sabotageRoad}.contains(_mapCard?.power);
   bool get _mapCardUsesTiles =>
       {CardPower.moveBandit, CardPower.massExhaust}.contains(_mapCard?.power);
   Set<int> get _mapCardEdges => _mapCardUsesRoads

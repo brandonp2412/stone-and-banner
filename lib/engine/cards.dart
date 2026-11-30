@@ -17,6 +17,10 @@ enum CardPower {
   seizeGood,
   massRaid,
   massExhaust,
+  sabotageRoad,
+  razeVillage,
+  siege,
+  annex,
 }
 
 class StrategyCard {
@@ -50,7 +54,7 @@ class HeldCard {
 
 abstract final class StrategyCards {
   static const handLimit = 4;
-  static const currentVersion = 3;
+  static const currentVersion = 4;
   static const definitions = <StrategyCard>[
     StrategyCard(
       'forecast',
@@ -446,12 +450,73 @@ abstract final class StrategyCards {
       ),
   };
 
+  static const offensiveDefinitions = <StrategyCard>[
+    StrategyCard(
+      'road-sabotage',
+      'Road Sabotage',
+      StrategyDeck.innovation,
+      CardPower.sabotageRoad,
+      'From round 5, remove a rival road. Protected roads, roads supporting a lone Guard, and a rival’s last two roads are immune. Cost: one brick. Nearby active Guards and Fortifications protect targets. One attack per turn; Mandatory Nap can counter without charging the attacker’s goods.',
+      copies: 2,
+    ),
+    StrategyCard(
+      'village-raid',
+      'Village Raid',
+      StrategyDeck.governance,
+      CardPower.razeVillage,
+      'From round 8, destroy an unprotected rival village. The rival must retain two settlements. Cost: one ore. Nearby active Guards and Fortifications protect targets. One attack per turn; Mandatory Nap can counter without charging the attacker’s goods.',
+      copies: 2,
+    ),
+    StrategyCard(
+      'siege-engine',
+      'Siege Engine',
+      StrategyDeck.governance,
+      CardPower.siege,
+      'From round 15, destroy an unprotected rival town or capital. The rival must retain two settlements. Cost: two ore and one coin. Nearby active Guards and Fortifications protect targets. One attack per turn; Mandatory Nap can counter without charging the attacker’s goods.',
+      copies: 1,
+    ),
+    StrategyCard(
+      'annexation',
+      'Annexation',
+      StrategyDeck.commerce,
+      CardPower.annex,
+      'From round 12, take an unprotected rival village or town on or one junction away from your road. The rival must retain two settlements. Cost: one cloth and one coin. Nearby active Guards and Fortifications protect targets. One attack per turn; Mandatory Nap can counter without charging the attacker’s goods.',
+      copies: 1,
+    ),
+  ];
+
+  static bool isOffensive(CardPower power) => const {
+    CardPower.sabotageRoad,
+    CardPower.razeVillage,
+    CardPower.siege,
+    CardPower.annex,
+  }.contains(power);
+
+  static Map<Resource, int> offensiveCost(CardPower power) => switch (power) {
+    CardPower.sabotageRoad => {Resource.brick: 1},
+    CardPower.razeVillage => {Resource.ore: 1},
+    CardPower.siege => {Resource.ore: 2, Resource.coin: 1},
+    CardPower.annex => {Resource.cloth: 1, Resource.coin: 1},
+    _ => const {},
+  };
+
+  static final _offensiveDecks = {
+    for (final track in StrategyDeck.values)
+      track: List<StrategyCard>.unmodifiable([
+        ..._redesignedDecks[track]!,
+        for (final card in offensiveDefinitions)
+          if (card.track == track)
+            for (var i = 0; i < card.copies; i++) card,
+      ]),
+  };
+
   static List<StrategyCard> deck(StrategyDeck track) => _decks[track]!;
   static List<StrategyCard> expandedDeck(StrategyDeck track) =>
       _expandedDecks[track]!;
   static List<StrategyCard> deckForVersion(StrategyDeck track, int version) =>
       switch (version) {
-        >= 3 => _redesignedDecks[track]!,
+        >= 4 => _offensiveDecks[track]!,
+        3 => _redesignedDecks[track]!,
         2 => expandedDeck(track),
         _ => deck(track),
       };

@@ -196,6 +196,21 @@ abstract final class AiCardStrategy {
         view.strategy.pressure >= 2 &&
         view.strategy.sharedDefence < view.strategy.invasionThreat;
     switch (definition.power) {
+      case CardPower.sabotageRoad:
+      case CardPower.razeVillage:
+      case CardPower.siege:
+      case CardPower.annex:
+        final rival = view.publicScores[play.target!];
+        final lead = rival - view.publicScores[view.seat];
+        return (switch (definition.power) {
+              CardPower.sabotageRoad => 4.0,
+              CardPower.razeVillage => 12.0,
+              CardPower.siege => 19.0,
+              CardPower.annex => 24.0,
+              _ => 0.0,
+            }) +
+            rival * 0.7 +
+            lead.clamp(-5, 5);
       case CardPower.fixedGoods:
         return definition.goods.entries.fold<double>(
           0,

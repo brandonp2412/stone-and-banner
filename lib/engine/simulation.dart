@@ -286,6 +286,7 @@ class BalanceSimulation {
     int seats = 3,
     int maxRounds = 65,
     List<BalanceBot>? lineup,
+    int cardDeckVersion = 1,
   }) {
     if (seats < 3 || seats > 6 || maxRounds < 1) {
       throw ArgumentError('3–6 seats and positive round cap required.');
@@ -311,6 +312,7 @@ class BalanceSimulation {
       seed,
       boardSeed: seed * 7 + 11,
       balance: balance,
+      cardDeckVersion: cardDeckVersion,
     );
     final deficit = <int>{};
     var unproductive = 0, opportunities = 0, uses = 0, completedRounds = 0;

@@ -480,7 +480,7 @@ class _MatchActivityState extends State<MatchActivity> {
         final card = event.handIndex >= 0 && event.handIndex < playedHand.length
             ? playedHand[event.handIndex].definition
             : null;
-        if (state.cardDeckVersion >= StrategyCards.currentVersion) {
+        if (state.cardDeckVersion >= 3) {
           final target =
               event.target ??
               (card?.power == CardPower.exhaust
@@ -497,6 +497,10 @@ class _MatchActivityState extends State<MatchActivity> {
               pending
                   ? '$rival gets a chance to object.'
                   : '$rival hands over one good under protest.',
+            CardPower.sabotageRoad => 'Road sabotage targets $rival.',
+            CardPower.razeVillage => 'Village raid targets $rival.',
+            CardPower.siege => 'Siege targets $rival.',
+            CardPower.annex => 'Annexation targets $rival.',
             CardPower.massRaid => 'Every rival with goods pays one.',
             CardPower.massExhaust =>
               'The rival Guards on this hex are off duty.',

@@ -590,9 +590,43 @@ class MatchEngine {
     return linked(edge.a) || linked(edge.b);
   }
 
+  // Active rival guards on a junction or its neighbouring junctions and
+  // fortifications protect the site. Roads inherit protection at either end.
+  static bool _protectedAgainstCard(MatchState s, int vertex, int owner) =>
+      (s.sites[vertex]?.owner == owner && s.fortified.contains(vertex)) ||
+      [
+        vertex,
+        ...s.topology.neighbours(vertex),
+      ].any((v) => s.guards[v]?.owner == owner && s.guards[v]!.active);
+
+  static bool _offensiveAvailable(
+    MatchState s,
+    CardPower power, {
+    bool resolving = false,
+  }) {
+    final earliest = switch (power) {
+      CardPower.sabotageRoad => 5,
+      CardPower.razeVillage => 8,
+      CardPower.annex => 12,
+      CardPower.siege => 15,
+      _ => 0,
+    };
+    return s.round >= earliest &&
+        affordable(s, StrategyCards.offensiveCost(power)) &&
+        (resolving ||
+            !s.events.reversed
+                .takeWhile((e) => e is! RollDice && e is! EndTurn)
+                .whereType<PlayStrategyCard>()
+                .any((e) => e.target != null && e.vertex != null));
+  }
+
   /// UI presents these exact options; the reducer revalidates every event.
   /// Empty options never block End Turn or the explicit discard action.
-  static List<PlayStrategyCard> legalCardPlays(MatchState s, int handIndex) {
+  static List<PlayStrategyCard> legalCardPlays(
+    MatchState s,
+    int handIndex, {
+    bool resolving = false,
+  }) {
     if (s.phase != MatchPhase.actions ||
         handIndex < 0 ||
         handIndex >= s.current.cards.length) {
@@ -620,6 +654,62 @@ class MatchEngine {
     }
 
     switch (card.power) {
+      case CardPower.sabotageRoad:
+        if (!_offensiveAvailable(s, card.power, resolving: resolving)) break;
+        for (final entry in s.roads.entries) {
+          final owner = entry.value;
+          if (owner == s.active ||
+              s.roads.values.where((seat) => seat == owner).length <= 2) {
+            continue;
+          }
+          final edge = s.topology.edges[entry.key];
+          if ([edge.a, edge.b].any(
+            (v) =>
+                _protectedAgainstCard(s, v, owner) ||
+                (s.guards[v]?.owner == owner &&
+                    !s.topology.vertices[v].edges.any(
+                      (e) => e != entry.key && s.roads[e] == owner,
+                    )),
+          )) {
+            continue;
+          }
+          add(vertex: entry.key, target: owner);
+        }
+      case CardPower.razeVillage:
+      case CardPower.siege:
+      case CardPower.annex:
+        if (!_offensiveAvailable(s, card.power, resolving: resolving)) break;
+        for (final entry in s.sites.entries) {
+          final v = entry.key;
+          final site = entry.value;
+          if (site.owner == s.active ||
+              s.sites.values
+                      .where((other) => other.owner == site.owner)
+                      .length <=
+                  2 ||
+              _protectedAgainstCard(s, v, site.owner) ||
+              s.guards.containsKey(v)) {
+            continue;
+          }
+          if (card.power == CardPower.razeVillage &&
+              site.structure != Structure.village) {
+            continue;
+          }
+          if (card.power == CardPower.siege &&
+              site.structure == Structure.village) {
+            continue;
+          }
+          if (card.power == CardPower.annex &&
+              (site.structure == Structure.capital ||
+                  ![v, ...s.topology.neighbours(v)].any(
+                    (junction) => s.topology.vertices[junction].edges.any(
+                      (e) => s.roads[e] == s.active,
+                    ),
+                  ))) {
+            continue;
+          }
+          add(vertex: v, target: site.owner);
+        }
       case CardPower.fixedGoods:
         if (card.goods.entries.every((e) => (s.bank[e.key] ?? 0) >= e.value)) {
           add();
@@ -729,8 +819,12 @@ class MatchEngine {
     );
   }
 
-  static MatchState _playStrategyCard(MatchState s, PlayStrategyCard event) {
-    final valid = legalCardPlays(s, event.handIndex).any(
+  static MatchState _playStrategyCard(
+    MatchState s,
+    PlayStrategyCard event, {
+    bool resolving = false,
+  }) {
+    final valid = legalCardPlays(s, event.handIndex, resolving: resolving).any(
       (option) => jsonEncode(option.toJson()) == jsonEncode(event.toJson()),
     );
     _require(valid, 'That Strategy Card or target is not legal.');
@@ -740,6 +834,32 @@ class MatchEngine {
     final stores = Map<Resource, int>.of(s.current.stores);
     final rewards = <Resource, int>{};
     switch (card.power) {
+      case CardPower.sabotageRoad:
+      case CardPower.razeVillage:
+      case CardPower.siege:
+      case CardPower.annex:
+        for (final cost in StrategyCards.offensiveCost(card.power).entries) {
+          stores[cost.key] = stores[cost.key]! - cost.value;
+          bank[cost.key] = bank[cost.key]! + cost.value;
+        }
+        final v = event.vertex!;
+        if (card.power == CardPower.sabotageRoad) {
+          s = _recalculateRoads(s.copyWith(roads: {...s.roads}..remove(v)));
+        } else {
+          final sites = {...s.sites};
+          if (card.power == CardPower.annex) {
+            sites[v] = Site(s.active, sites[v]!.structure);
+          } else {
+            sites.remove(v);
+          }
+          s = _recalculateRoads(
+            s.copyWith(
+              sites: sites,
+              fortified: {...s.fortified}..remove(v),
+              reaverScars: {...s.reaverScars}..remove(v),
+            ),
+          );
+        }
       case CardPower.fixedGoods:
         rewards.addAll(card.goods);
       case CardPower.chooseBasic:
@@ -835,6 +955,7 @@ class MatchEngine {
     }
     players[s.active] = s.current.copyWith(stores: stores);
     s = s.copyWith(players: players, bank: bank);
+    if (StrategyCards.isOffensive(card.power)) s = _syncBuildings(s);
     return _consumeCard(s, event.handIndex);
   }
 
@@ -1423,17 +1544,28 @@ class MatchEngine {
     PlayStrategyCard attack,
   ) {
     if (s.reactionsUsed.contains(player)) return [];
-    final power = s.current.cards[attack.handIndex].definition.power;
-    final required = switch (power) {
-      CardPower.seizeGood => 'boundary-dispute',
-      CardPower.exhaust => 'defection',
-      _ => '',
-    };
+    final required = counterCardId(s, attack);
     if (required.isEmpty) return [];
     return [
       for (var i = 0; i < s.players[player].cards.length; i++)
         if (s.players[player].cards[i].definition.id == required) i,
     ];
+  }
+
+  static String counterCardId(MatchState s, PlayStrategyCard attack) {
+    if (attack.handIndex < 0 || attack.handIndex >= s.current.cards.length) {
+      return s.tactical?.visibleCounterCardId ?? '';
+    }
+    final power = s.current.cards[attack.handIndex].definition.power;
+    return switch (power) {
+      CardPower.seizeGood => 'boundary-dispute',
+      CardPower.exhaust ||
+      CardPower.sabotageRoad ||
+      CardPower.razeVillage ||
+      CardPower.siege ||
+      CardPower.annex => 'defection',
+      _ => '',
+    };
   }
 
   static bool canAid(MatchState s, int player) =>
@@ -1584,7 +1716,7 @@ class MatchEngine {
       );
     }
     if (w.kind == TacticalKind.governance) {
-      return blocked ? s : _playStrategyCard(s, w.card!);
+      return blocked ? s : _playStrategyCard(s, w.card!, resolving: true);
     }
     final remaining = w.responders.skip(1).toList();
     // Once the defenders can win, never solicit further resource pledges.

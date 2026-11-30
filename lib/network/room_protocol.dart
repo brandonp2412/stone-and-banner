@@ -61,6 +61,10 @@ abstract final class RoomProtocol {
         jsonDecode(MatchEngine.snapshot(state)) as Map<String, dynamic>;
     data['seed'] = 0; // The secret seed governs dice, theft and hidden decks.
     data['cardDeckVersion'] = state.cardDeckVersion;
+    final pendingAttack = state.tactical?.card;
+    if (pendingAttack != null && state.tactical!.responder == seat) {
+      data['counterCardId'] = MatchEngine.counterCardId(state, pendingAttack);
+    }
     data['boardTiles'] = [
       for (final t in state.board.tiles)
         [t.position.q, t.position.r, t.land.name, t.productionNumber],
@@ -172,6 +176,7 @@ abstract final class RoomProtocol {
                 : eventFromJson(
                     Map<String, dynamic>.from(tacticalData[4] as Map),
                   ) as MoveBandit,
+            visibleCounterCardId: data['counterCardId'] as String?,
             card: tacticalData[5] == null
                 ? null
                 : eventFromJson(

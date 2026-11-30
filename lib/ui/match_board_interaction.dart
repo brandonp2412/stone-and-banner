@@ -54,7 +54,40 @@ extension _MatchBoardInteraction on _MatchViewState {
     if (matches.isEmpty || !mounted) return;
     PlayStrategyCard? selected;
     if (matches.length == 1) {
-      selected = matches.single;
+      final option = matches.single;
+      final card = _mapCard;
+      if (card != null && StrategyCards.isOffensive(card.power)) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => CompactAlertDialog(
+            title: Text(card.name),
+            content: Text(
+              'Target: ${s.players[option.target!].id}. ${card.description}',
+            ),
+            actions: [
+              Semantics(
+                identifier: 'offensive-card-cancel',
+                child: TextButton(
+                  key: const ValueKey('offensive-card-cancel'),
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancel'),
+                ),
+              ),
+              Semantics(
+                identifier: 'offensive-card-confirm',
+                child: FilledButton(
+                  key: const ValueKey('offensive-card-confirm'),
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Play card'),
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirmed == true) selected = option;
+      } else {
+        selected = option;
+      }
     } else {
       final choices = {
         for (final option in matches)

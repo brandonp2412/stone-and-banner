@@ -34,7 +34,7 @@ class TacticalPanel extends StatelessWidget {
         'An opponent is trying to steal a random good. '
             'Exhaust one active Guard to prevent the theft.',
       TacticalKind.governance =>
-        'A targeted Governance card is pending. '
+        'A targeted Strategy Card is pending. '
             'Spend the matching countercard to cancel it.',
       TacticalKind.invasion when state.balance.raidAidCap > 0 =>
         'The table can pledge up to ${state.balance.raidAidCap} defence per raid. '

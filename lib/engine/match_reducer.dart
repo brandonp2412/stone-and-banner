@@ -545,7 +545,8 @@ MatchState _apply(
   } else if (event is PlayStrategyCard) {
     final validated = MatchEngine._playStrategyCard(s, event);
     final power = s.current.cards[event.handIndex].definition.power;
-    final target = power == CardPower.seizeGood
+    final target =
+        (power == CardPower.seizeGood || StrategyCards.isOffensive(power))
         ? event.target
         : power == CardPower.exhaust
         ? s.guards[event.vertex]?.owner

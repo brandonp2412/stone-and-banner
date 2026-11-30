@@ -135,6 +135,53 @@ class _CardIllustration extends CustomPainter {
           const Offset(10, -3),
         ]);
         trace([const Offset(-3, -8), const Offset(0, 9), const Offset(3, -8)]);
+      case CardPower.sabotageRoad:
+        trace([
+          const Offset(-12, 9),
+          const Offset(-2, 1),
+          const Offset(-7, -4),
+          const Offset(1, -11),
+        ]);
+        trace([const Offset(3, 11), const Offset(11, 4), const Offset(5, -2)]);
+        trace([const Offset(-4, 5), const Offset(5, -5)]);
+        trace([const Offset(-4, -5), const Offset(5, 5)]);
+      case CardPower.razeVillage:
+      case CardPower.siege:
+      case CardPower.annex:
+        trace([
+          const Offset(-11, 0),
+          const Offset(0, -10),
+          const Offset(11, 0),
+        ]);
+        trace([
+          const Offset(-8, -2),
+          const Offset(-8, 10),
+          const Offset(8, 10),
+          const Offset(8, -2),
+        ]);
+        if (card.power == CardPower.annex) {
+          trace([const Offset(-4, 4), const Offset(3, 4), const Offset(0, 1)]);
+          trace([const Offset(3, 4), const Offset(0, 7)]);
+        } else {
+          trace([
+            const Offset(2, -8),
+            const Offset(-3, 0),
+            const Offset(2, 2),
+            const Offset(-2, 10),
+          ]);
+          if (card.power == CardPower.siege) {
+            trace([
+              const Offset(-13, 10),
+              const Offset(-13, -9),
+              const Offset(-8, -9),
+            ]);
+            trace([
+              const Offset(13, 10),
+              const Offset(13, -9),
+              const Offset(8, -9),
+            ]);
+          }
+        }
       case CardPower.freeRoad:
         trace([
           const Offset(-10, 10),
