@@ -149,6 +149,21 @@ void main() {
         );
         await tester.pump(const Duration(milliseconds: 1200));
         expect(tester.takeException(), isNull);
+        final playAgain = tester.getRect(
+          find.byKey(const ValueKey('match-finale-play-again')),
+        );
+        final review = tester.getRect(
+          find.byKey(const ValueKey('match-finale-review')),
+        );
+        final home = tester.getRect(
+          find.byKey(const ValueKey('match-finale-home')),
+        );
+        expect(review.top - playAgain.bottom, greaterThanOrEqualTo(12));
+        if (size.width < size.height) {
+          expect(home.top - review.bottom, greaterThanOrEqualTo(12));
+        } else {
+          expect(home.left - review.right, greaterThanOrEqualTo(12));
+        }
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile(

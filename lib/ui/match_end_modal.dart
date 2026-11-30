@@ -251,7 +251,7 @@ class _MatchEndModalState extends State<MatchEndModal>
           const SizedBox(height: 10),
           if (widget.onPlayAgain != null) ...[
             _playAgainButton(accent, false),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
           ],
           FilledButton.icon(
             key: const ValueKey('match-finale-review'),
@@ -269,7 +269,7 @@ class _MatchEndModalState extends State<MatchEndModal>
             ),
           ),
           if (widget.onHome != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             FilledButton.tonalIcon(
               key: const ValueKey('match-finale-home'),
               onPressed: widget.onHome,
@@ -701,7 +701,7 @@ class _MatchEndModalState extends State<MatchEndModal>
                                     const SizedBox(height: 6),
                                     if (widget.onPlayAgain != null) ...[
                                       _playAgainButton(accent, compact),
-                                      const SizedBox(height: 4),
+                                      const SizedBox(height: 12),
                                     ],
                                     Row(
                                       children: [
@@ -741,7 +741,7 @@ class _MatchEndModalState extends State<MatchEndModal>
                                           ),
                                         ),
                                         if (widget.onHome != null) ...[
-                                          const SizedBox(width: 8),
+                                          const SizedBox(width: 12),
                                           FilledButton.tonalIcon(
                                             key: const ValueKey(
                                               'match-finale-home',
