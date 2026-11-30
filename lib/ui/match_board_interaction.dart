@@ -4,10 +4,14 @@ extension _MatchBoardInteraction on _MatchViewState {
   void _chooseCardTarget(StrategyCard card, List<PlayStrategyCard> options) {
     if (widget.observing || s.active != viewerSeat || options.isEmpty) return;
     _updateView(() {
-      _mapCard = card;
-      _mapCardOptions = List.unmodifiable(options);
-      choice = _Move.inspect;
-      selectedGuard = null;
+      final wasSelected =
+          _choosingCardTarget &&
+          _mapCardOptions.first.handIndex == options.first.handIndex;
+      _clearActionSelection();
+      if (!wasSelected) {
+        _mapCard = card;
+        _mapCardOptions = List.unmodifiable(options);
+      }
       _mobilePage = null;
     });
   }

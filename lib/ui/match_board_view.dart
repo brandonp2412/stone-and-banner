@@ -511,13 +511,14 @@ extension _MatchBoardView on _MatchViewState {
         Positioned(
           top: 94,
           right: 6,
-          child: IconButton(
-            tooltip: 'Cancel selection',
-            onPressed: () => _updateView(() {
-              choice = _Move.inspect;
-              selectedGuard = null;
-            }),
-            icon: const Icon(Icons.close),
+          child: Semantics(
+            identifier: 'cancel-action-selection',
+            child: IconButton(
+              tooltip: 'Cancel selection',
+              key: const ValueKey('cancel-action-selection'),
+              onPressed: _cancelActionSelection,
+              icon: const Icon(Icons.close),
+            ),
           ),
         ),
     ],

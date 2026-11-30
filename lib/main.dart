@@ -815,19 +815,28 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                   autofocus: true,
                   skipTraversal: true,
                   onKeyEvent: (_, event) {
+                    final focusedContext =
+                        FocusManager.instance.primaryFocus?.context;
+                    final editingText =
+                        focusedContext?.widget is EditableText ||
+                        focusedContext
+                                ?.findAncestorWidgetOfExactType<
+                                  EditableText
+                                >() !=
+                            null;
                     if (event is KeyDownEvent &&
                         event.logicalKey == LogicalKeyboardKey.space &&
                         aiActing &&
                         !autoSkipBots &&
                         page == Page.board &&
                         Navigator.of(context).canPop() == false &&
-                        FocusManager.instance.primaryFocus?.context?.widget
-                            is! EditableText) {
+                        !editingText) {
                       _fastForwardBots();
                       return KeyEventResult.handled;
                     }
                     if (event is KeyDownEvent &&
                         event.logicalKey == LogicalKeyboardKey.escape &&
+                        !editingText &&
                         (page != Page.home || Navigator.of(context).canPop())) {
                       Navigator.of(context).maybePop();
                       return KeyEventResult.handled;

@@ -172,6 +172,25 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   int? selectedGuard;
+
+  bool get _hasActionSelection =>
+      choice != _Move.inspect || _choosingCardTarget;
+
+  void _clearActionSelection() {
+    choice = _Move.inspect;
+    selectedGuard = null;
+    _mapCard = null;
+    _mapCardOptions = const [];
+  }
+
+  void _cancelActionSelection() => setState(_clearActionSelection);
+
+  void _toggleAction(_Move action) => setState(() {
+    final wasSelected = choice == action;
+    _clearActionSelection();
+    if (!wasSelected) choice = action;
+    _mobilePage = null;
+  });
   final _boardHoverPosition = ValueNotifier<Offset?>(null);
   RollDice? _rollingDice;
   bool _skipBotDice = false;
@@ -598,12 +617,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       return;
     }
     widget.onEvent(event);
-    setState(() {
-      choice = _Move.inspect;
-      selectedGuard = null;
-      _mapCard = null;
-      _mapCardOptions = const [];
-    });
+    _cancelActionSelection();
   }
 
   final _panelScroll = List.generate(4, (_) => ScrollController());
@@ -1079,16 +1093,24 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   KeyEventResult _handleMainActionKey(KeyEvent event) {
+    final focusedContext = FocusManager.instance.primaryFocus?.context;
     if (!mounted ||
         event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.space ||
         HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isAltPressed ||
         HardwareKeyboard.instance.isMetaPressed ||
         HardwareKeyboard.instance.isShiftPressed ||
         ModalRoute.of(context)?.isCurrent != true ||
-        FocusManager.instance.primaryFocus?.context?.widget is EditableText ||
+        focusedContext?.widget is EditableText ||
+        focusedContext?.findAncestorWidgetOfExactType<EditableText>() != null ||
         _activeGameplayHint != null) {
+      return KeyEventResult.ignored;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape && _hasActionSelection) {
+      _cancelActionSelection();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey != LogicalKeyboardKey.space) {
       return KeyEventResult.ignored;
     }
     final action = _turnActionCallback;
@@ -1335,10 +1357,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                 child: IconButton(
                   key: const ValueKey('cancel-card-map-target'),
                   tooltip: 'Cancel card target',
-                  onPressed: () => setState(() {
-                    _mapCard = null;
-                    _mapCardOptions = const [];
-                  }),
+                  onPressed: _cancelActionSelection,
                   icon: const Icon(Icons.close),
                 ),
               ),

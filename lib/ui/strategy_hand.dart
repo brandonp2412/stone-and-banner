@@ -30,6 +30,8 @@ class StrategyHand extends StatelessWidget {
     this.allowActions = true,
     this.onOpenRealm,
     this.onChooseOnMap,
+    this.selectedMapHandIndex,
+    this.onCancelMapTarget,
   });
   final MatchState state;
   final ValueChanged<MatchEvent> onEvent;
@@ -43,6 +45,8 @@ class StrategyHand extends StatelessWidget {
   final VoidCallback? onOpenRealm;
   final void Function(StrategyCard card, List<PlayStrategyCard> legalOptions)?
   onChooseOnMap;
+  final int? selectedMapHandIndex;
+  final VoidCallback? onCancelMapTarget;
 
   static bool usesMap(CardPower power) => {
     CardPower.freeRoad,
@@ -515,7 +519,10 @@ class StrategyHand extends StatelessWidget {
               child: _HandCard(
                 key: ValueKey('hand-card-${held.definition.id}-$index'),
                 card: held.definition,
-                onTap: () => _showCard(context, index, forceDetails: true),
+                onTap:
+                    selectedMapHandIndex == index && onCancelMapTarget != null
+                    ? onCancelMapTarget!
+                    : () => _showCard(context, index, forceDetails: true),
               ),
             ),
         ],

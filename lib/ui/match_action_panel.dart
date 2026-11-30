@@ -61,15 +61,11 @@ extension _MatchActionPanel on _MatchViewState {
             ),
           ),
           onPressed:
-              enabled &&
+              (enabled || choice == action) &&
                   phaseAllowsChoice &&
                   !widget.observing &&
                   s.tactical == null
-              ? () => _updateView(() {
-                  choice = action;
-                  selectedGuard = null;
-                  _mobilePage = null;
-                })
+              ? () => _toggleAction(action)
               : null,
           child: Row(
             children: [
@@ -387,6 +383,10 @@ extension _MatchActionPanel on _MatchViewState {
           state: s.active == viewerSeat ? s : s.copyWith(active: viewerSeat),
           onEvent: send,
           onChooseOnMap: _chooseCardTarget,
+          selectedMapHandIndex: _choosingCardTarget
+              ? _mapCardOptions.first.handIndex
+              : null,
+          onCancelMapTarget: _cancelActionSelection,
           onOpenRealm: _mobilePage == null
               ? null
               : () => _openMobileCategory(3),

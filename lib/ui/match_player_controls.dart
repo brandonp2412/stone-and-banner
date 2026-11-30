@@ -236,6 +236,49 @@ extension _MatchPlayerControls on _MatchViewState {
               124.0 * MediaQuery.textScalerOf(context).scale(12) / 12,
               (bounds.maxWidth - 50) / s.players.length - 6,
             );
+      final scaler = MediaQuery.textScalerOf(context);
+      double textWidth(String text, double fontSize, {bool bold = false}) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.copyWith(
+              fontSize: fontSize,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
+            ),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout();
+        final measured = painter.width;
+        painter.dispose();
+        return measured;
+      }
+
+      double desktopWidth(int seat) {
+        final name = textWidth(s.players[seat].id, 12, bold: true);
+        // Reserve the widest normal turn label so the cards do not jump
+        // as the timer ticks or control passes between players.
+        final subtitle = s.crownRoadHolder == seat
+            ? math.max(
+                textWidth('Respond · 8:88 · Road +2', 10),
+                textWidth('Crown road · +2 Renown', 10),
+              )
+            : textWidth('Respond · 8:88', 10);
+        final content =
+            math.max(name, subtitle) +
+            29 +
+            6 +
+            10 +
+            2 +
+            scaler.scale(20) * 1.4 +
+            textWidth(' /15', 10);
+        return content.ceilToDouble().clamp(
+          124.0 * scaler.scale(12) / 12,
+          260.0 * scaler.scale(12) / 12,
+        );
+      }
+
       final tiles = <Widget>[
         for (final i in [
           viewerSeat,
@@ -263,7 +306,7 @@ extension _MatchPlayerControls on _MatchViewState {
                   onTap: i == viewerSeat ? _openPlayerOptions : null,
                   child: Container(
                     key: ValueKey('player-tile-$i'),
-                    width: width,
+                    width: size.width >= 900 ? desktopWidth(i) : width,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
@@ -331,7 +374,8 @@ extension _MatchPlayerControls on _MatchViewState {
                                   ),
                                   if (i == s.actingSeat &&
                                       winner == null &&
-                                      (portrait || width < 180))
+                                      (portrait ||
+                                          (size.width < 900 && width < 180)))
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
@@ -545,13 +589,14 @@ extension _MatchPlayerControls on _MatchViewState {
                   ),
                 ),
                 if (choice != _Move.inspect && phaseAllowsChoice)
-                  IconButton(
-                    tooltip: 'Cancel selection',
-                    onPressed: () => _updateView(() {
-                      choice = _Move.inspect;
-                      selectedGuard = null;
-                    }),
-                    icon: const Icon(Icons.close),
+                  Semantics(
+                    identifier: 'cancel-action-selection',
+                    child: IconButton(
+                      tooltip: 'Cancel selection',
+                      key: const ValueKey('cancel-action-selection'),
+                      onPressed: _cancelActionSelection,
+                      icon: const Icon(Icons.close),
+                    ),
                   ),
               ],
             ),
