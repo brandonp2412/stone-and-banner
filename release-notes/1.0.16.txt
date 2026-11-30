@@ -1,0 +1,6 @@
+- Smoother board entrance, dice rolls, resource gains and skipped bot turns.
+- Bot trade responses remain visible before resolving.
+- New high-resolution emote artwork.
+- Rare offensive cards with protections and counterplay.
+- Improved desktop player and raid layout, and easier action cancellation.
+- Raids prioritize the leading eligible player.
