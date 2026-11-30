@@ -16,6 +16,7 @@ void main() {
         tester,
       ) async {
         await portraitSetup(tester);
+        await tester.runAsync(loadTabletopArt);
         tester.view.physicalSize = size;
         final state = tableWithSupplies();
         final colors = <Color>{};

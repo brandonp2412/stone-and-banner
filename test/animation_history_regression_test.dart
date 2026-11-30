@@ -40,6 +40,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
+    await tester.runAsync(loadTabletopArt);
     var state = tableWithSupplies().copyWith(
       active: 1,
       phase: MatchPhase.invasion,
@@ -86,6 +87,7 @@ void main() {
     'skip suppresses bot dice and preserves human dice across handoff',
     (tester) async {
       await setup(tester);
+      await tester.runAsync(loadTabletopArt);
       var state = tableWithSupplies().copyWith(
         active: 1,
         phase: MatchPhase.roll,
@@ -158,6 +160,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
+    await tester.runAsync(loadTabletopArt);
     var state = finishedFor(0).copyWith(phase: MatchPhase.actions);
     late StateSetter refresh;
     await tester.pumpWidget(
@@ -197,6 +200,7 @@ void main() {
     tester,
   ) async {
     await setup(tester);
+    await tester.runAsync(loadTabletopArt);
     final prefs = await SharedPreferences.getInstance();
     final completed = List.generate(12, (i) => i + 1)
         .map((seed) => BalanceSimulation.run(seed: seed, maxRounds: 100))
@@ -230,6 +234,7 @@ void main() {
 
   testWidgets('legacy archive perspective displays defeat', (tester) async {
     await setup(tester);
+    await tester.runAsync(loadTabletopArt);
     await tester.pumpWidget(
       MaterialApp(
         theme: ThemeData(brightness: Brightness.dark, fontFamily: 'NotoSans'),
