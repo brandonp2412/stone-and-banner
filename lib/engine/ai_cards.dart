@@ -1,5 +1,6 @@
 import 'ai.dart';
 import 'board.dart';
+import 'bot_personality.dart';
 import 'cards.dart';
 import 'game.dart';
 import 'match.dart';
@@ -106,6 +107,7 @@ abstract final class AiCardStrategy {
     AiTurnView view, {
     Map<Resource, int>? goal,
     bool cautious = false,
+    BotTemperament? personality,
   }) {
     if (view.phase != MatchPhase.actions) return null;
     final offers =
@@ -129,7 +131,8 @@ abstract final class AiCardStrategy {
       final surplus =
           offer.gives.values.fold<int>(0, (a, b) => a + b) -
           offer.wants.values.fold<int>(0, (a, b) => a + b);
-      if (gain > 0.5 || surplus >= 2) {
+      if (gain > (personality?.tradeMinimum ?? .5) ||
+          (surplus >= 2 && (personality == null || gain >= 0))) {
         profitable.add((acceptance.first, gain + surplus * 0.25));
       }
     }
@@ -255,23 +258,45 @@ abstract final class AiCardStrategy {
     }
   }
 
-  static MatchEvent? playCard(AiTurnView view, {Map<Resource, int>? goal}) {
+  static MatchEvent? playCard(
+    AiTurnView view, {
+    Map<Resource, int>? goal,
+    BotTemperament? personality,
+  }) {
     if (view.phase != MatchPhase.actions || view.actionsSinceRoll >= 7) {
       return null;
     }
     final plays = view.legalActions.whereType<PlayStrategyCard>().toList();
+    double value(PlayStrategyCard play) {
+      final base = _cardValue(view, play, goal);
+      final power = view.ownCards[play.handIndex].definition.power;
+      if (personality == null || base <= 0) return base;
+      return base *
+          (switch (power) {
+            CardPower.sabotageRoad ||
+            CardPower.razeVillage ||
+            CardPower.siege ||
+            CardPower.annex ||
+            CardPower.exhaust ||
+            CardPower.massRaid ||
+            CardPower.massExhaust ||
+            CardPower.moveBandit => personality.offensiveCardWeight,
+            CardPower.freeFort ||
+            CardPower.activate ||
+            CardPower.promote => personality.defence,
+            CardPower.freeRoad => personality.expansion,
+            _ => 1.0,
+          });
+    }
+
     plays.sort((a, b) {
-      final score = _cardValue(
-        view,
-        b,
-        goal,
-      ).compareTo(_cardValue(view, a, goal));
+      final score = value(b).compareTo(value(a));
       if (score != 0) return score;
       final hand = a.handIndex.compareTo(b.handIndex);
       if (hand != 0) return hand;
       return a.toJson().toString().compareTo(b.toJson().toString());
     });
-    if (plays.isNotEmpty && _cardValue(view, plays.first, goal) > 1.5) {
+    if (plays.isNotEmpty && value(plays.first) > 1.5) {
       return plays.first;
     }
     // At the hand limit, free a slot for the next deterministic event draw.
@@ -339,6 +364,7 @@ abstract final class AiCardStrategy {
     Map<Resource, int>? goal,
     bool cautious = false,
     List<ProposeTrade> excluded = const [],
+    BotTemperament? personality,
   }) {
     final plan = goal ?? _goal(view);
     bool same(Map<Resource, int> a, Map<Resource, int> b) =>
@@ -355,7 +381,9 @@ abstract final class AiCardStrategy {
               offer.gives.keys.any((g) => (view.publicGoals[seat][g] ?? 0) > 0),
         );
     if (view.phase != MatchPhase.actions ||
-        !view.triesPlayerTrade ||
+        !(personality == null
+            ? view.triesPlayerTrade
+            : view.triesPersonalityTrade(personality)) ||
         view.actionsSinceRoll > 3 ||
         view.publicOffers.any((o) => o.proposer == view.seat)) {
       return null;

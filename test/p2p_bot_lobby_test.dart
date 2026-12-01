@@ -2,24 +2,50 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/bot_emotes.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/network/p2p_room.dart';
 
 void main() {
-  test('host broadcasts a single bot reaction to a human emote', () async {
+  test('host publishes only the seeded bot reply, if any', () async {
     final room = P2pRoom();
     addTearDown(room.dispose);
-    room.host('Host', 3, 42);
+    final seed = Iterable<int>.generate(
+      100,
+    ).firstWhere((seed) => BotEmotes.reply(seed, {1, 2}, 0, '😤', 1) != null);
+    room.host('Host', 3, seed);
     room.setBotCount(2);
     room.start();
     final serial = room.emoteSerial;
+    final reply = BotEmotes.reply(
+      room.authoritativeStateForTest!.board.seed,
+      room.botSeats,
+      0,
+      '😤',
+      serial + 1,
+    )!;
     room.sendEmote('😤');
     expect(room.emoteSeat, 0);
     expect(room.emoteSerial, serial + 1);
-    await Future<void>.delayed(const Duration(milliseconds: 1550));
-    expect(room.botSeats, contains(room.emoteSeat));
-    expect(room.emote, '😏');
+    await Future<void>.delayed(reply.delay + const Duration(milliseconds: 100));
+    expect(room.emoteSeat, reply.seat);
+    expect(room.emote, reply.emoji);
     expect(room.emoteSerial, serial + 2);
+  });
+
+  test('host leaves an emote unanswered when seeded bots abstain', () async {
+    final room = P2pRoom();
+    addTearDown(room.dispose);
+    final seed = Iterable<int>.generate(
+      100,
+    ).firstWhere((seed) => BotEmotes.reply(seed, {1, 2}, 0, '👋', 1) == null);
+    room.host('Host', 3, seed);
+    room.setBotCount(2);
+    room.start();
+    room.sendEmote('👋');
+    await Future<void>.delayed(const Duration(seconds: 4));
+    expect(room.emoteSerial, 1);
+    expect(room.emoteSeat, 0);
   });
 
   test('P2P recovers the checkpoint and waits for disconnected humans', () {

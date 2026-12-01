@@ -1,0 +1,4 @@
+- Bots now have distinct playstyles and more natural reactions.
+- Displaced Guards can retreat through friendly settlements.
+- Terrain artwork preserves its proportions on landscape screens.
+- Friend presence reconnects faster and refreshes more reliably.

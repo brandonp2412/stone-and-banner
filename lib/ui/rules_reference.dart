@@ -283,9 +283,9 @@ final List<RuleSection> rulesReference = [
             '${_cost(MatchEngine.promotionCost(GuardRank.sentinel))}, or a '
             'Warden to Champion for '
             '${_cost(MatchEngine.promotionCost(GuardRank.warden))}. An active '
-            'Guard can instead move one junction along your Road. It can '
-            'displace a weaker rival Guard, which retreats along one of '
-            'its Roads and becomes inactive. If it has nowhere to retreat, '
+            'Guard can instead move along connected owned Roads, crossing its own structures. It can '
+            'displace a weaker rival Guard, which retreats to the nearest empty '
+            'junction along its own Roads and becomes inactive. If it has nowhere to retreat, '
             'it is removed. A Guard can move or promote once per turn.',
       ),
     ],

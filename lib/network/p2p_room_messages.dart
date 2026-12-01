@@ -351,6 +351,16 @@ extension _P2pRoomMessages on P2pRoom {
   }
 
   void _broadcast() {
+    final before = _lastEmoteState;
+    final after = _room!.state;
+    _lastEmoteState = after;
+    if (before != null &&
+        after != null &&
+        before.seed == after.seed &&
+        generation == _room!.generation &&
+        !_fastForwardingBots) {
+      _scheduleBotEmote(BotEmotes.action(before, after, botSeats));
+    }
     _saveCheckpoint();
     _refreshHost();
     _schedule();

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -9,7 +8,7 @@ import '../engine/board.dart';
 import 'labels.dart';
 import '../engine/match.dart';
 import '../engine/cards.dart';
-import '../engine/trade_sentiment.dart';
+import '../engine/bot_emotes.dart';
 import 'trade_feedback.dart';
 import 'emote_icon.dart';
 
@@ -29,6 +28,7 @@ class MatchActivity extends StatefulWidget {
     this.emote,
     this.emoteSerial = 0,
     this.emoteSeat,
+    this.networkEmotes = false,
   });
 
   final MatchState state;
@@ -39,6 +39,7 @@ class MatchActivity extends StatefulWidget {
   final String? emote;
   final int emoteSerial;
   final int? emoteSeat;
+  final bool networkEmotes;
 
   @override
   State<MatchActivity> createState() => _MatchActivityState();
@@ -53,21 +54,27 @@ class _ActivityCue {
     required this.color,
     required this.seat,
     this.isEmote = false,
-    this.cheeky = false,
   });
 
   final int index, seat;
   final bool isEmote;
   final String emoji, title, detail;
   final Color color;
-  final bool cheeky;
 }
 
 class _MatchActivityState extends State<MatchActivity> {
   _ActivityCue? _cue;
   Timer? _dismiss;
   Timer? _reply;
-  final _random = math.Random();
+  void _scheduleBotEmote(BotEmote? reaction, {bool replace = false}) {
+    if (replace) _reply?.cancel();
+    if (reaction == null || (_reply?.isActive ?? false)) return;
+    _reply = Timer(reaction.delay, () {
+      if (mounted && widget.showEmotes && !widget.fastForwardingBots) {
+        _showEmote(reaction.emoji, reaction.seat);
+      }
+    });
+  }
 
   void _showEmote(String emoji, int seat) {
     if (widget.targetSeat != null && widget.targetSeat != seat) return;
@@ -96,22 +103,19 @@ class _MatchActivityState extends State<MatchActivity> {
         widget.emote != null) {
       _reply?.cancel();
       _showEmote(widget.emote!, widget.emoteSeat ?? widget.viewerSeat);
-      // Bot replies are cosmetic and only belong to local reactions.
-      final replies = widget.emoteSeat != null || widget.targetSeat != null
-          ? <int>[]
-          : widget.computerSeats
-                .where(
-                  (seat) =>
-                      seat != widget.viewerSeat && _random.nextDouble() < .35,
-                )
-                .toList();
-      if (replies.isNotEmpty) {
-        final seat = replies[_random.nextInt(replies.length)];
-        _reply = Timer(const Duration(milliseconds: 1400), () {
-          if (mounted) {
-            _showEmote(widget.emote == '😤' ? '😏' : widget.emote!, seat);
-          }
-        });
+      if (!widget.networkEmotes &&
+          widget.emoteSeat == null &&
+          widget.targetSeat == null) {
+        _scheduleBotEmote(
+          BotEmotes.reply(
+            widget.state.board.seed,
+            widget.computerSeats,
+            widget.viewerSeat,
+            widget.emote!,
+            widget.emoteSerial,
+          ),
+          replace: true,
+        );
       }
     }
     if (widget.fastForwardingBots && _cue?.isEmote == false) {
@@ -149,11 +153,17 @@ class _MatchActivityState extends State<MatchActivity> {
         !humanTradeResponse) {
       return;
     }
-    final cue =
-        _counterReaction(oldWidget.state, state, event) ??
-        _tradeDeclineReaction(oldWidget.state, state, event) ??
-        _cutOffReaction(oldWidget.state, state, event, actor) ??
-        _describe(state, event, actor, oldWidget.state);
+    if (!widget.networkEmotes &&
+        widget.showEmotes &&
+        widget.targetSeat == null) {
+      final reaction = BotEmotes.action(
+        oldWidget.state,
+        state,
+        widget.computerSeats,
+      );
+      _scheduleBotEmote(reaction);
+    }
+    final cue = _describe(state, event, actor, oldWidget.state);
     if (cue == null ||
         (widget.targetSeat != null && cue.seat != widget.targetSeat)) {
       return;
@@ -171,132 +181,6 @@ class _MatchActivityState extends State<MatchActivity> {
       () {
         if (mounted) setState(() => _cue = null);
       },
-    );
-  }
-
-  _ActivityCue? _counterReaction(
-    MatchState before,
-    MatchState after,
-    MatchEvent event,
-  ) {
-    if (event is! RespondTactical ||
-        widget.computerSeats.contains(event.player)) {
-      return null;
-    }
-    final window = before.tactical;
-    if (window == null ||
-        window.id != event.windowId ||
-        window.responder != event.player ||
-        after.tactical != null ||
-        !widget.computerSeats.contains(window.actor)) {
-      return null;
-    }
-    final detail = switch ((window.kind, event.choice)) {
-      (TacticalKind.bandit, TacticalChoice.intercept) =>
-        'Their theft was stopped by an active Guard.',
-      (TacticalKind.governance, TacticalChoice.counter) =>
-        'Their strategy card was countered.',
-      _ => null,
-    };
-    if (detail == null) return null;
-    return _ActivityCue(
-      index: after.events.length,
-      emoji: '😤',
-      seat: window.actor,
-      title: '${after.players[window.actor].id}: Foiled again!',
-      detail: detail,
-      color: const Color(0xffffa28e),
-    );
-  }
-
-  _ActivityCue? _tradeDeclineReaction(
-    MatchState before,
-    MatchState after,
-    MatchEvent event,
-  ) {
-    if (event is! RespondTrade ||
-        event.accept ||
-        event.player != widget.viewerSeat ||
-        widget.computerSeats.contains(event.player) ||
-        !TradeSentiment.angryAtDecline(after, after.events.length - 1)) {
-      return null;
-    }
-    final offer = before.offers
-        .where(
-          (offer) =>
-              offer.canRespond(event.player) &&
-              (event.offerId == null || event.offerId == offer.id),
-        )
-        .firstOrNull;
-    if (offer == null || !widget.computerSeats.contains(offer.proposer)) {
-      return null;
-    }
-    return _ActivityCue(
-      index: after.events.length,
-      emoji: '😤',
-      seat: offer.proposer,
-      title: '${after.players[offer.proposer].id}: Fine, keep your goods!',
-      detail: 'They’ll offer you fewer trades from now on.',
-      color: const Color(0xffffa28e),
-    );
-  }
-
-  _ActivityCue? _cutOffReaction(
-    MatchState before,
-    MatchState after,
-    MatchEvent event,
-    int actor,
-  ) {
-    final vertex = switch (event) {
-      PlaceVillage() => event.vertex,
-      RecruitGuard() => event.vertex,
-      MoveGuard() => event.to,
-      PlaceRoad() =>
-        [
-              before.topology.edges[event.edge].a,
-              before.topology.edges[event.edge].b,
-            ]
-            .where(
-              (v) => before.topology.vertices[v].edges.any(
-                (e) => before.roads[e] != null && before.roads[e] != actor,
-              ),
-            )
-            .firstOrNull,
-      _ => null,
-    };
-    if (vertex == null || before.sites.containsKey(vertex)) {
-      return null;
-    }
-    final junction = before.topology.vertices[vertex];
-    final cutOff = List.generate(before.players.length, (i) => i).where((seat) {
-      if (seat == actor) return false;
-      // Occupying a road endpoint denies expansion; a junction also splits
-      // the road even when a different route preserves its crown-road score.
-      return junction.edges.any((edge) => before.roads[edge] == seat);
-    }).toList()..sort();
-    if (cutOff.isEmpty) return null;
-    if (widget.computerSeats.contains(actor)) {
-      return _ActivityCue(
-        index: after.events.length,
-        emoji: '😏',
-        seat: actor,
-        title: '${after.players[actor].id}: Beat you to it!',
-        detail: 'That route is mine.',
-        color: const Color(0xffffd449),
-        cheeky: true,
-      );
-    }
-    cutOff.removeWhere((seat) => !widget.computerSeats.contains(seat));
-    if (cutOff.isEmpty) return null;
-    final names = cutOff.map((seat) => after.players[seat].id).join(' & ');
-    return _ActivityCue(
-      index: after.events.length,
-      emoji: '😤',
-      seat: cutOff.first,
-      title: '$names: Hey! You cut me off!',
-      detail:
-          'Your move blocks ${cutOff.length == 1 ? "their route" : "their routes"}',
-      color: const Color(0xffffa28e),
     );
   }
 
@@ -321,15 +205,13 @@ class _MatchActivityState extends State<MatchActivity> {
       String title,
       String detail, {
       Color color = gold,
-      bool cheeky = false,
     }) => _ActivityCue(
       index: index,
       seat: actor,
-      emoji: cheeky ? '😏' : emoji,
+      emoji: emoji,
       title: title,
       detail: detail,
       color: color,
-      cheeky: cheeky,
     );
 
     switch (event) {
@@ -461,11 +343,6 @@ class _MatchActivityState extends State<MatchActivity> {
           viewer: widget.viewerSeat,
         );
         if (message == null) return null;
-        final cheeky =
-            isAi &&
-            !event.accept &&
-            tradeProposerForEvent(state, event.offerId ?? -1) ==
-                widget.viewerSeat;
         final offer = proposalForResponse(state, event);
         final offeredByViewer =
             offer != null &&
@@ -480,7 +357,6 @@ class _MatchActivityState extends State<MatchActivity> {
               : 'Offer declined',
           message,
           color: event.accept ? teal : coral,
-          cheeky: cheeky,
         );
       case WithdrawTrade():
         return cue('📦', '$prefix withdraws an offer', '', color: violet);
@@ -523,7 +399,6 @@ class _MatchActivityState extends State<MatchActivity> {
                 : '$prefix plays ${card.name}',
             detail,
             color: violet,
-            cheeky: isAi && target == widget.viewerSeat,
           );
         }
         if (event.handIndex >= 0 &&
@@ -571,14 +446,11 @@ class _MatchActivityState extends State<MatchActivity> {
             color: gold,
           );
         }
-        final target = event.target;
-        final cheeky = isAi && target == widget.viewerSeat;
         return cue(
           '🃏',
-          cheeky ? '$player has a trick for you' : '$prefix plays a card',
-          cheeky ? 'An opponent makes a cheeky move' : 'A strategy unfolds',
+          '$prefix plays a card',
+          'A strategy unfolds',
           color: violet,
-          cheeky: cheeky,
         );
       case DiscardStrategyCard():
         return cue(
@@ -786,10 +658,8 @@ class _ActivityCard extends StatelessWidget {
             builder: (context, scale, child) =>
                 Transform.scale(scale: scale, child: child),
             child: GameEmoteIcon(
-              cue.cheeky ? '😈' : cue.emoji,
-              size: cue.cheeky
-                  ? (MediaQuery.sizeOf(context).width < 900 ? 26 : 38)
-                  : (MediaQuery.sizeOf(context).width < 900 ? 22 : 32),
+              cue.emoji,
+              size: MediaQuery.sizeOf(context).width < 900 ? 22 : 32,
             ),
           ),
           SizedBox(width: MediaQuery.sizeOf(context).width < 900 ? 6 : 12),
@@ -798,16 +668,6 @@ class _ActivityCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (cue.cheeky)
-                  Text(
-                    'CHEEKY MOVE',
-                    style: TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.5,
-                      color: gameColor(context, cue.color),
-                    ),
-                  ),
                 Text(
                   cue.title,
                   maxLines: 2,

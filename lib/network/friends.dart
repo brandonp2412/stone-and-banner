@@ -31,12 +31,16 @@ class FriendsController extends ChangeNotifier {
   FriendsController({
     this.networkEnabled = P2pSignalling.enabled,
     String? endpoint,
+    this.heartbeatInterval = const Duration(seconds: 25),
+    this.connectionTimeout = const Duration(seconds: 8),
+    this.reconnectDelay = const Duration(seconds: 3),
   }) : endpoint =
            endpoint ??
            P2pSignalling.endpoint.replaceFirst('/signal/', '/friends/');
 
   final bool networkEnabled;
   final String endpoint;
+  final Duration heartbeatInterval, connectionTimeout, reconnectDelay;
   // Keep these persisted keys across releases. The secret determines the
   // public ID stored by other players, so rotating it breaks their invitations.
   static const _identityKey = 'friends_identity_v2';
@@ -49,7 +53,8 @@ class FriendsController extends ChangeNotifier {
   Future<void>? _initializing;
   WebSocketChannel? _socket;
   StreamSubscription<dynamic>? _subscription;
-  Timer? _retry, _heartbeat, _presenceTimer;
+  Timer? _retry, _heartbeat, _presenceTimer, _authTimeout;
+  DateTime? _lastReply;
   final Map<String, FriendPresence> _presence = {};
   int _presenceViews = 0, _presenceGeneration = 0;
 
@@ -59,7 +64,7 @@ class FriendsController extends ChangeNotifier {
   void startPresence() {
     if (_closed || !networkEnabled || ++_presenceViews != 1) return;
     _presenceTimer = Timer.periodic(
-      const Duration(seconds: 30),
+      const Duration(seconds: 10),
       (_) => unawaited(_refreshPresence()),
     );
     unawaited(_refreshPresence());
@@ -212,7 +217,14 @@ class FriendsController extends ChangeNotifier {
   void setForeground(bool value) {
     _foreground = value;
     if (value) {
-      if (networkEnabled) unawaited(_connect());
+      if (networkEnabled) {
+        if (online) {
+          _socket?.sink.add('{"op":"ping"}');
+          unawaited(_refreshPresence());
+        } else {
+          unawaited(_connect());
+        }
+      }
     } else {
       _disconnect();
     }
@@ -221,6 +233,8 @@ class FriendsController extends ChangeNotifier {
   void _disconnect() {
     _retry?.cancel();
     _heartbeat?.cancel();
+    _authTimeout?.cancel();
+    _lastReply = null;
     _presenceGeneration++;
     _presence.clear();
     final socket = _socket;
@@ -238,7 +252,7 @@ class FriendsController extends ChangeNotifier {
     if (_socket != channel) return;
     _disconnect();
     if (!_closed && _foreground) {
-      _retry = Timer(const Duration(seconds: 15), () => unawaited(_connect()));
+      _retry = Timer(reconnectDelay, () => unawaited(_connect()));
     }
   }
 
@@ -262,9 +276,13 @@ class FriendsController extends ChangeNotifier {
           try {
             final message = jsonDecode(event);
             if (message['op'] == 'ready') {
+              _authTimeout?.cancel();
+              _lastReply = DateTime.now();
               online = true;
               notifyListeners();
               unawaited(_refreshPresence());
+            } else if (message['op'] == 'pong') {
+              _lastReply = DateTime.now();
             } else if (message['op'] == 'invite' &&
                 validFriendId(message['from']) &&
                 message['name'] is String &&
@@ -297,23 +315,37 @@ class FriendsController extends ChangeNotifier {
         onError: (Object _) => _lost(channel!),
         onDone: () => _lost(channel!),
       );
-      await channel.ready.timeout(const Duration(seconds: 8));
+      await channel.ready.timeout(connectionTimeout);
       if (_socket != channel || _closed) return;
+      _authTimeout = Timer(connectionTimeout, () {
+        if (_socket == channel && !online) _lost(channel!);
+      });
       channel.sink.add(jsonEncode({'op': 'auth', 'secret': _secret}));
-      _heartbeat = Timer.periodic(const Duration(seconds: 60), (_) {
-        if (_socket == channel) channel!.sink.add('{"op":"ping"}');
+      _heartbeat = Timer.periodic(heartbeatInterval, (_) {
+        if (_socket != channel) return;
+        final reply = _lastReply;
+        if (reply != null &&
+            DateTime.now().difference(reply) >= heartbeatInterval * 2) {
+          _lost(channel!);
+          return;
+        }
+        channel!.sink.add('{"op":"ping"}');
       });
     } on Object {
       if (channel != null) {
         _lost(channel);
       } else if (!_closed && _foreground) {
-        _retry = Timer(
-          const Duration(seconds: 15),
-          () => unawaited(_connect()),
-        );
+        _retry = Timer(reconnectDelay, () => unawaited(_connect()));
       }
     } finally {
       _connecting = false;
+      // A quick pause/resume can occur while the old socket is connecting.
+      if (!_closed &&
+          _foreground &&
+          _socket == null &&
+          !(_retry?.isActive ?? false)) {
+        _retry = Timer(reconnectDelay, () => unawaited(_connect()));
+      }
     }
   }
 

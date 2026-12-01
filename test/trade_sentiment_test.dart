@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/ai.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/bot_emotes.dart';
+import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:stone_and_banner/engine/trade_sentiment.dart';
 import 'package:stone_and_banner/ui/match_activity.dart';
 
@@ -88,12 +90,16 @@ void main() {
     );
     await tester.pumpWidget(app(before));
     await tester.pumpWidget(app(after));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.bySemanticsLabel('Angry face'), findsOneWidget);
+    final reaction = BotEmotes.action(before, after, {1})!;
+    await tester.pump(reaction.delay);
+    await tester.pump(const Duration(milliseconds: 400));
     expect(
-      find.text('They’ll offer you fewer trades from now on.'),
+      find.byWidgetPredicate(
+        (w) => w is GameEmoteIcon && w.emoji == reaction.emoji,
+      ),
       findsOneWidget,
     );
+    expect(find.text('Ben'), findsOneWidget);
     // The same history used by the reaction removes offers on unwilling rounds.
     final blocked = Iterable.generate(
       100,

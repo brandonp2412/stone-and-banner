@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'ai.dart';
 import 'ai_cards.dart';
 import 'board.dart';
+import 'bot_personality.dart';
 import 'game.dart';
 import 'match.dart';
 
@@ -72,6 +73,8 @@ class HeuristicAi {
   final BotDifficulty difficulty;
 
   final StrategyDeck track;
+  BotTemperament personality(MatchState state, [int? seat]) =>
+      BotTemperament.seeded(state.board.seed, seat ?? state.active);
 
   static const _pips = <int, int>{
     2: 1,
@@ -155,10 +158,6 @@ class HeuristicAi {
     return sorted[math.min(rank, sorted.length - 1)];
   }
 
-  // Stable variety keeps replays deterministic while varying aggressive turns.
-  bool _aggressive(MatchState state) =>
-      (state.seed + state.turnSerial * 17 + state.active * 31) % 100 < 40;
-
   double _blockingValue(MatchState state, int vertex) {
     final junction = state.topology.vertices[vertex];
     var value = 0.0;
@@ -177,7 +176,7 @@ class HeuristicAi {
         .where((e) => state.roads[e] == state.active)
         .length;
     // Guard contested junctions without occupying our best village sites.
-    return _blockingValue(state, vertex) * 2 +
+    return _blockingValue(state, vertex) * (1 + personality(state).rivalry) +
         ownRoads * 1.5 -
         (_open(state, vertex) ? siteValue(state, vertex) * .8 : 0);
   }
@@ -209,11 +208,10 @@ class HeuristicAi {
       }
     }
     return best +
-        (_aggressive(state)
-            ? endpoints
-                  .map((v) => _blockingValue(state, v))
-                  .fold<double>(0, math.max)
-            : 0);
+        personality(state).rivalry *
+            endpoints
+                .map((v) => _blockingValue(state, v))
+                .fold<double>(0, math.max);
   }
 
   Map<Resource, int> _goal(MatchState state) {
@@ -338,6 +336,7 @@ class HeuristicAi {
       view,
       goal: hard ? _hardGoal(responding) : null,
       cautious: hard,
+      personality: view.personality,
     );
     return answer is RespondTrade
         ? answer
@@ -408,7 +407,10 @@ class HeuristicAi {
       final quality = reachable
           .map((v) => siteValue(state, v.id))
           .reduce(math.max);
-      goals.add((MatchEngine.villageCost, 7 + quality * .35));
+      goals.add((
+        MatchEngine.villageCost,
+        7 + quality * .35 + (personality(state).expansion - 1) * 4,
+      ));
     }
     for (final site in own) {
       final quality = siteValue(state, site.key);
@@ -523,6 +525,7 @@ class HeuristicAi {
       view,
       goal: goal,
       cautious: hard,
+      personality: view.personality,
     );
     if (answer != null) return answer;
 
@@ -547,11 +550,13 @@ class HeuristicAi {
     // Earlier defence is worthwhile if it does not delay a scoring build.
     // Near the raid, protect the board even when construction is possible.
     final urgent = roundsUntilRaid <= 2;
+    final earlyDefence =
+        personality(state) == BotTemperament.reserved && roundsUntilRaid <= 3;
     final canBuild = legal.villages.isNotEmpty || legal.upgrades.isNotEmpty;
     if (defend &&
         needDefence &&
         view.actionsSinceRoll < 6 &&
-        (!hard || urgent || !canBuild)) {
+        (!hard || urgent || earlyDefence || !canBuild)) {
       if (legal.activates.isNotEmpty) {
         return _best<ActivateGuard>(
           legal.activates,
@@ -601,7 +606,9 @@ class HeuristicAi {
         (e) => _guardValue(state, e.to) - _guardValue(state, e.from),
         (e) => e.to,
       );
-      if (_guardValue(state, move.to) > _guardValue(state, move.from) + 2) {
+      if (_guardValue(state, move.to) >
+          _guardValue(state, move.from) +
+              (personality(state) == BotTemperament.competitive ? 1 : 2)) {
         return move;
       }
     }
@@ -623,7 +630,7 @@ class HeuristicAi {
         legal.villages,
         (e) =>
             siteValue(state, e.vertex) +
-            (_aggressive(state) ? _blockingValue(state, e.vertex) : 0),
+            personality(state).rivalry * _blockingValue(state, e.vertex),
         (e) => e.vertex,
       );
     }
@@ -641,6 +648,7 @@ class HeuristicAi {
       constructionGoal: goal,
       deferDefence: hard,
       deferExchange: hard,
+      personality: view.personality,
     );
     if (advanced != null) return advanced;
 
@@ -648,13 +656,20 @@ class HeuristicAi {
     final hasTown = state.sites.values.any(
       (s) => s.owner == state.active && s.structure != Structure.village,
     );
-    if (hasTown && state.current.level(track) < 2) {
+    final preferredTrack = track == StrategyDeck.commerce
+        ? view.personality.preferredTrack
+        : track;
+    if (hasTown && state.current.level(preferredTrack) < 2) {
       for (final development in legal.developments) {
-        if (development.track == track) return development;
+        if (development.track == preferredTrack) return development;
       }
     }
 
-    final card = AiCardStrategy.playCard(view, goal: goal);
+    final card = AiCardStrategy.playCard(
+      view,
+      goal: goal,
+      personality: view.personality,
+    );
     if (card != null) return card;
 
     final trade = hard
@@ -673,16 +688,26 @@ class HeuristicAi {
         legal.roads.isNotEmpty &&
         state.roads.values.where((p) => p == state.active).length <
             (hard ? MatchEngine.roadLimit : 12)) {
-      final road = _best<PlaceRoad>(
-        legal.roads,
-        (e) => hard ? _hardRoadValue(state, e.edge) : _roadValue(state, e.edge),
-        (e) => e.edge,
-      );
-      if ((hard
-              ? _hardRoadValue(state, road.edge)
-              : _roadValue(state, road.edge)) >=
-          3) {
-        return road;
+      final candidates = hard
+          ? legal.roads
+                .where((e) => _hardRoadValue(state, e.edge) >= 3)
+                .toList()
+          : legal.roads;
+      if (candidates.isNotEmpty) {
+        final road = _best<PlaceRoad>(
+          candidates,
+          (e) => hard
+              ? _hardRoadValue(state, e.edge) +
+                    view.personality.rivalry *
+                        math.max(
+                          _blockingValue(state, state.topology.edges[e.edge].a),
+                          _blockingValue(state, state.topology.edges[e.edge].b),
+                        ) *
+                        .5
+              : _roadValue(state, e.edge),
+          (e) => e.edge,
+        );
+        if (hard || _roadValue(state, road.edge) >= 3) return road;
       }
     }
 
@@ -691,6 +716,7 @@ class HeuristicAi {
       goal: goal,
       cautious: hard,
       excluded: hard ? _recentRejectedOffers(state) : const [],
+      personality: view.personality,
     );
     if (proposal != null) return proposal;
     return const EndTurn();

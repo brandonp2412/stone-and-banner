@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/advanced.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/bot_emotes.dart';
 import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
@@ -76,20 +77,22 @@ void main() {
             onEvent: (_) {},
           ),
         );
+        final reaction = BotEmotes.action(open, blocked, {0, 2})!;
         final angry = find.byWidgetPredicate(
-          (w) => w is GameEmoteIcon && w.emoji == '😤',
+          (w) => w is GameEmoteIcon && w.emoji == reaction.emoji,
         );
         final destination = find.byKey(ValueKey('top-reaction-toast'));
         await tester.pumpWidget(app(open, {0, 2}));
         await tester.pumpWidget(app(blocked, {0, 2}));
-        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(milliseconds: 400));
         expect(
           find.descendant(of: destination, matching: angry),
           findsOneWidget,
         );
         expect(angry, findsOneWidget);
         if (size.width >= 900) {
-          expect(find.text('Ada: Foiled again!'), findsOneWidget);
+          expect(find.text('Ada: Foiled again!'), findsNothing);
         }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -99,7 +102,8 @@ void main() {
           RespondTactical(open.tactical!.id, 1, TacticalChoice.pass),
         );
         await tester.pumpWidget(app(passed, {0, 2}));
-        await tester.pump(const Duration(milliseconds: 650));
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(const Duration(milliseconds: 400));
         expect(angry, findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
         for (final bots in [
@@ -108,7 +112,8 @@ void main() {
         ]) {
           await tester.pumpWidget(app(open, bots));
           await tester.pumpWidget(app(blocked, bots));
-          await tester.pump(const Duration(milliseconds: 650));
+          await tester.pump(const Duration(seconds: 2));
+          await tester.pump(const Duration(milliseconds: 400));
           expect(angry, findsNothing);
           await tester.pumpWidget(const SizedBox.shrink());
         }

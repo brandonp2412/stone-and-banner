@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'advanced.dart';
 import 'ai_cards.dart';
 import 'board.dart';
+import 'bot_personality.dart';
 import 'cards.dart';
 import 'game.dart';
 import 'match.dart';
@@ -15,6 +16,7 @@ import 'trade_sentiment.dart';
 class AiTurnView {
   AiTurnView._(
     this._seed, {
+    required this.boardSeed,
     required this.seat,
     required this.phase,
     required this.activeSeat,
@@ -45,6 +47,15 @@ class AiTurnView {
   final List<TradeProposal> publicOffers;
   final List<MatchEvent> legalActions;
   final int _seed;
+  final int boardSeed;
+  BotTemperament get personality => BotTemperament.seeded(boardSeed, seat);
+
+  bool triesPersonalityTrade(BotTemperament temperament) =>
+      AiActionAdapter._mix(
+            boardSeed ^ (round * 0x85ebca6b) ^ ((seat + 1) * 0x9e3779b9),
+          ) %
+          100 <
+      temperament.tradeChance;
   final AiStrategySignals strategy;
 
   /// Stable for the whole turn, so taking actions cannot reroll an offer.
@@ -215,6 +226,7 @@ abstract final class AiActionAdapter {
     final player = state.players[seat];
     return AiTurnView._(
       state.seed,
+      boardSeed: state.board.seed,
       seat: seat,
       phase: state.phase,
       activeSeat: state.active,
@@ -375,6 +387,7 @@ abstract final class AiActionAdapter {
     Map<Resource, int>? constructionGoal,
     bool deferDefence = false,
     bool deferExchange = false,
+    BotTemperament? personality,
   }) {
     final s = view.strategy;
     final actions = view.legalActions;
@@ -446,7 +459,7 @@ abstract final class AiActionAdapter {
     }
 
     final development = actions.whereType<DevelopTown>().toList();
-    double developValue(DevelopTown a) {
+    double baseDevelopValue(DevelopTown a) {
       final level = s.levels[a.track] ?? 0;
       final production = s.productionPips[a.track] ?? 0;
       if (level == 0) {
@@ -486,6 +499,10 @@ abstract final class AiActionAdapter {
       }
       return production > 0 ? 6 + production * 0.4 : 1;
     }
+
+    double developValue(DevelopTown a) =>
+        baseDevelopValue(a) +
+        (a.track == personality?.preferredTrack ? 2.0 : 0.0);
 
     if (development.isNotEmpty) {
       development.sort((a, b) {

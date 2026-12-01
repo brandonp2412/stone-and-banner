@@ -222,23 +222,33 @@ MatchState _apply(
     final guards = Map<int, GuardPiece>.of(s.guards)..remove(event.from);
     final displaced = guards.remove(event.to);
     if (displaced != null) {
-      final choices =
-          s.topology.vertices[event.to].edges
-              .where((e) => s.roads[e] == displaced.owner)
-              .map((e) {
-                final side = s.topology.edges[e];
-                return side.a == event.to ? side.b : side.a;
-              })
-              .where(
-                (v) =>
-                    !guards.containsKey(v) &&
-                    v != event.from &&
-                    !s.sites.containsKey(v),
-              )
-              .toList()
-            ..sort();
-      if (choices.isNotEmpty) {
-        guards[choices.first] = displaced.copyWith(active: false);
+      // Search the defender's road network, nearest junction first.
+      // Friendly structures are passable but cannot hold a Guard.
+      final visited = <int>{event.to, event.from};
+      var frontier = [event.to];
+      while (frontier.isNotEmpty) {
+        final nextFrontier = <int>[];
+        final choices = <int>[];
+        for (final vertex in frontier) {
+          for (final id in s.topology.vertices[vertex].edges) {
+            if (s.roads[id] != displaced.owner) continue;
+            final edge = s.topology.edges[id];
+            final next = edge.a == vertex ? edge.b : edge.a;
+            if (!visited.add(next) || guards.containsKey(next)) continue;
+            final site = s.sites[next];
+            if (site == null) {
+              choices.add(next);
+            } else if (site.owner == displaced.owner) {
+              nextFrontier.add(next);
+            }
+          }
+        }
+        if (choices.isNotEmpty) {
+          choices.sort();
+          guards[choices.first] = displaced.copyWith(active: false);
+          break;
+        }
+        frontier = nextFrontier;
       }
     }
     guards[event.to] = moving.copyWith(actedTurn: s.turnSerial);

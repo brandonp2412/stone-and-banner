@@ -10,6 +10,7 @@ import '../engine/heuristic_ai.dart';
 
 import '../engine/match.dart';
 import '../engine/emotes.dart';
+import '../engine/bot_emotes.dart';
 import 'p2p_links.dart';
 import 'friends.dart';
 import 'p2p_signalling.dart';
@@ -363,6 +364,7 @@ class P2pRoom extends ChangeNotifier {
 
   // Ephemeral reactions: never affect turn order, dice, resource accounting or replay.
   Timer? _botEmoteReply;
+  MatchState? _lastEmoteState;
   int emoteSerial = 0;
   String? emote;
   int? emoteSeat;
@@ -394,23 +396,33 @@ class P2pRoom extends ChangeNotifier {
       }
     }
     notifyListeners();
-    // The host chooses one cosmetic reply and broadcasts it to every peer.
-    if (isHost && !botSeats.contains(player)) {
-      _botEmoteReply?.cancel();
-      final candidates = botSeats.toList()..sort();
-      if (candidates.isNotEmpty) {
-        final bot = candidates[Random().nextInt(candidates.length)];
-        final generation = _room?.generation;
-        _botEmoteReply = Timer(const Duration(milliseconds: 1400), () {
-          if (!_disposed &&
-              started &&
-              _room?.generation == generation &&
-              botSeats.contains(bot)) {
-            _publishEmote(bot, emoji == '😤' ? '😏' : emoji);
-          }
-        });
-      }
+    if (isHost && !botSeats.contains(player) && game != null) {
+      _scheduleBotEmote(
+        BotEmotes.reply(
+          _room!.state!.board.seed,
+          botSeats,
+          player,
+          emoji,
+          emoteSerial,
+        ),
+        replace: true,
+      );
     }
+  }
+
+  void _scheduleBotEmote(BotEmote? reaction, {bool replace = false}) {
+    if (replace) _botEmoteReply?.cancel();
+    if (reaction == null || (_botEmoteReply?.isActive ?? false)) return;
+    final generation = _room?.generation;
+    _botEmoteReply = Timer(reaction.delay, () {
+      if (!_disposed &&
+          started &&
+          _room?.generation == generation &&
+          botSeats.contains(reaction.seat) &&
+          !_fastForwardingBots) {
+        _publishEmote(reaction.seat, reaction.emoji);
+      }
+    });
   }
 
   void host(String name, int seats, int seed) {

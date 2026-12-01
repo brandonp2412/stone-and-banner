@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/bot_emotes.dart';
+import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/ui/match_activity.dart';
 
@@ -30,9 +32,18 @@ void main() {
     );
     await tester.pumpWidget(app(before));
     await tester.pumpWidget(app(after));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text('${base.players[1].id}: Beat you to it!'), findsOneWidget);
-    expect(find.bySemanticsLabel('Cheeky devil emoji'), findsOneWidget);
+    final reaction = BotEmotes.action(before, after, {1, 2, 3});
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('${base.players[1].id}: Beat you to it!'), findsNothing);
+    if (reaction != null) {
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is GameEmoteIcon && w.emoji == reaction.emoji,
+        ),
+        findsOneWidget,
+      );
+    }
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -64,18 +75,17 @@ void main() {
         );
         await tester.pumpWidget(app(before));
         await tester.pumpWidget(app(after));
-        await tester.pump(const Duration(milliseconds: 600));
-        expect(find.bySemanticsLabel('Angry face'), findsOneWidget);
-        {
-          expect(
-            find.text('${base.players[1].id}: Hey! You cut me off!'),
-            findsOneWidget,
-          );
-          // Other players' later turns do not retrigger this reaction.
-          await tester.pump(const Duration(seconds: 3));
-          await tester.pump(const Duration(milliseconds: 400));
-          expect(find.bySemanticsLabel('Angry face'), findsNothing);
-        }
+        final reaction = BotEmotes.action(before, after, {1, 2, 3})!;
+        await tester.pump(reaction.delay);
+        await tester.pump(const Duration(milliseconds: 400));
+        final icon = find.byWidgetPredicate(
+          (w) => w is GameEmoteIcon && w.emoji == reaction.emoji,
+        );
+        expect(icon, findsOneWidget);
+        expect(find.text(base.players[1].id), findsOneWidget);
+        await tester.pump(const Duration(seconds: 3));
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(icon, findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );

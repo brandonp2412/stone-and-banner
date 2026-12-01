@@ -113,6 +113,12 @@ class BoardGeometry {
     );
   }
 
+  static Rect terrainSourceRect(Rect source, Size destination) {
+    final crop = source.deflate(source.shortestSide * .12);
+    final fitted = applyBoxFit(BoxFit.cover, crop.size, destination);
+    return Alignment.center.inscribe(fitted.source, crop);
+  }
+
   Offset get center => Offset(size.width / 2, size.height / 2);
   Offset vertex(BoardVertex p) =>
       center +
@@ -312,10 +318,11 @@ class _TerrainPainter extends CustomPainter {
           terrain.width.toDouble(),
           terrain.height.toDouble(),
         );
+        final bounds = hex.getBounds();
         canvas.drawImageRect(
           terrain,
-          source.deflate(source.shortestSide * .12),
-          hex.getBounds(),
+          BoardGeometry.terrainSourceRect(source, bounds.size),
+          bounds,
           Paint()
             ..filterQuality = FilterQuality.medium
             ..color = const Color(0x88ffffff),

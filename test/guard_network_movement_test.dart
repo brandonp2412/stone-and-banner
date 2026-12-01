@@ -75,6 +75,69 @@ void main() {
       );
     }
   });
+  // Attack from one side; the defender's road leads through a structure.
+  final attackEdge = topology.vertices[from].edges.firstWhere(
+    (id) => id != first.id,
+  );
+  final attackSide = topology.edges[attackEdge];
+  final attacker = attackSide.a == from ? attackSide.b : attackSide.a;
+  final defender = const GuardPiece(1, GuardRank.sentinel, true, -1);
+  final attackState = state.copyWith(
+    roads: {attackEdge: 0, first.id: 1, secondId: 1},
+    guards: {
+      attacker: const GuardPiece(0, GuardRank.warden, true, -1),
+      from: defender,
+    },
+  );
+
+  for (final structure in Structure.values) {
+    test('Displaced Guard retreats through own ${structure.name}', () {
+      final s = attackState.copyWith(sites: {middle: Site(1, structure)});
+      final moved = MatchEngine.apply(s, MoveGuard(attacker, from));
+      expect(moved.guards[from]?.owner, 0);
+      expect(moved.guards[to]?.owner, 1);
+      expect(moved.guards[to]?.rank, defender.rank);
+      expect(moved.guards[to]?.active, isFalse);
+      expect(moved.sites[middle]?.structure, structure);
+      expect(moved.guards.length, 2);
+    });
+
+    test('Displaced Guard cannot retreat through rival ${structure.name}', () {
+      final s = attackState.copyWith(sites: {middle: Site(0, structure)});
+      final moved = MatchEngine.apply(s, MoveGuard(attacker, from));
+      expect(moved.guards.length, 1);
+      expect(moved.guards[from]?.owner, 0);
+    });
+  }
+
+  test('Displaced Guard prefers the nearest available junction', () {
+    final moved = MatchEngine.apply(attackState, MoveGuard(attacker, from));
+    expect(moved.guards[middle]?.owner, 1);
+    expect(moved.guards[to], isNull);
+  });
+
+  test('Displaced Guard cannot retreat through an occupied junction', () {
+    final s = attackState.copyWith(
+      guards: {
+        ...attackState.guards,
+        middle: const GuardPiece(1, GuardRank.warden, false, -1),
+      },
+    );
+    final moved = MatchEngine.apply(s, MoveGuard(attacker, from));
+    expect(moved.guards[middle]?.rank, GuardRank.warden);
+    expect(moved.guards[to], isNull);
+    expect(moved.guards.length, 2);
+  });
+
+  test('Displaced Guard cannot retreat along rival roads', () {
+    final s = attackState.copyWith(
+      sites: {middle: const Site(1, Structure.village)},
+      roads: {...attackState.roads, secondId: 0},
+    );
+    final moved = MatchEngine.apply(s, MoveGuard(attacker, from));
+    expect(moved.guards.length, 1);
+  });
+
   testWidgets('Select and move a guard beyond a town on the board', (
     tester,
   ) async {
@@ -117,6 +180,46 @@ void main() {
     expect(accepted.single, isA<MoveGuard>());
     expect(current.guards[to]?.owner, 0);
     expect(current.guards[from], isNull);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets('Displaced Guard remains on the board beyond a village', (
+    tester,
+  ) async {
+    await portraitSetup(tester);
+    await tester.runAsync(loadTabletopArt);
+    var current = attackState.copyWith(
+      sites: {middle: const Site(1, Structure.village)},
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          brightness: Brightness.dark,
+          fontFamily: 'NotoSans',
+        ),
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (_, refresh) => MatchView(
+              state: current,
+              onEvent: (event) =>
+                  refresh(() => current = MatchEngine.apply(current, event)),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
+    await tester.pumpAndSettle();
+    await scrollToAction(tester, 'build-guardMove');
+    await tester.tap(find.byKey(const ValueKey('build-guardMove')));
+    await tester.pumpAndSettle();
+    await tapBoardTarget(tester, current, vertex: attacker);
+    await tapBoardTarget(tester, current, vertex: from);
+    await tester.pumpAndSettle();
+    expect(current.guards[from]?.owner, 0);
+    expect(current.guards[to]?.owner, 1);
+    expect(current.guards[to]?.active, isFalse);
     expect(tester.takeException(), isNull);
   });
 }
