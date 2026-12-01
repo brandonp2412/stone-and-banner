@@ -6,9 +6,9 @@ A turn-based strategy board game. Build, trade and defend your realm. First to 1
 
 Play offline against bots, pass and play, or play with friends over LAN or P2P. Matches are saved automatically.
 
-![Gameplay](https://brandonp2412.github.io/stone-and-banner/screenshots/dark/tenInchScreenshots/01-board.png)
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-board.png" alt="Board" width="190"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-trade.png" alt="Trade" width="190"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-realm.png" alt="Realm" width="190"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-bot-setup.png" alt="Bot match setup" width="190">
 
-<img src="https://brandonp2412.github.io/stone-and-banner/screenshots/dark/phoneScreenshots/01-board.png" alt="Board" width="230"> <img src="https://brandonp2412.github.io/stone-and-banner/screenshots/dark/phoneScreenshots/02-trade.png" alt="Trade" width="230"> <img src="https://brandonp2412.github.io/stone-and-banner/screenshots/dark/phoneScreenshots/03-realm.png" alt="Realm" width="230">
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05-build.png" alt="Building" width="190"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06-cards.png" alt="Cards" width="190"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07-multiplayer.png" alt="Multiplayer" width="190"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08-results.png" alt="Results" width="190">
 
 [View all screenshots — phone portrait and landscape, tablets and desktop](https://brandonp2412.github.io/stone-and-banner/screenshots/)
 

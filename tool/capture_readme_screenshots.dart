@@ -268,10 +268,12 @@ void exportStore(Directory captures, Directory android, Directory desktop) {
     target.createSync(recursive: true);
     final outputNames = <String>{};
     for (var i = 0; i < storeNames.length; i++) {
-      final source =
-          category != 'phoneScreenshots' && storeNames[i] == '05-build.png'
-          ? '09-home.png'
-          : storeNames[i];
+      final source = switch ((category, storeNames[i])) {
+        ('phoneScreenshots', '04-setup.png') => '11-bot-setup.png',
+        ('phoneScreenshots', final name) => name,
+        (_, '05-build.png') => '09-home.png',
+        (_, final name) => name,
+      };
       final name =
           '${(i + 1).toString().padLeft(2, '0')}-${source.substring(3)}';
       File(p.join(captures.path, 'dark', category, source))
