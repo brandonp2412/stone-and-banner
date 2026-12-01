@@ -141,8 +141,15 @@ class MatchEngine {
   static String snapshot(MatchState s) => _snapshot(s);
 
   static int score(MatchState s, int player) =>
-      GameEngine.score(s.players[player]) +
+      _scoreWithoutCrownRoad(s, s.players[player]) +
       (s.crownRoadHolder == player ? 2 : 0);
+
+  static int _scoreWithoutCrownRoad(MatchState s, PlayerState player) =>
+      GameEngine.score(player) +
+      (s.balance.reworkedRealmRewards &&
+              player.level(StrategyDeck.commerce) >= 5
+          ? 1
+          : 0);
 
   static int? winner(MatchState s) {
     for (var i = 0; i < s.players.length; i++) {
@@ -178,6 +185,17 @@ class MatchEngine {
         ? s.balance.catchupRate
         : 4;
     return dockRate < base ? dockRate : base;
+  }
+
+  static int bankTradeReceipt(MatchState s, Resource receive) {
+    final commerce = s.current.level(StrategyDeck.commerce);
+    if (commerce >= 5 && !s.balance.reworkedRealmRewards) {
+      return s.balance.bazaarGoods;
+    }
+    final bonusCommodity = s.balance.reworkedRealmRewards
+        ? StrategyDeck.values.any((track) => track.commodity == receive)
+        : receive == Resource.cloth;
+    return commerce >= 3 && bonusCommodity ? 2 : 1;
   }
 
   static bool affordable(MatchState s, Map<Resource, int> cost, [int? player]) {
@@ -1226,7 +1244,8 @@ class MatchEngine {
       final threshold = innovation >= 3 ? 2 : s.balance.reliefRolls;
       if (dry[i]! < threshold ||
           relieved.contains(i) ||
-          leader - score(s, i) < 3) {
+          (leader - score(s, i) < 3 &&
+              !(s.balance.reworkedRealmRewards && innovation >= 3))) {
         continue;
       }
       Resource? chosen;
@@ -1244,9 +1263,14 @@ class MatchEngine {
         chosen = Resource.wheat;
       }
       if (chosen != null) {
-        bank[chosen] = bank[chosen]! - 1;
+        final stock = bank[chosen]!;
+        final count =
+            s.balance.reworkedRealmRewards && innovation >= 4 && stock >= 2
+            ? 2
+            : 1;
+        bank[chosen] = stock - count;
         final stores = Map<Resource, int>.of(players[i].stores);
-        stores[chosen] = (stores[chosen] ?? 0) + 1;
+        stores[chosen] = (stores[chosen] ?? 0) + count;
         players[i] = players[i].copyWith(stores: stores);
         relieved.add(i);
         dry[i] = 0;

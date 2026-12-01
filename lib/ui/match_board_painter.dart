@@ -405,32 +405,67 @@ class _ProductionPainter extends CustomPainter {
               ..strokeWidth = radius * (.045 + .055 * pulse),
           );
         }
+        final tokenRadius = radius * (.30 + .045 * pulse);
+        final face = Rect.fromCircle(center: c, radius: tokenRadius);
+        canvas.drawCircle(
+          c + Offset(0, tokenRadius * .12),
+          tokenRadius,
+          Paint()..color = const Color(0x801c170f),
+        );
         canvas.drawCircle(
           c,
-          radius * (.30 + .045 * pulse),
-          Paint()
-            ..color = Color.lerp(
-              const Color(0xfff4e9d1),
-              const Color(0xffffefad),
-              pulse,
-            )!,
+          tokenRadius,
+          Paint()..color = const Color(0xff695034),
         );
+        canvas.drawCircle(
+          c,
+          tokenRadius * .92,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0xfffff8e7),
+                Color.lerp(
+                  const Color(0xffddc49c),
+                  const Color(0xffffe297),
+                  pulse,
+                )!,
+              ],
+            ).createShader(face),
+        );
+        canvas.drawCircle(
+          c,
+          tokenRadius * .81,
+          Paint()
+            ..color = const Color(0x40795a34)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = tokenRadius * .045,
+        );
+
         final ink = number == 6 || number == 8
-            ? const Color(0xffa74637)
-            : const Color(0xff23373c);
+            ? const Color(0xff9e3028)
+            : const Color(0xff2e271e);
+        // Keep the number steady and let the token face carry the pulse.
+        final baseRadius = radius * .30;
         _paintBoardLabel(
           canvas,
           '$number',
-          c - Offset(0, radius * .055),
-          radius * (.42 + .08 * pulse),
+          c - Offset(0, baseRadius * .18),
+          baseRadius * 1.32,
           ink,
         );
         final pips = 6 - (7 - number).abs();
+        final pipPaint = Paint()..color = ink;
         for (var dot = 0; dot < pips; dot++) {
           canvas.drawCircle(
-            c + Offset((dot - (pips - 1) / 2) * radius * .075, radius * .165),
-            radius * .022,
-            Paint()..color = ink,
+            c +
+                Offset(
+                  (dot - (pips - 1) / 2) * tokenRadius * .25,
+                  tokenRadius * .49,
+                ),
+            tokenRadius * .083,
+            pipPaint,
           );
         }
       }
@@ -496,6 +531,55 @@ class _Painter extends CustomPainter {
   final List<int> highlightedRoads;
   final Animation<double> banditBlock;
   final int? humiliatedBanditTile;
+
+  late final Set<int> _legalVertices = !showTargets
+      ? const <int>{}
+      : <int>{
+          ...switch (mode) {
+            _Move.inspect => {
+              ...MatchEngine.legalVertices(state),
+              ...MatchEngine.legalUpgrades(state),
+              for (var v = 0; v < state.topology.vertices.length; v++)
+                if (MatchEngine.legalRecruit(state, v)) v,
+            },
+            _Move.village => MatchEngine.legalVertices(state).toSet(),
+            _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
+            _Move.fortify => {
+              for (final v in state.sites.keys)
+                if (MatchEngine.legalFort(state, v)) v,
+            },
+            _Move.recruit => {
+              for (var v = 0; v < state.topology.vertices.length; v++)
+                if (MatchEngine.legalRecruit(state, v)) v,
+            },
+            _Move.activate => {
+              for (final v in state.guards.keys)
+                if (MatchEngine.legalActivate(state, v)) v,
+            },
+            _Move.promote => {
+              for (final v in state.guards.keys)
+                if (MatchEngine.legalPromote(state, v)) v,
+            },
+            _Move.guardMove =>
+              selectedGuard == null
+                  ? {
+                      for (final v in state.guards.keys)
+                        if (state.guards[v]!.owner == state.active &&
+                            state.guards[v]!.active &&
+                            state.guards[v]!.actedTurn != state.turnSerial &&
+                            MatchEngine.legalGuardDestinations(
+                              state,
+                              v,
+                            ).isNotEmpty)
+                          v,
+                    }
+                  : MatchEngine.legalGuardDestinations(
+                      state,
+                      selectedGuard!,
+                    ).toSet(),
+            _ => <int>{},
+          },
+        };
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -651,23 +735,24 @@ class _Painter extends CustomPainter {
       }
     }
     // Reveal the awarded continuous route in sequence, without game events.
-    if (roadCelebration.value > 0 && roadCelebration.value < .80) {
+    final celebration = roadCelebration.value;
+    if (celebration > 0 && celebration < .80) {
+      final fade = ((.80 - celebration) / .20).clamp(0.0, 1.0);
+      final paint = Paint()
+        ..color = const Color(0xffffe8a7).withValues(alpha: .75 * fade)
+        ..strokeWidth = 9
+        ..strokeCap = StrokeCap.round;
       final route = highlightedRoads;
       for (var index = 0; index < route.length; index++) {
         final edge = state.topology.edges[route[index]];
         final a = g.vertex(state.topology.vertices[edge.a]);
         final b = g.vertex(state.topology.vertices[edge.b]);
-        final progress = ((roadCelebration.value * 1.8 * route.length) - index)
-            .clamp(0.0, 1.0);
-        if (progress <= 0) continue;
-        canvas.drawLine(
-          a,
-          Offset.lerp(a, b, progress)!,
-          Paint()
-            ..color = const Color(0xffffe8a7).withValues(alpha: .75)
-            ..strokeWidth = 9
-            ..strokeCap = StrokeCap.round,
+        final progress = ((celebration * 1.8 * route.length) - index).clamp(
+          0.0,
+          1.0,
         );
+        if (progress <= 0) continue;
+        canvas.drawLine(a, Offset.lerp(a, b, progress)!, paint);
       }
     }
     if (roadBreak.value > 0 && roadBreak.value < 1 && roadBreakVertex != null) {
@@ -697,60 +782,12 @@ class _Painter extends CustomPainter {
       canvas.drawLine(c + const Offset(3, 0), c + const Offset(-3, 4), paint);
       canvas.drawLine(c + const Offset(-3, 4), c + const Offset(8, 14), paint);
     }
-    final legal = !showTargets
-        ? const <int>{}
-        : <int>{
-            ...switch (mode) {
-              _Move.inspect => {
-                ...MatchEngine.legalVertices(state),
-                ...MatchEngine.legalUpgrades(state),
-                for (var v = 0; v < state.topology.vertices.length; v++)
-                  if (MatchEngine.legalRecruit(state, v)) v,
-              },
-              _Move.village => MatchEngine.legalVertices(state).toSet(),
-              _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
-              _Move.fortify => {
-                for (final v in state.sites.keys)
-                  if (MatchEngine.legalFort(state, v)) v,
-              },
-              _Move.recruit => {
-                for (var v = 0; v < state.topology.vertices.length; v++)
-                  if (MatchEngine.legalRecruit(state, v)) v,
-              },
-              _Move.activate => {
-                for (final v in state.guards.keys)
-                  if (MatchEngine.legalActivate(state, v)) v,
-              },
-              _Move.promote => {
-                for (final v in state.guards.keys)
-                  if (MatchEngine.legalPromote(state, v)) v,
-              },
-              _Move.guardMove =>
-                selectedGuard == null
-                    ? {
-                        for (final v in state.guards.keys)
-                          if (state.guards[v]!.owner == state.active &&
-                              state.guards[v]!.active &&
-                              state.guards[v]!.actedTurn != state.turnSerial &&
-                              MatchEngine.legalGuardDestinations(
-                                state,
-                                v,
-                              ).isNotEmpty)
-                            v,
-                      }
-                    : MatchEngine.legalGuardDestinations(
-                        state,
-                        selectedGuard!,
-                      ).toSet(),
-              _ => <int>{},
-            },
-          };
     // Every junction is legal at the start of a match. Use restrained
     // markers so that dozens of bright dots do not overpower the hexes.
     final setupVillage = state.phase == MatchPhase.setupVillage;
     for (final v in state.topology.vertices) {
       final c = g.vertex(v);
-      if (showTargets && legal.contains(v.id)) {
+      if (_legalVertices.contains(v.id)) {
         canvas.drawCircle(
           c,
           math.max(setupVillage ? 4 : 5, g.radius * (setupVillage ? .12 : .16)),

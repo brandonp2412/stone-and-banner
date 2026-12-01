@@ -343,12 +343,7 @@ MatchState _apply(
       (s.current.stores[event.give] ?? 0) >= rate,
       'Not enough goods.',
     );
-    final commerce = s.current.level(StrategyDeck.commerce);
-    final count = commerce >= 5
-        ? s.balance.bazaarGoods
-        : commerce >= 3 && event.receive == Resource.cloth
-        ? 2
-        : 1;
+    final count = MatchEngine.bankTradeReceipt(s, event.receive);
     final received = count * event.times;
     MatchEngine._require(
       (s.bank[event.receive] ?? 0) >= received,

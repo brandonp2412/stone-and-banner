@@ -1345,6 +1345,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                                       dice,
                                                     )) {
                                                   _rollingDice = null;
+                                                  _scheduleIncomingTrade();
                                                 }
                                               },
                                             ),
@@ -1523,16 +1524,22 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         'Build roads for 1 wood each.',
       (StrategyDeck.innovation, 2) => 'Unlock tier 2 Innovation draws.',
       (StrategyDeck.innovation, 3) =>
-        '${balance.stoneworksTier == 3 ? 'Build roads for 1 wood each. ' : ''}Drought relief starts after 2 dry rolls.',
+        '${balance.stoneworksTier == 3 ? 'Build roads for 1 wood each. ' : ''}Drought relief starts after 2 dry rolls${balance.reworkedRealmRewards ? ' regardless of your Renown' : ''}.',
       (StrategyDeck.innovation, 4) =>
-        'Drought relief gives your scarcest basic resource in stock.',
+        balance.reworkedRealmRewards
+            ? 'Get up to 2 of your scarcest basic resource in stock as drought relief.'
+            : 'Drought relief gives your scarcest basic resource in stock.',
       (StrategyDeck.innovation, 5) => '+1 invasion defence. $capstone',
       (StrategyDeck.commerce, 2) => '${balance.marketRate}:1 bank trades.',
       (StrategyDeck.commerce, 3) =>
-        'Get 2 cloth when trading for cloth. Safe hand size +2.',
+        balance.reworkedRealmRewards
+            ? 'Get 2 when trading for paper, cloth or coin. Safe hand size +2.'
+            : 'Get 2 cloth when trading for cloth. Safe hand size +2.',
       (StrategyDeck.commerce, 4) => '${balance.guildRate}:1 bank trades.',
       (StrategyDeck.commerce, 5) =>
-        'Get ${balance.bazaarGoods} goods per bank trade. $capstone',
+        balance.reworkedRealmRewards
+            ? '+1 Renown. $capstone'
+            : 'Get ${balance.bazaarGoods} goods per bank trade. $capstone',
       (StrategyDeck.governance, 2) => '+1 invasion defence.',
       (StrategyDeck.governance, 3) =>
         'Protect hand goods from raids. Safe hand size +2.',

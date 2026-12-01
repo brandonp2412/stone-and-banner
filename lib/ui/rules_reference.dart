@@ -52,7 +52,8 @@ final List<RuleSection> rulesReference = [
             '2 and a Capital 4. Upgrading replaces the old building value. '
             'The first player to build a Capital also earns a permanent '
             'Charter Point worth 1 Renown. Guardian’s Honour earned from '
-            'defending the realm is worth 1 Renown per award.',
+            'defending the realm is worth 1 Renown per award. Grand Bazaar '
+            'at Commerce V adds 1 Renown.',
       ),
       (
         title: 'Crown Road (longest road)',
@@ -96,8 +97,9 @@ final List<RuleSection> rulesReference = [
             'Developments convert part of a Town or Capital’s harvest into '
             'commodities. Innovation turns wood into paper, Commerce turns '
             'sheep into cloth and Governance turns ore into coin. Each '
-            'matching tile converts 1 good per qualifying building at tiers '
-            '1–4, or 2 at tier 5. Villages always produce basic goods.',
+            'matching tile converts 1 good per qualifying building. At tier 5 '
+            'the building also produces 1 extra basic good from that tile. '
+            'Villages always produce basic goods.',
       ),
       (
         title: 'Relief after dry rolls',
@@ -105,8 +107,8 @@ final List<RuleSection> rulesReference = [
             'If you are at least 3 Renown behind the leader and receive '
             'nothing on three consecutive harvest rolls, you get 1 wheat '
             'if the bank has stock. The relief allowance refreshes every '
-            'three rounds. Innovation can trigger relief sooner and change '
-            'which good you get.',
+            'three rounds. Reservoir opens relief at any Renown after two '
+            'dry rolls. Supply Network increases the payout.',
       ),
     ],
   ),
@@ -229,9 +231,10 @@ final List<RuleSection> rulesReference = [
         text:
             '1. Scriptorium converts wood into paper.\n'
             '2. Stoneworks drops the brick cost of building Roads.\n'
-            '3. Reservoir triggers relief after two dry rolls.\n'
-            '4. Supply Network gives your least stocked available basic '
-            'good as relief.\n'
+            '3. Reservoir gives drought relief after two dry rolls, '
+            'regardless of your Renown.\n'
+            '4. Supply Network gives up to 2 of the basic good you have '
+            'least of among those the bank has in stock.\n'
             '5. Observatory produces 1 extra wood per Town or Capital harvest '
             'and adds 1 realm defence.',
       ),
@@ -240,11 +243,11 @@ final List<RuleSection> rulesReference = [
         text:
             '1. Loomhouse converts sheep into cloth.\n'
             '2. Market Hall opens 3:1 bank exchanges.\n'
-            '3. Trade Wharf gives 2 cloth when you exchange for cloth '
-            'at the bank and raises your safe hand size by 2.\n'
+            '3. Trade Wharf gives 2 paper, cloth or coin when you trade '
+            'for that commodity at the bank and raises your safe hand size by 2.\n'
             '4. Guild Exchange opens 2:1 bank exchanges.\n'
-            '5. Grand Bazaar gives 2 goods in every bank exchange and '
-            'produces 1 extra sheep per Town or Capital harvest.',
+            '5. Grand Bazaar adds 1 Renown and produces 1 extra sheep '
+            'per Town or Capital harvest.',
       ),
       (
         title: 'Governance (Ore Hills and coin)',

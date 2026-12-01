@@ -1,6 +1,7 @@
 /// Immutable, replayed rule parameters for controlled balance experiments.
 class MatchBalance {
   const MatchBalance({
+    this.reworkedRealmRewards = false,
     this.capstoneBasicBonus = 1,
     this.catchupRate = 3,
     this.reliefRolls = 3,
@@ -23,6 +24,8 @@ class MatchBalance {
        assert(guardianHonourCap >= 0 && guardianHonourCap <= 5),
        assert(raidAidCap >= 0 && raidAidCap <= 2);
 
+  final bool reworkedRealmRewards;
+
   /// 0 preserves historical conversion; 1 rewards basic goods at max tier.
   final int capstoneBasicBonus;
   final int catchupRate;
@@ -40,22 +43,40 @@ class MatchBalance {
   /// Shared emergency defence per raid. Zero preserves uncapped aid.
   final int raidAidCap;
 
-  static const baseline = MatchBalance();
+  static const baseline = MatchBalance(reworkedRealmRewards: true);
   static const legacy = MatchBalance(
     capstoneBasicBonus: 0,
     raidBonusAfterFirst: 0,
     guardianHonourCap: 0,
     raidAidCap: 0,
   );
-  static const enhancedTrade = MatchBalance(catchupRate: 2);
-  static const earlierRelief = MatchBalance(reliefRolls: 2);
-  static const slowerStoneworks = MatchBalance(stoneworksTier: 3);
-  static const cheaperStoneworks = MatchBalance(innovationTier2Paper: 0);
-  static const slowerGuild = MatchBalance(guildRate: 3);
-  static const weakerBazaar = MatchBalance(bazaarGoods: 1);
-  static const slowerMarket = MatchBalance(marketRate: 4);
+  static const enhancedTrade = MatchBalance(
+    reworkedRealmRewards: true,
+    catchupRate: 2,
+  );
+  static const earlierRelief = MatchBalance(
+    reworkedRealmRewards: true,
+    reliefRolls: 2,
+  );
+  static const slowerStoneworks = MatchBalance(
+    reworkedRealmRewards: true,
+    stoneworksTier: 3,
+  );
+  static const cheaperStoneworks = MatchBalance(
+    reworkedRealmRewards: true,
+    innovationTier2Paper: 0,
+  );
+  static const slowerGuild = MatchBalance(
+    reworkedRealmRewards: true,
+    guildRate: 3,
+  );
+  static const slowerMarket = MatchBalance(
+    reworkedRealmRewards: true,
+    marketRate: 4,
+  );
 
   Map<String, int> toJson() => {
+    if (reworkedRealmRewards) 'reworkedRealmRewards': 1,
     'capstoneBasicBonus': capstoneBasicBonus,
     'catchupRate': catchupRate,
     'reliefRolls': reliefRolls,
@@ -81,6 +102,7 @@ class MatchBalance {
     }
 
     return MatchBalance(
+      reworkedRealmRewards: read('reworkedRealmRewards', 0, 0, 1) == 1,
       capstoneBasicBonus: read('capstoneBasicBonus', 0, 0, 1),
       catchupRate: read('catchupRate', 3, 2, 4),
       reliefRolls: read('reliefRolls', 3, 2, 4),

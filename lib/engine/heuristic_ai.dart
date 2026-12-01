@@ -474,7 +474,6 @@ class HeuristicAi {
         .whereType<BankExchange>()
         .toList();
     if (prior.length >= 2) return null;
-    final commerce = state.current.level(StrategyDeck.commerce);
     double gain(BankExchange e) {
       final missing = (goal[e.receive] ?? 0) - _have(state, e.receive);
       final rate = MatchEngine.tradeRate(state, state.active, e.give);
@@ -484,11 +483,7 @@ class HeuristicAi {
           prior.any((p) => p.give == e.receive)) {
         return -100;
       }
-      final received = commerce >= 5
-          ? state.balance.bazaarGoods
-          : commerce >= 3 && e.receive == Resource.cloth
-          ? 2
-          : 1;
+      final received = MatchEngine.bankTradeReceipt(state, e.receive);
       return math.min(missing, received) * 10.0 -
           rate * 1.5 +
           missing * .2 +

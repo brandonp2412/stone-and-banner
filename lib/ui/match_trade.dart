@@ -9,14 +9,20 @@ extension _MatchTrade on _MatchViewState {
   Future<void> offer([TradeProposal? counter]) =>
       _openTrade(_TradeKind.player, counter: counter);
 
+  bool get _canOpenTrade =>
+      !widget.observing &&
+      s.active == viewerSeat &&
+      s.phase == MatchPhase.actions &&
+      s.tactical == null;
+
   Future<void> _openTrade(
     _TradeKind kind, {
     TradeProposal? counter,
     Resource? initialGive,
+    int? initialTarget,
     bool fromTray = false,
   }) async {
-    if ((widget.observing && counter == null) ||
-        (s.active != viewerSeat && counter == null) ||
+    if ((counter == null && !_canOpenTrade) ||
         s.phase != MatchPhase.actions ||
         s.tactical != null) {
       return;
@@ -49,6 +55,7 @@ extension _MatchTrade on _MatchViewState {
                 kind: kind,
                 counter: counter,
                 initialGive: initialGive,
+                initialTarget: initialTarget,
                 onKindSelected: counter == null
                     ? (value) => updateKind(() => kind = value)
                     : null,
@@ -86,6 +93,7 @@ extension _MatchTrade on _MatchViewState {
   void _scheduleIncomingTrade() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
+          _rollingDice != null ||
           _incomingTradeOpen ||
           _tradeComposerOpen ||
           s.tactical != null ||
@@ -197,12 +205,14 @@ class _TradeComposer extends StatefulWidget {
     required this.kind,
     this.counter,
     this.initialGive,
+    this.initialTarget,
     this.onKindSelected,
   });
   final MatchState state;
   final _TradeKind kind;
   final TradeProposal? counter;
   final Resource? initialGive;
+  final int? initialTarget;
   final ValueChanged<_TradeKind>? onKindSelected;
 
   @override
@@ -266,12 +276,8 @@ class _TradeComposerState extends State<_TradeComposer> {
           final rate = widget.kind == _TradeKind.bank
               ? MatchEngine.tradeRate(s, s.active, offered)
               : 1;
-          final receipt =
-              widget.kind == _TradeKind.bank &&
-                  (s.current.level(StrategyDeck.commerce) >= 5 ||
-                      (s.current.level(StrategyDeck.commerce) >= 3 &&
-                          wanted == Resource.cloth))
-              ? 2
+          final receipt = widget.kind == _TradeKind.bank
+              ? MatchEngine.bankTradeReceipt(s, wanted)
               : 1;
           if ((stores[offered] ?? 0) < rate ||
               (s.bank[wanted] ?? 0) < receipt) {
@@ -343,7 +349,7 @@ class _TradeComposerState extends State<_TradeComposer> {
     super.initState();
     final trade = widget.counter;
     final s = widget.state;
-    target = trade?.proposer ?? -1;
+    target = trade?.proposer ?? widget.initialTarget ?? -1;
     give = trade?.want ?? Resource.wood;
     take = trade?.give ?? Resource.wool;
     giveCount = trade?.wantCount ?? 1;
@@ -372,10 +378,7 @@ class _TradeComposerState extends State<_TradeComposer> {
     final s = widget.state;
     final bank = widget.kind == _TradeKind.bank;
     final rate = MatchEngine.tradeRate(s, s.active, give);
-    final commerce = s.current.level(StrategyDeck.commerce);
-    final receipt = commerce >= 5 || (commerce >= 3 && take == Resource.cloth)
-        ? 2
-        : 1;
+    final receipt = MatchEngine.bankTradeReceipt(s, take);
     final required = bank ? rate * bankTimes : giveCount;
     final available = s.current.stores[give] ?? 0;
     final bankAvailable = s.bank[take] ?? 0;
@@ -788,11 +791,7 @@ class _TradeComposerState extends State<_TradeComposer> {
                 },
                 receipts: {
                   for (final good in Resource.values)
-                    good:
-                        (commerce >= 5 ||
-                            (commerce >= 3 && good == Resource.cloth)
-                        ? 2
-                        : 1),
+                    good: MatchEngine.bankTradeReceipt(s, good),
                 },
                 onChange: (good, giving, delta) {
                   if (bank) {

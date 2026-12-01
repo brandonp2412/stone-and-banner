@@ -169,13 +169,7 @@ class BalanceSimulation {
         .where(
           (r) =>
               (goal[r] ?? 0) > _count(s, s.active, r) &&
-              (s.bank[r] ?? 0) >=
-                  (s.current.level(StrategyDeck.commerce) >= 5
-                      ? s.balance.bazaarGoods
-                      : s.current.level(StrategyDeck.commerce) >= 3 &&
-                            r == Resource.cloth
-                      ? 2
-                      : 1),
+              (s.bank[r] ?? 0) >= MatchEngine.bankTradeReceipt(s, r),
         )
         .toList();
     if (wanted.isEmpty) return null;

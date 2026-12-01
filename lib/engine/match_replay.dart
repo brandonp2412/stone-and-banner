@@ -191,7 +191,7 @@ String _snapshot(MatchState s) => jsonEncode({
       {
         'name': p.id,
         'resources': [for (final r in Resource.values) p.stores[r] ?? 0],
-        'score': GameEngine.score(p),
+        'score': MatchEngine._scoreWithoutCrownRoad(s, p),
         'honour': p.guardianHonour,
         'charters': p.charterPoints,
         'developments': [for (final t in StrategyDeck.values) p.level(t)],

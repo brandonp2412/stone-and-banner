@@ -127,7 +127,7 @@ void main() {
         MatchBalance.cheaperStoneworks,
         MatchBalance.slowerMarket,
         MatchBalance.slowerGuild,
-        MatchBalance.weakerBazaar,
+        const MatchBalance(bazaarGoods: 1),
       ]) {
         final first = BalanceSimulation.run(
           seed: 209,

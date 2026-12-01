@@ -111,26 +111,38 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('standing offer stays actionable on the recipient own turn', (
+  testWidgets('standing offer opens after the recipient’s dice animation', (
     tester,
   ) async {
     final state = offerFrom(1).copyWith(active: 0);
     final actions = <MatchEvent>[];
+    Widget view(MatchState match) => MaterialApp(
+      home: Scaffold(
+        body: MatchView(
+          state: match,
+          online: true,
+          viewingSeat: 0,
+          observing: false,
+          onEvent: actions.add,
+        ),
+      ),
+    );
+    final dialog = find.byKey(const ValueKey('incoming-trade-dialog'));
+    await tester.pumpWidget(view(state.copyWith(phase: MatchPhase.roll)));
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MatchView(
-            state: state,
-            online: true,
-            viewingSeat: 0,
-            observing: false,
-            onEvent: actions.add,
-          ),
+      view(
+        state.copyWith(
+          dice: 5,
+          events: [...state.events, const RollDice(2, 3)],
         ),
       ),
     );
     await tester.pump();
-    expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(dialog, findsNothing);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pumpAndSettle();
+    expect(dialog, findsOneWidget);
     final decline = find.byKey(
       ValueKey('decline-offer-${state.offers.single.id}'),
     );

@@ -10,6 +10,12 @@ import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader('NotoSans')
+          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
+          ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
+        .load();
+  });
   testWidgets('online turn timer freezes and resumes after reconnection', (
     tester,
   ) async {
@@ -18,10 +24,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await (FontLoader('NotoSans')
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
-        .load();
     final state = MatchEngine.newGame(['Host', 'Guest', 'Bot'], 42);
     final boundary = GlobalKey();
     Future<void> render(bool paused, int seconds) async {
@@ -74,5 +76,7 @@ void main() {
     await render(false, 72);
     await tester.pump(const Duration(seconds: 1));
     expect(value(), '1:11');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
   });
 }

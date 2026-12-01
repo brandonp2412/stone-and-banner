@@ -83,7 +83,7 @@ void main() {
     expect(find.byTooltip('Leave LAN match'), findsNothing);
     expect(
       tester.getRect(menu).right,
-      lessThan(tester.getRect(find.byTooltip('React')).left),
+      lessThan(tester.getRect(find.byKey(const ValueKey('match-react'))).left),
     );
 
     await tester.tap(menu);

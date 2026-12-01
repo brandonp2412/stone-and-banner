@@ -68,6 +68,7 @@ class AiStrategySignals {
     required this.invasionAid,
     required this.aidRespondersRemaining,
     required this.scoreDeficit,
+    required this.reworkedRealmRewards,
     required this.dryRolls,
     required this.reliefUsed,
     required this.tradeRate,
@@ -83,7 +84,7 @@ class AiStrategySignals {
   final int season, pressure, roundsUntilRaid;
   final int invasionThreat, sharedDefence, invasionAid;
   final int aidRespondersRemaining, scoreDeficit, dryRolls, tradeRate;
-  final bool reliefUsed;
+  final bool reworkedRealmRewards, reliefUsed;
   final Map<int, Structure> ownSites;
   final Map<int, GuardPiece> ownGuards, publicGuards;
   final Set<int> fortified;
@@ -343,6 +344,7 @@ abstract final class AiActionAdapter {
       invasionAid: state.invasionAid,
       aidRespondersRemaining: (state.tactical?.responders.length ?? 1) - 1,
       scoreDeficit: best - scores[seat],
+      reworkedRealmRewards: state.balance.reworkedRealmRewards,
       dryRolls: state.dryRolls[seat] ?? 0,
       reliefUsed: state.reliefUsed.contains(seat),
       tradeRate: MatchEngine.tradeRate(state, seat),
@@ -461,18 +463,21 @@ abstract final class AiActionAdapter {
       }
       if (a.track == StrategyDeck.innovation &&
           level == 2 &&
-          s.scoreDeficit >= 3 &&
+          (s.reworkedRealmRewards || s.scoreDeficit >= 3) &&
           s.dryRolls > 0 &&
           !s.reliefUsed) {
         return 22;
       }
       if (a.track == StrategyDeck.innovation &&
           level == 3 &&
-          s.scoreDeficit >= 3 &&
+          (s.reworkedRealmRewards || s.scoreDeficit >= 3) &&
           !s.reliefUsed) {
         return 18;
       }
-      if (a.track == StrategyDeck.commerce && level == 3) return 17;
+      if (a.track == StrategyDeck.commerce &&
+          (level == 3 || (level == 4 && s.reworkedRealmRewards))) {
+        return 17;
+      }
       if (a.track == StrategyDeck.governance &&
           level == 4 &&
           s.pressure >= 2 &&
@@ -600,17 +605,12 @@ abstract final class AiActionAdapter {
       actions.add(DiscardStrategyCard(i));
     }
 
-    final commerce = s.current.level(StrategyDeck.commerce);
     for (final give in Resource.values) {
       final rate = MatchEngine.tradeRate(s, s.active, give);
       if ((s.current.stores[give] ?? 0) < rate) continue;
       for (final receive in Resource.values) {
         if (receive == give) continue;
-        final count = commerce >= 5
-            ? s.balance.bazaarGoods
-            : commerce >= 3 && receive == Resource.cloth
-            ? 2
-            : 1;
+        final count = MatchEngine.bankTradeReceipt(s, receive);
         if ((s.bank[receive] ?? 0) >= count) {
           actions.add(BankExchange(give, receive));
         }

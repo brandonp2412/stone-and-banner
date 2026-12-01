@@ -58,13 +58,24 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final initial = longRoad();
+    final completed = longRoad();
+    final finalEdge = completed.roads.keys.last;
+    final initial = completed.copyWith(
+      roads: Map.of(completed.roads)..remove(finalEdge),
+    );
     Widget app(MatchState state) => MaterialApp(
       home: MatchView(state: state, onEvent: (_) {}),
     );
     await tester.pumpWidget(app(initial));
     await tester.pump();
-    await tester.pumpWidget(app(initial.copyWith(crownRoadHolder: 0)));
+    await tester.pumpWidget(
+      app(
+        completed.copyWith(
+          crownRoadHolder: 0,
+          events: [...initial.events, PlaceRoad(finalEdge)],
+        ),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 400));
     expect(
       find.byKey(const ValueKey('crown-road-award-animation')),

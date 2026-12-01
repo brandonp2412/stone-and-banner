@@ -17,7 +17,6 @@ void main(List<String> args) {
     'stoneworks_at_III': MatchBalance.slowerStoneworks,
     'stoneworks_cheaper_paper': MatchBalance.cheaperStoneworks,
     'guild_3_to_1': MatchBalance.slowerGuild,
-    'bazaar_single_good': MatchBalance.weakerBazaar,
     'market_4_to_1': MatchBalance.slowerMarket,
   };
   final report = <String, Object>{};

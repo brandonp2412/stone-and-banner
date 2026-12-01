@@ -201,7 +201,7 @@ abstract final class RoomProtocol {
       seed: 0,
       balance: data['balance'] is Map<String, dynamic>
           ? MatchBalance.fromJson(data['balance'] as Map<String, dynamic>)
-          : MatchBalance.baseline,
+          : const MatchBalance(),
       cardDeckVersion: data['cardDeckVersion'] as int? ?? 1,
       builders: (data['builders'] as List? ?? const []).cast<int>().toSet(),
       board: board,

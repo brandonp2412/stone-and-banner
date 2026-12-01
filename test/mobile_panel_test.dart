@@ -118,7 +118,7 @@ void main() {
     );
     expect(scrolledThird.left, lessThan(third.left));
     expect(scrolledThird.top, closeTo(third.top, 1));
-    final react = tester.getRect(find.byTooltip('React'));
+    final react = tester.getRect(find.byKey(const ValueKey('match-react')));
     final raid = tester.getRect(find.byKey(const ValueKey('raid-defense-hud')));
     expect(react.top, greaterThan(third.bottom));
     expect(react.top, closeTo(raid.top, 1));
@@ -158,7 +158,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('build details fill available space without turn footer', (
+  testWidgets('build details retain resource tray without turn footer', (
     tester,
   ) async {
     await showMobileMatch(tester, const Size(640, 320));
@@ -167,8 +167,9 @@ void main() {
     expect(list, findsOneWidget);
     expect(find.text('Done'), findsNothing);
     final listRect = tester.getRect(list);
-    expect(listRect.bottom, closeTo(320, 1));
-    expect(find.byTooltip('wood: 3'), findsNothing);
+    final resource = find.byKey(const ValueKey('resource-tile-wood'));
+    expect(resource, findsOneWidget);
+    expect(listRect.bottom, lessThanOrEqualTo(tester.getRect(resource).top));
     await tester.drag(list, const Offset(0, -230));
     await tester.pumpAndSettle();
     expect(tester.widget<ListView>(list).controller!.offset, greaterThan(0));

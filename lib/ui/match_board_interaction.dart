@@ -624,6 +624,26 @@ extension _MatchBoardInteraction on _MatchViewState {
       }
     } else {
       if (move == _Move.inspect && s.phase == MatchPhase.actions) {
+        // A direct tap on the middle of a road is unambiguous even when
+        // the expanded hit areas of adjacent buildings overlap it.
+        final roadTargets = <int>{
+          ...MatchEngine.legalEdges(s),
+          for (final road in s.roads.entries)
+            if (road.value == s.active) road.key,
+        };
+        for (final id in roadTargets) {
+          final edge = s.topology.edges[id];
+          final a = g.vertex(s.topology.vertices[edge.a]);
+          final b = g.vertex(s.topology.vertices[edge.b]);
+          if ((tap - (a + b) / 2).distance <= (a - b).distance * .12) {
+            if (s.roads[id] == s.active) {
+              await _offerRoadExtension();
+            } else {
+              await _confirmRoad(id);
+            }
+            return;
+          }
+        }
         final reinforcement = _ownedTownOrCapitalAt(tap, g);
         if (reinforcement != null) {
           await _openBuildingOptions(reinforcement);

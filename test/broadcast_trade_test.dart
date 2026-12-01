@@ -174,4 +174,36 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  for (final size in [const Size(1000, 800), const Size(393, 650)]) {
+    testWidgets('player card opens an offer to that seat at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final state = tableWithSupplies();
+      final events = <MatchEvent>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MatchView(
+            state: state,
+            visibleSeat: state.active,
+            onEvent: events.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('player-tile-1')));
+      await tester.pumpAndSettle();
+      final selector = find.byKey(const ValueKey('offer-target-selector'));
+      expect(tester.widget<DropdownButton<int>>(selector).value, 1);
+      await tester.tap(find.byKey(const ValueKey('trade-submit')));
+      await tester.pumpAndSettle();
+      expect(events.whereType<ProposeTrade>().single.target, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
 }

@@ -44,6 +44,7 @@ extension _MatchPlayerControls on _MatchViewState {
               _rollingDice = null;
             });
             widget.onFastForward?.call();
+            _scheduleIncomingTrade();
           },
     style: FilledButton.styleFrom(
       minimumSize: const Size(0, 42),
@@ -325,11 +326,17 @@ extension _MatchPlayerControls on _MatchViewState {
               child: Tooltip(
                 message: i == viewerSeat
                     ? 'Settings'
+                    : _canOpenTrade
+                    ? 'Trade with ${s.players[i].id}'
                     : '${MatchEngine.score(s, i)} Renown',
                 child: InkWell(
-                  onTap: i == viewerSeat ? _openPlayerOptions : null,
+                  key: ValueKey('player-tile-$i'),
+                  onTap: i == viewerSeat
+                      ? _openPlayerOptions
+                      : _canOpenTrade
+                      ? () => _openTrade(_TradeKind.player, initialTarget: i)
+                      : null,
                   child: Container(
-                    key: ValueKey('player-tile-$i'),
                     width: desktopWidths?[i] ?? width,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     padding: const EdgeInsets.symmetric(

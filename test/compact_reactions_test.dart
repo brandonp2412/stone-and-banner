@@ -45,7 +45,16 @@ void main() {
       for (final emoji in gameEmotes) {
         final item = find.byKey(ValueKey('emote-$emoji'));
         expect(item, findsOneWidget);
-        expect(tester.getSize(item).width, 64);
+        expect(tester.getSize(item).width, greaterThanOrEqualTo(48));
+      }
+      final emojis = gameEmotes.toList();
+      for (var i = 0; i + 1 < emojis.length; i += 2) {
+        final left = tester.getRect(find.byKey(ValueKey('emote-${emojis[i]}')));
+        final right = tester.getRect(
+          find.byKey(ValueKey('emote-${emojis[i + 1]}')),
+        );
+        expect(left.center.dy, right.center.dy);
+        expect(left.right, lessThanOrEqualTo(right.left));
       }
       if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
         await tester.runAsync(() async {

@@ -115,8 +115,13 @@ void main() {
       );
       for (var level = 1; level <= 5; level++) {
         s = fund(s, 0, track.costFor(level));
+        final scoreBefore = MatchEngine.score(s, 0);
         s = MatchEngine.apply(s, DevelopTown(track));
         expect(s.current.level(track), level);
+        expect(
+          MatchEngine.score(s, 0) - scoreBefore,
+          track == StrategyDeck.commerce && level == 5 ? 1 : 0,
+        );
         expect(
           () => MatchEngine.apply(s, DevelopTown(track)),
           throwsStateError,
@@ -370,62 +375,103 @@ void main() {
     },
   );
 
-  test(
-    'bounded drought once per season and Supply Network never double pays',
-    () {
-      MatchState? selected;
-      for (var seed = 0; seed < 200; seed++) {
-        final s = draft(seed);
-        if (MatchEngine.expectedDice(s).$1 + MatchEngine.expectedDice(s).$2 ==
-            7) {
-          continue;
-        }
-        final rolled = MatchEngine.roll(s);
-        if (Resource.values.every(
-          (r) =>
-              (rolled.players[0].stores[r] ?? 0) ==
-              (s.players[0].stores[r] ?? 0),
-        )) {
-          selected = s;
-          break;
-        }
+  test('Supply Network pays two goods once per season at any Renown', () {
+    MatchState? selected;
+    for (var seed = 0; seed < 200; seed++) {
+      final s = draft(seed);
+      if (MatchEngine.expectedDice(s).$1 + MatchEngine.expectedDice(s).$2 ==
+          7) {
+        continue;
       }
-      expect(selected, isNotNull);
-      var s = selected!;
-      final players = s.players.toList();
-      players[0] = players[0].copyWith(
-        developments: {StrategyDeck.innovation: 4},
-      );
-      players[1] = players[1].copyWith(
-        buildings: [Structure.capital, Structure.capital],
-      );
-      s = s.copyWith(players: players, dryRolls: {0: 1});
-      final before = Resource.values.fold<int>(
-        0,
-        (sum, r) => sum + (s.players[0].stores[r] ?? 0),
-      );
-      final recovered = MatchEngine.roll(s);
-      final after = Resource.values.fold<int>(
-        0,
-        (sum, r) => sum + (recovered.players[0].stores[r] ?? 0),
-      );
-      expect(after - before, 1);
-      expect(recovered.reliefUsed, contains(0));
-      final twice = MatchEngine.roll(
-        recovered.copyWith(
-          phase: MatchPhase.roll,
-          rollCount: s.rollCount,
-          dryRolls: {0: 3},
-        ),
-      );
-      final newTotal = Resource.values.fold<int>(
-        0,
-        (sum, r) => sum + (twice.players[0].stores[r] ?? 0),
-      );
-      expect(newTotal - after, 0);
-      conserved(twice);
-    },
-  );
+      final rolled = MatchEngine.roll(s);
+      if (Resource.values.every(
+        (r) =>
+            (rolled.players[0].stores[r] ?? 0) == (s.players[0].stores[r] ?? 0),
+      )) {
+        selected = s;
+        break;
+      }
+    }
+    expect(selected, isNotNull);
+    var s = selected!;
+    final players = s.players.toList();
+    players[0] = players[0].copyWith(
+      developments: {StrategyDeck.innovation: 4},
+    );
+    s = s.copyWith(players: players, dryRolls: {0: 1});
+    final reservoir = MatchEngine.roll(
+      s.copyWith(
+        players: [
+          players[0].copyWith(developments: {StrategyDeck.innovation: 3}),
+          ...players.skip(1),
+        ],
+      ),
+    );
+    expect(
+      reservoir.players[0].stores[Resource.wheat],
+      (s.players[0].stores[Resource.wheat] ?? 0) + 1,
+    );
+    final historical = MatchEngine.roll(
+      draft(
+        s.seed,
+        3,
+        const MatchBalance(),
+      ).copyWith(players: players, dryRolls: {0: 1}),
+    );
+    expect(historical.players[0].stores, s.players[0].stores);
+    final before = Resource.values.fold<int>(
+      0,
+      (sum, r) => sum + (s.players[0].stores[r] ?? 0),
+    );
+    final recovered = MatchEngine.roll(s);
+    final after = Resource.values.fold<int>(
+      0,
+      (sum, r) => sum + (recovered.players[0].stores[r] ?? 0),
+    );
+    expect(after - before, 2);
+    expect(recovered.reliefUsed, contains(0));
+    final twice = MatchEngine.roll(
+      recovered.copyWith(
+        phase: MatchPhase.roll,
+        rollCount: s.rollCount,
+        dryRolls: {0: 3},
+      ),
+    );
+    final newTotal = Resource.values.fold<int>(
+      0,
+      (sum, r) => sum + (twice.players[0].stores[r] ?? 0),
+    );
+    expect(newTotal - after, 0);
+    conserved(twice);
+  });
+
+  test('Trade Wharf doubles commodities and preserves historical receipts', () {
+    var s = fund(draft(55).copyWith(phase: MatchPhase.actions), 0, {
+      Resource.wood: 6,
+    });
+    s = s.copyWith(
+      players: [
+        s.current.copyWith(developments: {StrategyDeck.commerce: 3}),
+        ...s.players.skip(1),
+      ],
+    );
+    final exchanged = MatchEngine.apply(
+      s,
+      const BankExchange(Resource.wood, Resource.paper, times: 2),
+    );
+    expect(exchanged.current.stores[Resource.paper], 4);
+    expect(MatchEngine.bankTradeReceipt(s, Resource.coin), 2);
+    expect(MatchEngine.bankTradeReceipt(s, Resource.wheat), 1);
+    final historical = MatchBalance.fromJson(const MatchBalance().toJson());
+    final oldState = draft(55, 3, historical).copyWith(players: s.players);
+    expect(MatchEngine.bankTradeReceipt(oldState, Resource.paper), 1);
+    expect(MatchEngine.bankTradeReceipt(oldState, Resource.cloth), 2);
+    expect(
+      MatchBalance.fromJson(s.balance.toJson()).reworkedRealmRewards,
+      true,
+    );
+    conserved(exchanged);
+  });
 
   test('seeded full-match event log and export/import stay byte-identical', () {
     for (var seed = 10; seed < 35; seed++) {
@@ -548,7 +594,15 @@ void main() {
         s,
         const BankExchange(Resource.wood, Resource.brick),
       );
-      expect(s.current.stores[Resource.brick], before + 2);
+      expect(s.current.stores[Resource.brick], before + 1);
+      expect(MatchEngine.bankTradeReceipt(s, Resource.coin), 2);
+      final historical = draft(
+        234,
+        3,
+        const MatchBalance(),
+      ).copyWith(players: s.players);
+      expect(MatchEngine.bankTradeReceipt(historical, Resource.brick), 2);
+      expect(MatchEngine.score(s, 0), MatchEngine.score(historical, 0) + 1);
       expect(MatchEngine.tradeRate(s, 0), 2);
       conserved(s);
     },

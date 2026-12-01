@@ -35,7 +35,9 @@ void main() {
       expect(prefs.getStringList('gameplay_hints_seen_v1'), isNull);
       expect(resetHints, findsNothing);
       final icons = find.byKey(const ValueKey('settings-resource-icons'));
-      final iconPack = find.byKey(const ValueKey('resource-icon-pack-tabletop'));
+      final iconPack = find.byKey(
+        const ValueKey('resource-icon-pack-tabletop'),
+      );
       await tester.ensureVisible(icons);
       await tester.tap(icons);
       await tester.pumpAndSettle();

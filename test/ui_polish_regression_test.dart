@@ -10,6 +10,7 @@ import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:stone_and_banner/ui/match_activity.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
+import 'package:stone_and_banner/ui/resource_icon.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
@@ -302,6 +303,7 @@ void main() {
       theme: ThemeData(fontFamily: 'NotoSans', brightness: Brightness.dark),
       home: MatchView(state: state, onEvent: (_) {}, observing: true),
     );
+    await tester.runAsync(loadResourceIcons);
     await tester.runAsync(loadTabletopArt);
     await tester.pumpWidget(screen(before));
     await tester.runAsync(loadTabletopArt);
