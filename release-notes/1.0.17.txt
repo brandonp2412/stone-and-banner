@@ -1,0 +1,5 @@
+- Undo recent moves and pause multiplayer turn timers during disconnections.
+- Smoother bot-turn transitions, improved tabletop artwork and reduced rendering overhead.
+- Reworked realm rewards and improved trade controls.
+- Persistent resource tray, two-column reactions and polished match controls.
+- More reliable road selection alongside enlarged building hit targets.
