@@ -74,13 +74,13 @@ for path in sorted((ROOT / "test").rglob("*.dart")):
             report(path, source, match.start(), "Use a stable test ID for interactions")
 
 
-for path in sorted((ROOT / "tool").glob("*browser_smoke.py")) + [ROOT / "tool/capture_readme_screenshots.py"]:
+for path in [ROOT / "tool/browser_smoke.dart", ROOT / "tool/capture_readme_screenshots.dart"]:
     source = path.read_text()
     for match in re.finditer(
-        r"\.(?:get_by_text|get_by_role|get_by_label|get_by_placeholder|get_by_title)\s*\(",
+        r"\.(?:get_by_text|get_by_role|get_by_label|get_by_placeholder|get_by_title|findElement|findElements)\s*\(",
         source,
     ):
-        report(path, source, match.start(), "Use browser_test_ids.test_id / click_id")
+        report(path, source, match.start(), "Use browser_harness.dart stable ID helpers")
 
 
 if errors:
