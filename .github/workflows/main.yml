@@ -24,7 +24,7 @@ jobs:
       - name: Test release notes validation
         run: python3 -m unittest discover -s scripts -p test_release_notes.py
       - name: Check stable test selectors
-        run: python3 tool/check_test_selectors.py
+        run: dart run tool/check_test_selectors.dart
       - name: Check Dart formatting
         run: dart format --output=none --set-exit-if-changed lib test
       - name: Analyze Dart code

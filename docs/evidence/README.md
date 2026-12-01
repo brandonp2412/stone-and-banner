@@ -1,7 +1,5 @@
 # Screenshot evidence
 
-The dated directories here contain historical QA captures and logs. Their images record the app as it appeared during those sessions.
+[Historical QA evidence](https://github.com/brandonp2412/stone-and-banner/tree/d1d2eee1aca5883805574eac34bc481a37d7bf7e/docs/evidence) is retained in Git history.
 
-Current product screenshots live in [Fastlane screenshots](../../fastlane/metadata/android/en-US/images/) and are displayed in the [project README](../../README.md). Regenerate those images with `tool/capture_readme_screenshots.dart`; it captures the current app and checks its visible text for retired terminology.
-
-Visual regression baselines live in `test/goldens/` and `tool/visual_snapshots/`. Refresh them from their Flutter tests when the intended UI changes, then review the generated images before committing them.
+Current product screenshots are in [Fastlane](../../fastlane/metadata/android/en-US/images/) and the [README](../../README.md). Regenerate with `dart run tool/capture_readme_screenshots.dart`. Visual regression baselines remain in `test/goldens/` and `tool/visual_snapshots/`.
