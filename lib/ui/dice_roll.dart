@@ -81,10 +81,12 @@ class _DiceRollState extends State<DiceRoll>
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: Transform.translate(
                             offset: Offset(
-                              landed
-                                  ? 0
-                                  : (i == 0 ? -180 : 160) *
-                                        math.pow(1 - t / .65, 3).toDouble(),
+                              switch (true) {
+                                _ when landed => 0,
+                                _ =>
+                                  (i == 0 ? -180 : 160) *
+                                      math.pow(1 - t / .65, 3).toDouble(),
+                              },
                               landed
                                   ? 0
                                   : 120 * math.pow(1 - t / .65, 3).toDouble() -
@@ -95,18 +97,20 @@ class _DiceRollState extends State<DiceRoll>
                                                 .abs(),
                             ),
                             child: Transform.rotate(
-                              angle: landed
-                                  ? 0
-                                  : (1 - t / .65) * math.pi * (i == 0 ? 4 : -4),
+                              angle: switch (true) {
+                                _ when landed => 0,
+                                _ =>
+                                  (1 - t / .65) * math.pi * (i == 0 ? 4 : -4),
+                              },
                               child: RepaintBoundary(
                                 child: CustomPaint(
                                   size: const Size(64, 64),
                                   painter: _DiePainter(
-                                    landed
-                                        ? (i == 0
-                                              ? widget.first
-                                              : widget.second)
-                                        : 1 + ((t * 30).floor() + i * 3) % 6,
+                                    switch (true) {
+                                      _ when landed =>
+                                        (i == 0 ? widget.first : widget.second),
+                                      _ => 1 + ((t * 30).floor() + i * 3) % 6,
+                                    },
                                     i == 0
                                         ? gameColor(
                                             context,
@@ -142,11 +146,13 @@ class _DiceRollState extends State<DiceRoll>
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      landed
-                          ? widget.first == 0
-                                ? 'Awaiting the realm’s roll'
-                                : '${widget.first} + ${widget.second} = ${widget.first + widget.second}'
-                          : 'Rolling…',
+                      switch (true) {
+                        _ when landed =>
+                          widget.first == 0
+                              ? 'Awaiting the realm’s roll'
+                              : '${widget.first} + ${widget.second} = ${widget.first + widget.second}',
+                        _ => 'Rolling…',
+                      },
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
                             color: gameColor(context, Colors.white),

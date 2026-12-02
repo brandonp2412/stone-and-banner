@@ -5,13 +5,10 @@ extension _MatchBoardEffects on _MatchViewState {
     animation: _roadBreakController,
     builder: (context, child) {
       final t = _roadBreakController.value;
-      final fade =
-          (t < .12
-                  ? t / .12
-                  : t > .8
-                  ? (1 - t) / .2
-                  : 1.0)
-              .clamp(0.0, 1.0);
+      final fade = (switch (true) {
+        _ when t < .12 => t / .12,
+        _ => t > .8 ? (1 - t) / .2 : 1.0,
+      }).clamp(0.0, 1.0);
       return Align(
         alignment: const Alignment(0, -.65),
         child: Opacity(
@@ -58,13 +55,10 @@ extension _MatchBoardEffects on _MatchViewState {
     animation: _crownRoadController,
     builder: (context, child) {
       final t = _crownRoadController.value;
-      final opacity =
-          (t < .16
-                  ? t / .16
-                  : t > .78
-                  ? (1 - t) / .22
-                  : 1.0)
-              .clamp(0.0, 1.0);
+      final opacity = (switch (true) {
+        _ when t < .16 => t / .16,
+        _ => t > .78 ? (1 - t) / .22 : 1.0,
+      }).clamp(0.0, 1.0);
       return Opacity(
         opacity: opacity,
         child: Align(
@@ -122,13 +116,10 @@ extension _MatchBoardEffects on _MatchViewState {
     animation: _cityFallController,
     builder: (context, child) {
       final t = _cityFallController.value;
-      final fade =
-          (t < .15
-                  ? t / .15
-                  : t > .82
-                  ? (1 - t) / .18
-                  : 1.0)
-              .clamp(0.0, 1.0);
+      final fade = (switch (true) {
+        _ when t < .15 => t / .15,
+        _ => t > .82 ? (1 - t) / .18 : 1.0,
+      }).clamp(0.0, 1.0);
       final shake = math.sin(t * 64) * (1 - t) * 13;
       final mine = _fallenCityOwner == s.players[viewerSeat].id;
       if (!mine) {

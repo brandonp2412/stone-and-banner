@@ -278,17 +278,17 @@ class P2pTransport {
     final hasRelay = sdp.contains(' typ relay');
     final hasPublic = sdp.contains(' typ srflx') || sdp.contains(' typ prflx');
     final hasHost = sdp.contains(' typ host');
-    _signal(
-      id,
-      'diagnostic',
-      hasRelay
-          ? 'TURN relay candidate gathered; WAN path can traverse carrier NAT.'
-          : hasPublic
-          ? 'Public STUN candidate found; direct internet connection can be attempted.'
-          : hasHost
-          ? 'Only local candidates available; direct internet connection may fail.'
-          : 'No ICE candidates found; check network connectivity.',
-    );
+    _signal(id, 'diagnostic', switch (true) {
+      _ when hasRelay =>
+        'TURN relay candidate gathered; WAN path can traverse carrier NAT.',
+      _ => switch (true) {
+        _ when hasPublic => 'Public STUN candidate found; direct internet connection can be attempted.',
+        _ =>
+          hasHost
+              ? 'Only local candidates available; direct internet connection may fail.'
+              : 'No ICE candidates found; check network connectivity.',
+      },
+    });
     // This subnet is reserved for device-control WireGuard. WebRTC may
     // discover it as a host interface, but gameplay must never traverse it.
     final gameSdp = sdp
@@ -373,11 +373,10 @@ class P2pTransport {
           ? words[typeIndex + 1]
           : 'unknown',
       'protocol': words.length > 2 ? words[2].toLowerCase() : 'unknown',
-      'family': address.endsWith('.local')
-          ? 'mDNS'
-          : address.contains(':')
-          ? 'IPv6'
-          : 'IPv4',
+      'family': switch (true) {
+        _ when address.endsWith('.local') => 'mDNS',
+        _ => address.contains(':') ? 'IPv6' : 'IPv4',
+      },
       'mdns': address.endsWith('.local'),
       'privateIPv4': privateIp,
     };

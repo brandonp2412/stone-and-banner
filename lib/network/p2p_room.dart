@@ -227,21 +227,23 @@ class P2pRoom extends ChangeNotifier {
   final _guestTurnClock = Stopwatch();
   int? _guestTurnRemainingMs;
 
-  int? get _hostTurnRemainingMs => _clockKey == null
-      ? null
-      : (_turnAllowance.inMilliseconds -
-                (_turnClock.isRunning ? _turnClock.elapsedMilliseconds : 0))
-            .clamp(0, 150000);
+  int? get _hostTurnRemainingMs => switch (true) {
+    _ when _clockKey == null => null,
+    _ =>
+      (_turnAllowance.inMilliseconds -
+              (_turnClock.isRunning ? _turnClock.elapsedMilliseconds : 0))
+          .clamp(0, 150000),
+  };
 
   int? get turnSecondsRemaining {
-    final remaining = isHost
-        ? _hostTurnRemainingMs
-        : _guestTurnRemainingMs == null
-        ? null
-        : (_guestTurnRemainingMs! - _guestTurnClock.elapsedMilliseconds).clamp(
-            0,
-            150000,
-          );
+    final remaining = switch (true) {
+      _ when isHost => _hostTurnRemainingMs,
+      _ =>
+        _guestTurnRemainingMs == null
+            ? null
+            : (_guestTurnRemainingMs! - _guestTurnClock.elapsedMilliseconds)
+                  .clamp(0, 150000),
+    };
     return remaining == null ? null : (remaining / 1000).ceil();
   }
 

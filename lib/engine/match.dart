@@ -165,11 +165,10 @@ class MatchEngine {
           s.sites[dock.edge.b]?.owner != player) {
         continue;
       }
-      final rate = dock.resource == null
-          ? 3
-          : give == dock.resource
-          ? 2
-          : 4;
+      final rate = switch (true) {
+        _ when dock.resource == null => 3,
+        _ => give == dock.resource ? 2 : 4,
+      };
       if (rate < dockRate) dockRate = rate;
     }
     final best = [for (var i = 0; i < s.players.length; i++) score(s, i)]
@@ -298,12 +297,11 @@ class MatchEngine {
         site.structure == Structure.capital) {
       return false;
     }
-    return affordable(
-      s,
-      site.structure == Structure.village
-          ? (s.reaverScars.contains(vertex) ? rebuildCost : townCost)
-          : capitalCost,
-    );
+    return affordable(s, switch (true) {
+      _ when site.structure == Structure.village =>
+        (s.reaverScars.contains(vertex) ? rebuildCost : townCost),
+      _ => capitalCost,
+    });
   }
 
   static Map<Resource, int> developmentCost(
@@ -463,9 +461,10 @@ class MatchEngine {
         .length;
     // The first raid is the introductory difficulty. Subsequent raids need
     // stronger defence; no towns still means there is nothing to raid.
-    return towns == 0
-        ? 0
-        : towns + (s.invasions > 0 ? s.balance.raidBonusAfterFirst : 0);
+    return switch (true) {
+      _ when towns == 0 => 0,
+      _ => towns + (s.invasions > 0 ? s.balance.raidBonusAfterFirst : 0),
+    };
   }
 
   /// Uses the same immutable resolution as the recorded event. Aid may still
@@ -1139,11 +1138,10 @@ class MatchEngine {
       for (var i = 0; i < lengths.length; i++)
         if (lengths[i] == largest) i,
     ];
-    final holder = tied.length == 1
-        ? tied.single
-        : tied.contains(s.crownRoadHolder)
-        ? s.crownRoadHolder
-        : null;
+    final holder = switch (true) {
+      _ when tied.length == 1 => tied.single,
+      _ => tied.contains(s.crownRoadHolder) ? s.crownRoadHolder : null,
+    };
     return holder == null
         ? s.copyWith(clearRoadHolder: true)
         : s.copyWith(crownRoadHolder: holder);

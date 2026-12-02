@@ -112,15 +112,18 @@ class StrategyHand extends StatelessWidget {
     bool forceDetails = false,
   }) async {
     final card = state.current.cards[handIndex].definition;
-    final options = !_canAct
-        ? <PlayStrategyCard>[]
-        : onlineOptions == null
-        ? MatchEngine.legalCardPlays(state, handIndex)
-        : [
-            for (final e in (onlineOptions!['$handIndex'] as List? ?? []))
-              RoomProtocol.eventFromJson(Map<String, dynamic>.from(e as Map))
-                  as PlayStrategyCard,
-          ];
+    final options = switch (true) {
+      _ when !_canAct => <PlayStrategyCard>[],
+      _ =>
+        onlineOptions == null
+            ? MatchEngine.legalCardPlays(state, handIndex)
+            : [
+                for (final e in (onlineOptions!['$handIndex'] as List? ?? []))
+                  RoomProtocol.eventFromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ) as PlayStrategyCard,
+              ],
+    };
 
     final boardTargeted = usesMap(card.power) && onChooseOnMap != null;
     if (boardTargeted && !forceDetails && options.isNotEmpty) {
@@ -133,10 +136,12 @@ class StrategyHand extends StatelessWidget {
     String groupId(PlayStrategyCard option) => card.power == CardPower.seizeGood
         ? 'player-${option.target}'
         : 'give-${option.give!.name}';
-    String groupTitle(PlayStrategyCard option) =>
-        card.power == CardPower.seizeGood
-        ? 'Player ${state.players[option.target!].id}'
-        : 'Give ${card.power == CardPower.leverageSwap ? 2 : 1} ${option.give!.displayName}';
+    String groupTitle(PlayStrategyCard option) => switch (true) {
+      _ when card.power == CardPower.seizeGood =>
+        'Player ${state.players[option.target!].id}',
+      _ =>
+        'Give ${card.power == CardPower.leverageSwap ? 2 : 1} ${option.give!.displayName}',
+    };
     final grouped = {
       CardPower.swap,
       CardPower.portSwap,
@@ -155,18 +160,23 @@ class StrategyHand extends StatelessWidget {
       context: context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, refresh) {
-          final visible = grouped
-              ? (selectedGroup == null
-                    ? <PlayStrategyCard>[]
-                    : groups[selectedGroup]!)
-              : options;
-          final heading = grouped && selectedGroup == null
-              ? (card.power == CardPower.seizeGood
-                    ? 'Choose a rival'
-                    : 'Choose what to give')
-              : card.power == CardPower.fixedGoods
-              ? 'Effect'
-              : 'Choose a legal target or exchange';
+          final visible = switch (true) {
+            _ when grouped =>
+              (selectedGroup == null
+                  ? <PlayStrategyCard>[]
+                  : groups[selectedGroup]!),
+            _ => options,
+          };
+          final heading = switch (true) {
+            _ when grouped && selectedGroup == null =>
+              (card.power == CardPower.seizeGood
+                  ? 'Choose a rival'
+                  : 'Choose what to give'),
+            _ =>
+              card.power == CardPower.fixedGoods
+                  ? 'Effect'
+                  : 'Choose a legal target or exchange',
+          };
           final detail = SingleChildScrollView(
             padding: EdgeInsets.all(isCompactLandscape(sheetContext) ? 8 : 16),
             child: Column(
@@ -216,79 +226,80 @@ class StrategyHand extends StatelessWidget {
                 ),
               if (options.isNotEmpty)
                 Expanded(
-                  child: boardTargeted
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.map_outlined, size: 48),
-                                const SizedBox(height: 12),
-                                const Text(
-                                  'Choose the highlighted location on the realm map.',
-                                  textAlign: TextAlign.center,
-                                ),
-                                const SizedBox(height: 12),
-                                Semantics(
-                                  identifier: 'card-choose-map',
-                                  child: FilledButton.icon(
-                                    key: ValueKey('card-choose-map'),
-                                    onPressed: () {
-                                      Navigator.pop(sheetContext);
-                                      onChooseOnMap!(card, options);
-                                    },
-                                    icon: const Icon(Icons.place_outlined),
-                                    label: const Text('Choose on map'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                      : grouped && selectedGroup == null
-                      ? ListView(
+                  child: switch (true) {
+                    _ when boardTargeted => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            for (final entry in groups.entries)
-                              ListTile(
-                                key: ValueKey('card-group-${entry.key}'),
-                                title: ResourceLabel(
-                                  groupTitle(entry.value.first),
-                                  showNames: true,
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => refresh(() {
-                                  selectedGroup = entry.key;
-                                  selectedOption = null;
-                                }),
+                            const Icon(Icons.map_outlined, size: 48),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Choose the highlighted location on the realm map.',
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 12),
+                            Semantics(
+                              identifier: 'card-choose-map',
+                              child: FilledButton.icon(
+                                key: ValueKey('card-choose-map'),
+                                onPressed: () {
+                                  Navigator.pop(sheetContext);
+                                  onChooseOnMap!(card, options);
+                                },
+                                icon: const Icon(Icons.place_outlined),
+                                label: const Text('Choose on map'),
                               ),
+                            ),
                           ],
-                        )
-                      : ListView.builder(
-                          key: const ValueKey('card-options-list'),
-                          itemCount: visible.length,
-                          itemBuilder: (_, i) {
-                            final option = visible[i];
-                            final selected = identical(selectedOption, option);
-                            return ListTile(
-                              key: ValueKey(
-                                'card-option-${option.vertex ?? '-'}-${option.tile ?? '-'}-${option.target ?? '-'}-${option.give?.name ?? '-'}-${option.receive?.name ?? '-'}',
-                              ),
-                              selected: selected,
-                              leading: Icon(
-                                selected
-                                    ? Icons.check_circle
-                                    : Icons.radio_button_unchecked,
-                              ),
-                              title: ResourceLabel(
-                                _optionLabel(card, option),
-                                adaptive: true,
-                              ),
-                              onTap: () =>
-                                  refresh(() => selectedOption = option),
-                            );
-                          },
                         ),
+                      ),
+                    ),
+                    _ => switch (true) {
+                      _ when grouped && selectedGroup == null => ListView(
+                        children: [
+                          for (final entry in groups.entries)
+                            ListTile(
+                              key: ValueKey('card-group-${entry.key}'),
+                              title: ResourceLabel(
+                                groupTitle(entry.value.first),
+                                showNames: true,
+                              ),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => refresh(() {
+                                selectedGroup = entry.key;
+                                selectedOption = null;
+                              }),
+                            ),
+                        ],
+                      ),
+                      _ => ListView.builder(
+                        key: const ValueKey('card-options-list'),
+                        itemCount: visible.length,
+                        itemBuilder: (_, i) {
+                          final option = visible[i];
+                          final selected = identical(selectedOption, option);
+                          return ListTile(
+                            key: ValueKey(
+                              'card-option-${option.vertex ?? '-'}-${option.tile ?? '-'}-${option.target ?? '-'}-${option.give?.name ?? '-'}-${option.receive?.name ?? '-'}',
+                            ),
+                            selected: selected,
+                            leading: Icon(
+                              selected
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                            ),
+                            title: ResourceLabel(
+                              _optionLabel(card, option),
+                              adaptive: true,
+                            ),
+                            onTap: () => refresh(() => selectedOption = option),
+                          );
+                        },
+                      ),
+                    },
+                  },
                 ),
               Padding(
                 padding: const EdgeInsets.all(8),
@@ -365,27 +376,27 @@ class StrategyHand extends StatelessWidget {
               width: isCompactLandscape(sheetContext)
                   ? MediaQuery.sizeOf(sheetContext).width - 8
                   : 760,
-              height: isCompactLandscape(sheetContext)
-                  ? MediaQuery.sizeOf(sheetContext).height - 8
-                  : math.min(
-                      MediaQuery.sizeOf(sheetContext).height * .94,
-                      MediaQuery.sizeOf(sheetContext).width >= 800
-                          ? math.max(
-                              360.0,
-                              (boardTargeted
-                                      ? 400.0
-                                      : 150.0 +
-                                            math.max(
-                                                  groups.length,
-                                                  options.length,
-                                                ) *
-                                                56) *
-                                  MediaQuery.textScalerOf(sheetContext)
-                                      .scale(14) /
-                                  14,
-                            )
-                          : double.infinity,
-                    ),
+              height: switch (true) {
+                _ when isCompactLandscape(sheetContext) =>
+                  MediaQuery.sizeOf(sheetContext).height - 8,
+                _ => math.min(
+                  MediaQuery.sizeOf(sheetContext).height * .94,
+                  switch (true) {
+                    _ when MediaQuery.sizeOf(sheetContext).width >= 800 =>
+                      math.max(
+                        360.0,
+                        (boardTargeted
+                                ? 400.0
+                                : 150.0 +
+                                      math.max(groups.length, options.length) *
+                                          56) *
+                            MediaQuery.textScalerOf(sheetContext).scale(14) /
+                            14,
+                      ),
+                    _ => double.infinity,
+                  },
+                ),
+              },
               child: Column(
                 children: [
                   Padding(
@@ -417,28 +428,31 @@ class StrategyHand extends StatelessWidget {
                   const Divider(height: 1),
                   Expanded(
                     child: LayoutBuilder(
-                      builder: (_, bounds) => options.isEmpty
-                          ? Column(
-                              children: [
-                                Expanded(child: detail),
-                                decisions,
-                              ],
-                            )
-                          : bounds.maxWidth >= 560
-                          ? Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Expanded(flex: 2, child: detail),
-                                const VerticalDivider(width: 1),
-                                Expanded(flex: 3, child: decisions),
-                              ],
-                            )
-                          : Column(
-                              children: [
-                                Expanded(child: detail),
-                                Expanded(flex: 2, child: decisions),
-                              ],
-                            ),
+                      builder: (_, bounds) => switch (true) {
+                        _ when options.isEmpty => Column(
+                          children: [
+                            Expanded(child: detail),
+                            decisions,
+                          ],
+                        ),
+                        _ =>
+                          bounds.maxWidth >= 560
+                              ? Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Expanded(flex: 2, child: detail),
+                                    const VerticalDivider(width: 1),
+                                    Expanded(flex: 3, child: decisions),
+                                  ],
+                                )
+                              : Column(
+                                  children: [
+                                    Expanded(child: detail),
+                                    Expanded(flex: 2, child: decisions),
+                                  ],
+                                ),
+                      },
                     ),
                   ),
                 ],

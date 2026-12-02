@@ -243,32 +243,29 @@ extension _MatchPlayerControls on _MatchViewState {
   }) => LayoutBuilder(
     builder: (context, bounds) {
       final winner = MatchEngine.winner(s);
-      final actingLabel = s.pendingDiscards.isNotEmpty
-          ? 'Discard'
-          : s.tactical != null
-          ? 'Respond'
-          : 'Turn';
+      final actingLabel = switch (true) {
+        _ when s.pendingDiscards.isNotEmpty => 'Discard',
+        _ => s.tactical != null ? 'Respond' : 'Turn',
+      };
       final size = MediaQuery.sizeOf(context);
       final portrait = size.height > size.width && bounds.maxWidth < 600;
-      final height = portrait
-          ? math.max(
-              52.0,
-              MediaQuery.textScalerOf(context).scale(12) * 1.2 +
-                  MediaQuery.textScalerOf(context).scale(10) * 1.2 +
-                  18,
-            )
-          : math.max(
-              bounds.maxWidth < 900
-                  ? bounds.maxWidth < 720
-                        ? 44.0
-                        : 52.0
-                  : _compact
-                  ? 48.0
-                  : 52.0,
-              MediaQuery.textScalerOf(context).scale(12) * 1.2 +
-                  MediaQuery.textScalerOf(context).scale(10) * 1.2 +
-                  18,
-            );
+      final height = switch (true) {
+        _ when portrait => math.max(
+          52.0,
+          MediaQuery.textScalerOf(context).scale(12) * 1.2 +
+              MediaQuery.textScalerOf(context).scale(10) * 1.2 +
+              18,
+        ),
+        _ => math.max(
+          switch (true) {
+            _ when bounds.maxWidth < 900 => bounds.maxWidth < 720 ? 44.0 : 52.0,
+            _ => _compact ? 48.0 : 52.0,
+          },
+          MediaQuery.textScalerOf(context).scale(12) * 1.2 +
+              MediaQuery.textScalerOf(context).scale(10) * 1.2 +
+              18,
+        ),
+      };
       // Give large accessibility text full-width cards in the horizontal list.
       final singleColumn =
           portrait &&
@@ -294,16 +291,17 @@ extension _MatchPlayerControls on _MatchViewState {
           twoRowBoard.isPortrait &&
           oneRowBoard.isPortrait &&
           twoRowBoard.radius >= oneRowBoard.radius;
-      final width = twoRows
-          ? (bounds.maxWidth - 8) / columns - 6
-          : portrait
-          ? singleColumn
-                ? bounds.maxWidth - 20
-                : (bounds.maxWidth - 26) / 2
-          : math.max(
-              124.0 * MediaQuery.textScalerOf(context).scale(12) / 12,
-              (bounds.maxWidth - 50) / s.players.length - 6,
-            );
+      final width = switch (true) {
+        _ when twoRows => (bounds.maxWidth - 8) / columns - 6,
+        _ => switch (true) {
+          _ when portrait =>
+            singleColumn ? bounds.maxWidth - 20 : (bounds.maxWidth - 26) / 2,
+          _ => math.max(
+            124.0 * MediaQuery.textScalerOf(context).scale(12) / 12,
+            (bounds.maxWidth - 50) / s.players.length - 6,
+          ),
+        },
+      };
       final tiles = <Widget>[
         for (final i in [
           viewerSeat,
@@ -318,24 +316,28 @@ extension _MatchPlayerControls on _MatchViewState {
                   ? 'own-player-tile'
                   : 'player-tile-$i',
               label:
-                  '${s.players[i].id}, ${MatchEngine.score(s, i)} of 15 Renown${i == winner
-                      ? ', winner'
-                      : i == s.actingSeat && winner == null
-                      ? ', active player'
-                      : ''}',
+                  '${s.players[i].id}, ${MatchEngine.score(s, i)} of 15 Renown${switch (true) {
+                    _ when i == winner => ', winner',
+                    _ => i == s.actingSeat && winner == null ? ', active player' : '',
+                  }}',
               child: Tooltip(
-                message: i == viewerSeat
-                    ? 'Settings'
-                    : _canOpenTrade
-                    ? 'Trade with ${s.players[i].id}'
-                    : '${MatchEngine.score(s, i)} Renown',
+                message: switch (true) {
+                  _ when i == viewerSeat => 'Settings',
+                  _ =>
+                    _canOpenTrade
+                        ? 'Trade with ${s.players[i].id}'
+                        : '${MatchEngine.score(s, i)} Renown',
+                },
                 child: InkWell(
                   key: ValueKey('player-tile-$i'),
-                  onTap: i == viewerSeat
-                      ? _openPlayerOptions
-                      : _canOpenTrade
-                      ? () => _openTrade(_TradeKind.player, initialTarget: i)
-                      : null,
+                  onTap: switch (true) {
+                    _ when i == viewerSeat => _openPlayerOptions,
+                    _ =>
+                      _canOpenTrade
+                          ? () =>
+                                _openTrade(_TradeKind.player, initialTarget: i)
+                          : null,
+                  },
                   child: Container(
                     width: desktopWidths?[i] ?? width,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -425,13 +427,19 @@ extension _MatchPlayerControls on _MatchViewState {
                                     )
                                   else if (!portrait)
                                     _clockLabel(
-                                      (clock) => i == winner
-                                          ? 'Winner'
-                                          : i == s.actingSeat && winner == null
-                                          ? '$actingLabel · $clock${s.crownRoadHolder == i ? ' · Road +2' : ''}'
-                                          : s.crownRoadHolder == i
-                                          ? 'Crown road · +2 Renown'
-                                          : 'Realm ${i + 1}',
+                                      (clock) => switch (true) {
+                                        _ when i == winner => 'Winner',
+                                        _ => switch (true) {
+                                          _
+                                              when i == s.actingSeat &&
+                                                  winner == null =>
+                                            '$actingLabel · $clock${s.crownRoadHolder == i ? ' · Road +2' : ''}',
+                                          _ =>
+                                            s.crownRoadHolder == i
+                                                ? 'Crown road · +2 Renown'
+                                                : 'Realm ${i + 1}',
+                                        },
+                                      },
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -663,38 +671,37 @@ extension _MatchPlayerControls on _MatchViewState {
         ),
         SizedBox(
           width: railWidth,
-          child: _reviewingFinishedMatch
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  child: _resultsButton(),
-                )
-              : _canFastForward
-              ? Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  child: _fastForwardButton(),
-                )
-              : Visibility(
-                  visible:
-                      s.tactical == null &&
-                      !widget.observing &&
-                      s.phase != MatchPhase.finished,
-                  maintainSize: true,
-                  maintainAnimation: true,
-                  maintainState: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
+          child: switch (true) {
+            _ when _reviewingFinishedMatch => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: _resultsButton(),
+            ),
+            _ =>
+              _canFastForward
+                  ? Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: _fastForwardButton(),
+                    )
+                  : Visibility(
+                      visible:
+                          s.tactical == null &&
+                          !widget.observing &&
+                          s.phase != MatchPhase.finished,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        child: _turnButtons(),
+                      ),
                     ),
-                    child: _turnButtons(),
-                  ),
-                ),
+          },
         ),
       ],
     ),
@@ -716,13 +723,13 @@ extension _MatchPlayerControls on _MatchViewState {
       builder: (context, visibility, _) {
         final showCards = _actionTabs.contains(2);
         final width = bounds.maxWidth / (3 + (showCards ? visibility : 0));
-        final baseHeight =
-            isCompactLandscape(context) &&
-                MediaQuery.sizeOf(context).width < 900
-            ? 44.0
-            : _compact
-            ? 48.0
-            : 54.0;
+        final baseHeight = switch (true) {
+          _
+              when isCompactLandscape(context) &&
+                  MediaQuery.sizeOf(context).width < 900 =>
+            44.0,
+          _ => _compact ? 48.0 : 54.0,
+        };
         const indicatorWeight = 2.0;
         final height = math.max(
           baseHeight,

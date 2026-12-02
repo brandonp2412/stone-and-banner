@@ -716,19 +716,24 @@ class _StoneBannerAppState extends State<StoneBannerApp>
               (offerId == null || offer.id == offerId) &&
               offer.canRespond(seat),
         );
-    final humanTradeReply = event is RespondTrade
-        ? eligibleTradeRecipient(event.player, event.offerId)
-        : event is ProposeTrade && event.counterOf != null
-        ? eligibleTradeRecipient(
-            event.counterActor ??
-                (previous.offers
-                        .where((o) => o.id == event.counterOf)
-                        .firstOrNull
-                        ?.target ??
-                    -1),
-            event.counterOf,
-          )
-        : false;
+    final humanTradeReply = switch (true) {
+      _ when event is RespondTrade => eligibleTradeRecipient(
+        event.player,
+        event.offerId,
+      ),
+      _ =>
+        event is ProposeTrade && event.counterOf != null
+            ? eligibleTradeRecipient(
+                event.counterActor ??
+                    (previous.offers
+                            .where((o) => o.id == event.counterOf)
+                            .firstOrNull
+                            ?.target ??
+                        -1),
+                event.counterOf,
+              )
+            : false,
+    };
     if (aiActing && !humanTradeReply) return;
     if (aiSeats.contains(previous.actingSeat) && !humanTradeReply) return;
     try {
@@ -869,310 +874,295 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         ),
       ),
       themeMode: themeMode,
-      home: kIsWeb && !_dismissedInitialP2pLink && _hasInitialP2pLink
-          ? P2pRoomPage(
-              friends: _friends,
-              onExitToHome: () =>
-                  setState(() => _dismissedInitialP2pLink = true),
-            )
-          : Builder(
-              builder: (context) => PopScope(
-                canPop: page == Page.home,
-                onPopInvokedWithResult: (didPop, result) {
-                  if (!didPop) unawaited(_backFromPage(context));
+      home: switch (true) {
+        _ when kIsWeb && !_dismissedInitialP2pLink && _hasInitialP2pLink =>
+          P2pRoomPage(
+            friends: _friends,
+            onExitToHome: () => setState(() => _dismissedInitialP2pLink = true),
+          ),
+        _ => Builder(
+          builder: (context) => PopScope(
+            canPop: page == Page.home,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) unawaited(_backFromPage(context));
+            },
+            child: Focus(
+              autofocus: true,
+              skipTraversal: true,
+              onKeyEvent: (_, event) {
+                final focusedContext =
+                    FocusManager.instance.primaryFocus?.context;
+                final editingText =
+                    focusedContext?.widget is EditableText ||
+                    focusedContext
+                            ?.findAncestorWidgetOfExactType<EditableText>() !=
+                        null;
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.space &&
+                    aiActing &&
+                    !autoSkipBots &&
+                    page == Page.board &&
+                    Navigator.of(context).canPop() == false &&
+                    !editingText) {
+                  _fastForwardBots();
+                  return KeyEventResult.handled;
+                }
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.escape &&
+                    !editingText &&
+                    (page != Page.home || Navigator.of(context).canPop())) {
+                  Navigator.of(context).maybePop();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: Scaffold(
+                appBar: switch (true) {
+                  _
+                      when page == Page.board ||
+                          MediaQuery.sizeOf(context).width < 900 =>
+                    null,
+                  _ => AppBar(
+                    actions: [
+                      IconButton(
+                        tooltip: 'Settings',
+                        icon: const Icon(Icons.settings),
+                        onPressed: () => _showSettings(context),
+                      ),
+                    ],
+                    toolbarHeight: 48,
+                    centerTitle: false,
+                    leading: page == Page.home
+                        ? const Icon(Icons.flag_outlined)
+                        : IconButton(
+                            key: ValueKey('page-back'),
+                            tooltip: 'Back to Home',
+                            onPressed: () {
+                              _pauseAi();
+                              setState(() => page = Page.home);
+                            },
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                    title: const Text(
+                      'STONE & BANNER',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 2.5,
+                      ),
+                    ),
+                  ),
                 },
-                child: Focus(
-                  autofocus: true,
-                  skipTraversal: true,
-                  onKeyEvent: (_, event) {
-                    final focusedContext =
-                        FocusManager.instance.primaryFocus?.context;
-                    final editingText =
-                        focusedContext?.widget is EditableText ||
-                        focusedContext
-                                ?.findAncestorWidgetOfExactType<
-                                  EditableText
-                                >() !=
-                            null;
-                    if (event is KeyDownEvent &&
-                        event.logicalKey == LogicalKeyboardKey.space &&
-                        aiActing &&
-                        !autoSkipBots &&
-                        page == Page.board &&
-                        Navigator.of(context).canPop() == false &&
-                        !editingText) {
-                      _fastForwardBots();
-                      return KeyEventResult.handled;
-                    }
-                    if (event is KeyDownEvent &&
-                        event.logicalKey == LogicalKeyboardKey.escape &&
-                        !editingText &&
-                        (page != Page.home || Navigator.of(context).canPop())) {
-                      Navigator.of(context).maybePop();
-                      return KeyEventResult.handled;
-                    }
-                    return KeyEventResult.ignored;
-                  },
-                  child: Scaffold(
-                    appBar:
-                        page == Page.board ||
-                            MediaQuery.sizeOf(context).width < 900
-                        ? null
-                        : AppBar(
-                            actions: [
-                              IconButton(
-                                tooltip: 'Settings',
-                                icon: const Icon(Icons.settings),
-                                onPressed: () => _showSettings(context),
-                              ),
-                            ],
-                            toolbarHeight: 48,
-                            centerTitle: false,
-                            leading: page == Page.home
-                                ? const Icon(Icons.flag_outlined)
-                                : IconButton(
-                                    key: ValueKey('page-back'),
-                                    tooltip: 'Back to Home',
-                                    onPressed: () {
-                                      _pauseAi();
-                                      setState(() => page = Page.home);
-                                    },
-                                    icon: const Icon(Icons.arrow_back),
-                                  ),
-                            title: const Text(
-                              'STONE & BANNER',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 2.5,
-                              ),
-                            ),
-                          ),
-                    body: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        switch (page) {
-                          Page.home => LandingHall(
-                            onSettings: () => _showSettings(context),
-                            onNew: () => setState(() => page = Page.setup),
-                            onContinue: savedReplay == null ? null : resume,
-                            onReconnect: recoveryRoomKey == null
-                                ? null
-                                : () async {
-                                    await Navigator.of(context).push(
-                                      MaterialPageRoute<void>(
-                                        builder: (_) => P2pRoomPage(
-                                          friends: _friends,
-                                          initialRoomKey: recoveryRoomKey,
-                                        ),
-                                      ),
-                                    );
-                                    if (mounted) setState(() {});
-                                  },
-                            onRules: () => setState(() => page = Page.rules),
-                            onImport: () => importMatch(context),
-                            onHistory: () => _showMatchHistory(context),
-                            // Use one interoperable transport at the primary
-                            // entry point on Android, Linux and web.
-                            onP2p: null,
-                            onFriends: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) =>
-                                    FriendsPage(controller: _friends),
-                              ),
-                            ),
-                            onLan: () => Navigator.of(context).push(
-                              MaterialPageRoute<void>(
-                                builder: (_) => P2pRoomPage(friends: _friends),
-                              ),
-                            ),
-                          ),
-                          Page.setup => LayoutBuilder(
-                            builder: (context, bounds) =>
-                                bounds.maxWidth >= 1200
-                                ? Center(
-                                    child: Padding(
-                                      padding: const EdgeInsets.all(48),
-                                      child: ConstrainedBox(
-                                        constraints: const BoxConstraints(
-                                          maxWidth: 1100,
-                                          maxHeight: 640,
-                                        ),
-                                        child: _setupContent(context),
-                                      ),
+                body: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    switch (page) {
+                      Page.home => LandingHall(
+                        onSettings: () => _showSettings(context),
+                        onNew: () => setState(() => page = Page.setup),
+                        onContinue: savedReplay == null ? null : resume,
+                        onReconnect: recoveryRoomKey == null
+                            ? null
+                            : () async {
+                                await Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => P2pRoomPage(
+                                      friends: _friends,
+                                      initialRoomKey: recoveryRoomKey,
                                     ),
-                                  )
-                                : _setupContent(context),
-                          ),
-                          Page.board =>
-                            current == null
-                                ? Center(
-                                    child: FilledButton(
-                                      onPressed: () =>
-                                          setState(() => page = Page.setup),
-                                      child: const Text('Create a match'),
-                                    ),
-                                  )
-                                : handoff
-                                ? const SizedBox.expand()
-                                : MatchView(
-                                    key: ValueKey(current.seed),
-                                    state: current,
-                                    onEvent: dispatch,
-                                    onUndo: _turnUndo.canUndo(current)
-                                        ? _undoMove
-                                        : null,
-                                    onPlayAgain: _playAgain,
-                                    onHome: () {
-                                      _pauseAi();
-                                      setState(() => page = Page.home);
-                                    },
-                                    onRules: () {
-                                      _pauseAi();
-                                      setState(() => page = Page.rules);
-                                    },
-                                    onSettings: () => _showSettings(context),
-                                    pauseInBackground: pauseInBackground,
-                                    computerSeats: aiSeats,
-                                    visibleSeat: oneHumanMatch
-                                        ? 0
-                                        : current.actingSeat,
-                                    observing: aiActing,
-                                    fastForwardingBots: _skippingBots,
-                                    autoSkipBots: autoSkipBots,
-                                    onAutoSkipBotsChanged: _setAutoSkipBots,
-                                    onFastForward: aiActing && !autoSkipBots
-                                        ? _fastForwardBots
-                                        : null,
-                                    tradeReplyAllowed:
-                                        oneHumanMatch &&
-                                        (!autoSkipBots || !_skippingBots) &&
-                                        current.offers.any(
-                                          (offer) =>
-                                              offer.proposer ==
-                                                  current.active &&
-                                              offer.canRespond(0),
-                                        ),
                                   ),
-                          Page.rules => RulesPage(
-                            key: const ValueKey('stone-rules-page'),
-                            onBack: () => setState(() => page = Page.home),
+                                );
+                                if (mounted) setState(() {});
+                              },
+                        onRules: () => setState(() => page = Page.rules),
+                        onImport: () => importMatch(context),
+                        onHistory: () => _showMatchHistory(context),
+                        // Use one interoperable transport at the primary
+                        // entry point on Android, Linux and web.
+                        onP2p: null,
+                        onFriends: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => FriendsPage(controller: _friends),
                           ),
-                        },
-                        if (page == Page.board && handoff && current != null)
-                          Positioned.fill(
-                            child: Material(
-                              color: gameColor(
-                                context,
-                                const Color(0xff101e25),
-                              ),
-                              child: Center(
-                                child: SingleChildScrollView(
-                                  padding: const EdgeInsets.all(20),
+                        ),
+                        onLan: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => P2pRoomPage(friends: _friends),
+                          ),
+                        ),
+                      ),
+                      Page.setup => LayoutBuilder(
+                        builder: (context, bounds) => bounds.maxWidth >= 1200
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(48),
                                   child: ConstrainedBox(
                                     constraints: const BoxConstraints(
-                                      maxWidth: 560,
+                                      maxWidth: 1100,
+                                      maxHeight: 640,
                                     ),
-                                    child: Card(
-                                      child: Padding(
-                                        padding: const EdgeInsets.all(24),
-                                        child: Column(
-                                          mainAxisSize: MainAxisSize.min,
+                                    child: _setupContent(context),
+                                  ),
+                                ),
+                              )
+                            : _setupContent(context),
+                      ),
+                      Page.board => switch (true) {
+                        _ when current == null => Center(
+                          child: FilledButton(
+                            onPressed: () => setState(() => page = Page.setup),
+                            child: const Text('Create a match'),
+                          ),
+                        ),
+                        _ => switch (true) {
+                          _ when handoff => const SizedBox.expand(),
+                          _ => MatchView(
+                            key: ValueKey(current.seed),
+                            state: current,
+                            onEvent: dispatch,
+                            onUndo: _turnUndo.canUndo(current)
+                                ? _undoMove
+                                : null,
+                            onPlayAgain: _playAgain,
+                            onHome: () {
+                              _pauseAi();
+                              setState(() => page = Page.home);
+                            },
+                            onRules: () {
+                              _pauseAi();
+                              setState(() => page = Page.rules);
+                            },
+                            onSettings: () => _showSettings(context),
+                            pauseInBackground: pauseInBackground,
+                            computerSeats: aiSeats,
+                            visibleSeat: oneHumanMatch ? 0 : current.actingSeat,
+                            observing: aiActing,
+                            fastForwardingBots: _skippingBots,
+                            autoSkipBots: autoSkipBots,
+                            onAutoSkipBotsChanged: _setAutoSkipBots,
+                            onFastForward: aiActing && !autoSkipBots
+                                ? _fastForwardBots
+                                : null,
+                            tradeReplyAllowed:
+                                oneHumanMatch &&
+                                (!autoSkipBots || !_skippingBots) &&
+                                current.offers.any(
+                                  (offer) =>
+                                      offer.proposer == current.active &&
+                                      offer.canRespond(0),
+                                ),
+                          ),
+                        },
+                      },
+                      Page.rules => RulesPage(
+                        key: const ValueKey('stone-rules-page'),
+                        onBack: () => setState(() => page = Page.home),
+                      ),
+                    },
+                    if (page == Page.board && handoff && current != null)
+                      Positioned.fill(
+                        child: Material(
+                          color: gameColor(context, const Color(0xff101e25)),
+                          child: Center(
+                            child: SingleChildScrollView(
+                              padding: const EdgeInsets.all(20),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 560,
+                                ),
+                                child: Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(24),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Row(
                                           children: [
-                                            Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.lock_outline,
-                                                  size: 44,
-                                                  color: gameColor(
-                                                    context,
-                                                    const Color(0xffe5c183),
-                                                  ),
-                                                ),
-                                                const SizedBox(width: 20),
-                                                Expanded(
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment
-                                                            .start,
-                                                    children: [
-                                                      Text(
-                                                        'Pass the device',
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .headlineSmall,
-                                                      ),
-                                                      Text(
-                                                        current
-                                                            .players[current
-                                                                    .tactical
-                                                                    ?.responder ??
-                                                                current.active]
-                                                            .id,
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .titleLarge,
-                                                      ),
-                                                      Text(
-                                                        current.tactical == null
-                                                            ? 'Your turn'
-                                                            : 'Private tactical response',
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            const SizedBox(height: 20),
-                                            Semantics(
-                                              identifier: 'match-ready',
-                                              child: FilledButton.icon(
-                                                key: ValueKey('match-ready'),
-                                                onPressed: () {
-                                                  setState(
-                                                    () => handoff = false,
-                                                  );
-                                                  _syncAi();
-                                                },
-                                                icon: const Icon(
-                                                  Icons.visibility_outlined,
-                                                ),
-                                                label: const Text("I'm ready"),
+                                            Icon(
+                                              Icons.lock_outline,
+                                              size: 44,
+                                              color: gameColor(
+                                                context,
+                                                const Color(0xffe5c183),
                                               ),
                                             ),
-                                            Builder(
-                                              builder: (context) =>
-                                                  TextButton.icon(
-                                                    key: const ValueKey(
-                                                      'handoff-actions',
-                                                    ),
-                                                    onPressed: () =>
-                                                        _showMatchActions(
-                                                          context,
-                                                        ),
-                                                    icon: const Icon(
-                                                      Icons.layers_outlined,
-                                                    ),
-                                                    label: const Text(
-                                                      'Actions',
-                                                    ),
+                                            const SizedBox(width: 20),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Pass the device',
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .headlineSmall,
                                                   ),
+                                                  Text(
+                                                    current
+                                                        .players[current
+                                                                .tactical
+                                                                ?.responder ??
+                                                            current.active]
+                                                        .id,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .titleLarge,
+                                                  ),
+                                                  Text(
+                                                    current.tactical == null
+                                                        ? 'Your turn'
+                                                        : 'Private tactical response',
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ],
                                         ),
-                                      ),
+                                        const SizedBox(height: 20),
+                                        Semantics(
+                                          identifier: 'match-ready',
+                                          child: FilledButton.icon(
+                                            key: ValueKey('match-ready'),
+                                            onPressed: () {
+                                              setState(() => handoff = false);
+                                              _syncAi();
+                                            },
+                                            icon: const Icon(
+                                              Icons.visibility_outlined,
+                                            ),
+                                            label: const Text("I'm ready"),
+                                          ),
+                                        ),
+                                        Builder(
+                                          builder: (context) => TextButton.icon(
+                                            key: const ValueKey(
+                                              'handoff-actions',
+                                            ),
+                                            onPressed: () =>
+                                                _showMatchActions(context),
+                                            icon: const Icon(
+                                              Icons.layers_outlined,
+                                            ),
+                                            label: const Text('Actions'),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                  ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ),
+          ),
+        ),
+      },
     );
   }
 }

@@ -33,11 +33,10 @@ class _FriendsPageState extends State<FriendsPage> {
   final _sent = <String>{};
   FriendsController get friends => widget.controller;
   P2pRoom? get room => widget.room;
-  String? get roomKey => room == null
-      ? widget.roomKey
-      : room!.isHost && !room!.started
-      ? room!.onlineRoomKey
-      : null;
+  String? get roomKey => switch (true) {
+    _ when room == null => widget.roomKey,
+    _ => room!.isHost && !room!.started ? room!.onlineRoomKey : null,
+  };
   bool get hosting => room?.isHost ?? widget.roomKey != null;
   Set<String> get joined => room == null
       ? widget.alreadyJoined
@@ -290,13 +289,14 @@ class _FriendsPageState extends State<FriendsPage> {
                                 identifier: _sent.contains(friend.id)
                                     ? 'friend-invite-sent-${friend.id}'
                                     : 'friend-invite-label-${friend.id}',
-                                child: Text(
-                                  _sent.contains(friend.id)
-                                      ? 'Invite again'
-                                      : _sending.contains(friend.id)
-                                      ? 'Sending…'
-                                      : 'Invite',
-                                ),
+                                child: Text(switch (true) {
+                                  _ when _sent.contains(friend.id) =>
+                                    'Invite again',
+                                  _ =>
+                                    _sending.contains(friend.id)
+                                        ? 'Sending…'
+                                        : 'Invite',
+                                }),
                               ),
                             ),
                           ),

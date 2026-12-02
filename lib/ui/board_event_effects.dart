@@ -111,35 +111,36 @@ class _EventBurstPainter extends CustomPainter {
         event is RecruitGuard ||
         event is MoveGuard ||
         event is PlayStrategyCard;
-    final color = invasion
-        ? const Color(0xffff7656)
-        : theft
-        ? const Color(0xffffa783)
-        : construction
-        ? const Color(0xff75ecc4)
-        : combat
-        ? const Color(0xffc5adff)
-        : const Color(0xfff3cf88);
-    final glyph = invasion
-        ? '🔥'
-        : theft
-        ? '🦹'
-        : construction
-        ? '✨'
-        : combat
-        ? '⚔️'
-        : '✦';
+    final color = switch (true) {
+      _ when invasion => const Color(0xffff7656),
+      _ => switch (true) {
+        _ when theft => const Color(0xffffa783),
+        _ => switch (true) {
+          _ when construction => const Color(0xff75ecc4),
+          _ => combat ? const Color(0xffc5adff) : const Color(0xfff3cf88),
+        },
+      },
+    };
+    final glyph = switch (true) {
+      _ when invasion => '🔥',
+      _ => switch (true) {
+        _ when theft => '🦹',
+        _ => switch (true) {
+          _ when construction => '✨',
+          _ => combat ? '⚔️' : '✦',
+        },
+      },
+    };
     final center = Offset(
       anchor.dx.clamp(0.0, size.width),
       anchor.dy.clamp(0.0, size.height),
     );
     final fade = (1 - t).clamp(0.0, 1.0);
     final impulse = Curves.easeOutCubic.transform(t);
-    final ringCount = invasion
-        ? 4
-        : theft
-        ? 3
-        : 2;
+    final ringCount = switch (true) {
+      _ when invasion => 4,
+      _ => theft ? 3 : 2,
+    };
     for (var ring = 0; ring < ringCount; ring++) {
       final stagger = ((t - ring * .095) / (1 - ring * .095)).clamp(0.0, 1.0);
       if (t < ring * .095) continue;
@@ -153,11 +154,10 @@ class _EventBurstPainter extends CustomPainter {
           ..color = color.withValues(alpha: (.65 * (1 - stagger)).clamp(0, 1)),
       );
     }
-    final sparkCount = invasion
-        ? 18
-        : theft
-        ? 12
-        : 9;
+    final sparkCount = switch (true) {
+      _ when invasion => 18,
+      _ => theft ? 12 : 9,
+    };
     for (var i = 0; i < sparkCount; i++) {
       final angle = i * 2 * math.pi / sparkCount + (invasion ? t * .3 : 0);
       final distance = (invasion ? 135 : 64) * impulse;

@@ -66,12 +66,14 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await (FontLoader(
-      'NotoSans',
-    )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    if (Platform.environment['CAPTURE_RECENT_PLAYERS'] == '1') {
+      await (FontLoader(
+        'NotoSans',
+      )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
+      await (FontLoader(
+        'MaterialIcons',
+      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    }
     final friends = FriendsController(networkEnabled: false);
     addTearDown(friends.dispose);
     final a = FriendContact('a' * 64, 'Mira');

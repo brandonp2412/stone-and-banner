@@ -81,13 +81,14 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
             dense: widget.compact,
             contentPadding: padding,
             title: const Text('Automatic updates'),
-            subtitle: Text(
-              enabled && !permitted
-                  ? 'Allow Stone & Banner to install apps in Android settings.'
-                  : _status['needsConfirmation'] == true
-                  ? 'Android blocked the automatic install. Check Android’s install settings.'
-                  : 'Download updates in the background and install them when you open the game.',
-            ),
+            subtitle: Text(switch (true) {
+              _ when enabled && !permitted =>
+                'Allow Stone & Banner to install apps in Android settings.',
+              _ =>
+                _status['needsConfirmation'] == true
+                    ? 'Android blocked the automatic install. Check Android’s install settings.'
+                    : 'Download updates in the background and install them when you open the game.',
+            }),
             value: enabled,
             onChanged: _busy ? null : _setEnabled,
           ),

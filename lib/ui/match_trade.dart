@@ -36,20 +36,23 @@ extension _MatchTrade on _MatchViewState {
         builder: (context, updateKind) {
           return Dialog(
             // Fill the mobile viewport above the bottom resource tray.
-            insetPadding: mobileTrade
-                ? const EdgeInsets.fromLTRB(4, 4, 4, 64)
-                : fromTray
-                ? const EdgeInsets.fromLTRB(12, 8, 12, 72)
-                : const EdgeInsets.all(12),
+            insetPadding: switch (true) {
+              _ when mobileTrade => const EdgeInsets.fromLTRB(4, 4, 4, 64),
+              _ =>
+                fromTray
+                    ? const EdgeInsets.fromLTRB(12, 8, 12, 72)
+                    : const EdgeInsets.all(12),
+            },
             clipBehavior: Clip.antiAlias,
             child: SizedBox(
               width: mobileTrade ? double.infinity : 740,
-              height: mobileTrade
-                  ? MediaQuery.sizeOf(context).height
-                  : math.min(
-                      MediaQuery.sizeOf(context).height - (fromTray ? 90 : 32),
-                      500.0,
-                    ),
+              height: switch (true) {
+                _ when mobileTrade => MediaQuery.sizeOf(context).height,
+                _ => math.min(
+                  MediaQuery.sizeOf(context).height - (fromTray ? 90 : 32),
+                  500.0,
+                ),
+              },
               child: _TradeComposer(
                 state: counter == null ? s : s.copyWith(active: viewerSeat),
                 kind: kind,
@@ -408,27 +411,27 @@ class _TradeComposerState extends State<_TradeComposer> {
       ],
     );
 
-    final title = bank
-        ? 'Bank exchange'
-        : widget.counter == null
-        ? 'Standing offer'
-        : 'Counteroffer';
+    final title = switch (true) {
+      _ when bank => 'Bank exchange',
+      _ => widget.counter == null ? 'Standing offer' : 'Counteroffer',
+    };
     final viewport = MediaQuery.sizeOf(context);
     final compactLandscape =
         viewport.width < 900 && viewport.width > viewport.height;
     return Scaffold(
-      appBar: MediaQuery.sizeOf(context).width < 900
-          ? null
-          : AppBar(
-              toolbarHeight: widget.onKindSelected == null ? 48 : 40,
-              title: Text(title),
-              leading: IconButton(
-                key: ValueKey('trade-close'),
-                tooltip: 'Close trade',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ),
+      appBar: switch (true) {
+        _ when MediaQuery.sizeOf(context).width < 900 => null,
+        _ => AppBar(
+          toolbarHeight: widget.onKindSelected == null ? 48 : 40,
+          title: Text(title),
+          leading: IconButton(
+            key: ValueKey('trade-close'),
+            tooltip: 'Close trade',
+            onPressed: () => Navigator.pop(context),
+            icon: const Icon(Icons.close),
+          ),
+        ),
+      },
       body: ListView(
         padding: compactLandscape
             ? const EdgeInsets.fromLTRB(10, 3, 10, 4)
@@ -499,74 +502,69 @@ class _TradeComposerState extends State<_TradeComposer> {
           if (compactLandscape && widget.onKindSelected != null)
             SizedBox(
               height: 40,
-              child: bank
-                  ? Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            'Exchanges',
-                            style: TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        IconButton(
-                          key: const ValueKey('bank-bundles-minus'),
-                          tooltip: 'Fewer exchanges',
-                          visualDensity: VisualDensity.compact,
-                          onPressed: bankTimes > 1
-                              ? () => setState(() => bankTimes--)
-                              : null,
-                          icon: const Icon(
-                            Icons.remove_circle_outline,
-                            size: 20,
-                          ),
-                        ),
-                        Text(
-                          '$bankTimes',
-                          key: const ValueKey('bank-bundle-count'),
-                        ),
-                        IconButton(
-                          key: const ValueKey('bank-bundles-plus'),
-                          tooltip: 'More exchanges',
-                          visualDensity: VisualDensity.compact,
-                          onPressed:
-                              bankTimes < 99 &&
-                                  available >= rate * (bankTimes + 1) &&
-                                  bankAvailable >= receipt * (bankTimes + 1)
-                              ? () => setState(() => bankTimes++)
-                              : null,
-                          icon: const Icon(Icons.add_circle_outline, size: 20),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        const Text('Offer to', style: TextStyle(fontSize: 12)),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButton<int>(
-                            key: const ValueKey('offer-target-selector'),
-                            value: target,
-                            isExpanded: true,
-                            underline: const SizedBox.shrink(),
-                            items: [
-                              const DropdownMenuItem(
-                                value: -1,
-                                child: Text('Everyone'),
-                              ),
-                              for (var i = 0; i < s.players.length; i++)
-                                if (i != s.active)
-                                  DropdownMenuItem(
-                                    value: i,
-                                    child: recipientLabel(i),
-                                  ),
-                            ],
-                            onChanged: (seat) {
-                              if (seat != null) setState(() => target = seat);
-                            },
-                          ),
-                        ),
-                      ],
+              child: switch (true) {
+                _ when bank => Row(
+                  children: [
+                    const Expanded(
+                      child: Text('Exchanges', style: TextStyle(fontSize: 12)),
                     ),
+                    IconButton(
+                      key: const ValueKey('bank-bundles-minus'),
+                      tooltip: 'Fewer exchanges',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: bankTimes > 1
+                          ? () => setState(() => bankTimes--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline, size: 20),
+                    ),
+                    Text(
+                      '$bankTimes',
+                      key: const ValueKey('bank-bundle-count'),
+                    ),
+                    IconButton(
+                      key: const ValueKey('bank-bundles-plus'),
+                      tooltip: 'More exchanges',
+                      visualDensity: VisualDensity.compact,
+                      onPressed:
+                          bankTimes < 99 &&
+                              available >= rate * (bankTimes + 1) &&
+                              bankAvailable >= receipt * (bankTimes + 1)
+                          ? () => setState(() => bankTimes++)
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline, size: 20),
+                    ),
+                  ],
+                ),
+                _ => Row(
+                  children: [
+                    const Text('Offer to', style: TextStyle(fontSize: 12)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<int>(
+                        key: const ValueKey('offer-target-selector'),
+                        value: target,
+                        isExpanded: true,
+                        underline: const SizedBox.shrink(),
+                        items: [
+                          const DropdownMenuItem(
+                            value: -1,
+                            child: Text('Everyone'),
+                          ),
+                          for (var i = 0; i < s.players.length; i++)
+                            if (i != s.active)
+                              DropdownMenuItem(
+                                value: i,
+                                child: recipientLabel(i),
+                              ),
+                        ],
+                        onChanged: (seat) {
+                          if (seat != null) setState(() => target = seat);
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              },
             ),
           if (widget.onKindSelected != null && !compactLandscape) ...[
             Row(
@@ -649,11 +647,14 @@ class _TradeComposerState extends State<_TradeComposer> {
             const SizedBox(height: 8),
           ] else if (widget.onKindSelected == null) ...[
             Text(
-              bank
-                  ? 'Rate $rate:$receipt · Bank stock: $bankAvailable'
-                  : target == -1
-                  ? 'Everyone can accept. Private hands stay hidden.'
-                  : 'Only ${s.players[target].id} can accept. Private hands stay hidden.',
+              switch (true) {
+                _ when bank =>
+                  'Rate $rate:$receipt · Bank stock: $bankAvailable',
+                _ =>
+                  target == -1
+                      ? 'Everyone can accept. Private hands stay hidden.'
+                      : 'Only ${s.players[target].id} can accept. Private hands stay hidden.',
+              },
               style: TextStyle(
                 fontSize: 12,
                 color: gameColor(context, const Color(0xffabbfc2)),
@@ -819,26 +820,30 @@ class _TradeComposerState extends State<_TradeComposer> {
           ),
           const SizedBox(height: 8),
           if (!valid)
-            Text(
-              !bank && (gives.isEmpty || wants.isEmpty)
-                  ? 'Add goods in both the Give and Get columns.'
-                  : give == take
-                  ? 'Choose different goods.'
-                  : available < required
-                  ? 'Insufficient goods to offer.'
-                  : bank && bankAvailable < receipt * bankTimes
-                  ? 'Bank stock is too low.'
-                  : 'Check the trade terms.',
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+            Text(switch (true) {
+              _ when !bank && (gives.isEmpty || wants.isEmpty) =>
+                'Add goods in both the Give and Get columns.',
+              _ => switch (true) {
+                _ when give == take => 'Choose different goods.',
+                _ => switch (true) {
+                  _ when available < required => 'Insufficient goods to offer.',
+                  _ =>
+                    bank && bankAvailable < receipt * bankTimes
+                        ? 'Bank stock is too low.'
+                        : 'Check the trade terms.',
+                },
+              },
+            }, style: TextStyle(color: Theme.of(context).colorScheme.error)),
         ],
       ),
       bottomNavigationBar: SafeArea(
-        minimum: compactLandscape
-            ? const EdgeInsets.fromLTRB(8, 2, 8, 4)
-            : widget.onKindSelected == null
-            ? const EdgeInsets.all(16)
-            : const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        minimum: switch (true) {
+          _ when compactLandscape => const EdgeInsets.fromLTRB(8, 2, 8, 4),
+          _ =>
+            widget.onKindSelected == null
+                ? const EdgeInsets.all(16)
+                : const EdgeInsets.fromLTRB(12, 4, 12, 8),
+        },
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
@@ -856,9 +861,11 @@ class _TradeComposerState extends State<_TradeComposer> {
                     spacing: 6,
                     children: [
                       ResourceLabel(
-                        bank
-                            ? 'Give $required ${give.displayName}'
-                            : 'Give ${gives.isEmpty ? "…" : tradeBundleText(gives)}',
+                        switch (true) {
+                          _ when bank => 'Give $required ${give.displayName}',
+                          _ =>
+                            'Give ${gives.isEmpty ? "…" : tradeBundleText(gives)}',
+                        },
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -866,9 +873,12 @@ class _TradeComposerState extends State<_TradeComposer> {
                       ),
                       const Icon(Icons.arrow_forward_rounded, size: 16),
                       ResourceLabel(
-                        bank
-                            ? 'Get ${receipt * bankTimes} ${take.displayName}'
-                            : 'Get ${wants.isEmpty ? "…" : tradeBundleText(wants)}',
+                        switch (true) {
+                          _ when bank =>
+                            'Get ${receipt * bankTimes} ${take.displayName}',
+                          _ =>
+                            'Get ${wants.isEmpty ? "…" : tradeBundleText(wants)}',
+                        },
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -881,11 +891,17 @@ class _TradeComposerState extends State<_TradeComposer> {
                     identifier: 'trade-submit',
                     child: FilledButton(
                       key: ValueKey('trade-submit'),
-                      onPressed: valid
-                          ? () => Navigator.of(context).pop<MatchEvent>(
-                              bank
-                                  ? BankExchange(give, take, times: bankTimes)
-                                  : ProposeTrade(
+                      onPressed: switch (true) {
+                        _ when valid =>
+                          () =>
+                              Navigator.of(context)
+                                  .pop<MatchEvent>(switch (true) {
+                                    _ when bank => BankExchange(
+                                      give,
+                                      take,
+                                      times: bankTimes,
+                                    ),
+                                    _ => ProposeTrade(
                                       target,
                                       give,
                                       giveCount,
@@ -898,15 +914,16 @@ class _TradeComposerState extends State<_TradeComposer> {
                                       giveBundle: gives,
                                       wantBundle: wants,
                                     ),
-                            )
-                          : null,
-                      child: Text(
-                        bank
-                            ? 'Exchange'
-                            : widget.counter == null
-                            ? 'Send offer'
-                            : 'Send counter',
-                      ),
+                                  }),
+                        _ => null,
+                      },
+                      child: Text(switch (true) {
+                        _ when bank => 'Exchange',
+                        _ =>
+                          widget.counter == null
+                              ? 'Send offer'
+                              : 'Send counter',
+                      }),
                     ),
                   ),
                 ],

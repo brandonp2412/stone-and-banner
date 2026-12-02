@@ -185,150 +185,153 @@ extension _P2pRoomSetup on _P2pRoomPageState {
     return key is String && P2pTransport.guestSession(key) != null;
   }
 
-  Widget _setup() => incoming?['type'] == 'answer'
-      ? _answerPage()
-      : isCompactLandscape(context) && incoming == null
-      ? _compactSetup()
-      : _pane('Host or join', [
-          const SizedBox(height: 8),
-          Text(
-            incoming?['type'] == 'room'
-                ? _hasSavedSeat
-                      ? 'Reconnect to your saved seat.'
-                      : 'Enter your name and join.'
-                : 'Host a game or paste an invitation.',
-          ),
-          const SizedBox(height: 8),
-          if (incoming == null) ...[
-            Semantics(
-              identifier: 'p2p-invite-field',
-              child: TextField(
-                key: ValueKey('p2p-invite-field'),
-                controller: inviteField,
-                minLines: 1,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  suffixIcon: IconButton(
-                    key: ValueKey('p2p-paste-invite'),
-                    onPressed: _pasteInvite,
-                    icon: const Icon(Icons.paste),
-                    tooltip: 'Paste invitation',
-                  ),
-                  labelText: 'Invitation link from friend',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Semantics(
-              identifier: 'p2p-use-invite',
-              child: OutlinedButton.icon(
-                key: ValueKey('p2p-use-invite'),
-                onPressed: _useInviteLink,
-                icon: const Icon(Icons.link),
-                label: const Text('Join from invitation'),
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
+  Widget _setup() => switch (true) {
+    _ when incoming?['type'] == 'answer' => _answerPage(),
+    _ => switch (true) {
+      _ when isCompactLandscape(context) && incoming == null => _compactSetup(),
+      _ => _pane('Host or join', [
+        const SizedBox(height: 8),
+        Text(switch (true) {
+          _ when incoming?['type'] == 'room' =>
+            _hasSavedSeat
+                ? 'Reconnect to your saved seat.'
+                : 'Enter your name and join.',
+          _ => 'Host a game or paste an invitation.',
+        }),
+        const SizedBox(height: 8),
+        if (incoming == null) ...[
           Semantics(
-            identifier: 'p2p-name',
+            identifier: 'p2p-invite-field',
             child: TextField(
-              key: ValueKey('p2p-name'),
-              controller: name,
-              maxLength: 32,
-              decoration: const InputDecoration(
-                counterText: '',
-                labelText: 'Your player name',
+              key: ValueKey('p2p-invite-field'),
+              controller: inviteField,
+              minLines: 1,
+              maxLines: 2,
+              decoration: InputDecoration(
+                suffixIcon: IconButton(
+                  key: ValueKey('p2p-paste-invite'),
+                  onPressed: _pasteInvite,
+                  icon: const Icon(Icons.paste),
+                  tooltip: 'Paste invitation',
+                ),
+                labelText: 'Invitation link from friend',
                 border: OutlineInputBorder(),
               ),
             ),
           ),
           const SizedBox(height: 8),
-          if (incoming?['type'] == 'offer' || incoming?['type'] == 'room') ...[
-            if (incoming?['type'] == 'offer')
-              const Text(
-                'Invitation received. Join to generate a response link.',
-              ),
-            if (room.joiningOneLink && room.joinStatus != null) ...[
-              const SizedBox(height: 8),
-              Text(room.joinStatus!),
-            ],
-            const SizedBox(height: 8),
-            Semantics(
-              identifier: 'p2p-join',
-              child: FilledButton.icon(
-                key: ValueKey('p2p-join'),
-                onPressed: room.preparing || room.joiningOneLink ? null : _join,
-                icon: const Icon(Icons.link),
-                label: Text(
-                  room.joiningOneLink
-                      ? (_hasSavedSeat
-                            ? 'Reconnecting…'
-                            : 'Joining automatically…')
-                      : room.preparing
-                      ? 'Connecting…'
-                      : incoming?['type'] == 'room'
-                      ? (_hasSavedSeat ? 'Reconnect' : 'Join game')
-                      : 'Join and create response',
-                ),
-              ),
+          Semantics(
+            identifier: 'p2p-use-invite',
+            child: OutlinedButton.icon(
+              key: ValueKey('p2p-use-invite'),
+              onPressed: _useInviteLink,
+              icon: const Icon(Icons.link),
+              label: const Text('Join from invitation'),
             ),
-          ] else ...[
-            Text('Players', style: Theme.of(context).textTheme.titleSmall),
+          ),
+          const SizedBox(height: 16),
+        ],
+        Semantics(
+          identifier: 'p2p-name',
+          child: TextField(
+            key: ValueKey('p2p-name'),
+            controller: name,
+            maxLength: 32,
+            decoration: const InputDecoration(
+              counterText: '',
+              labelText: 'Your player name',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (incoming?['type'] == 'offer' || incoming?['type'] == 'room') ...[
+          if (incoming?['type'] == 'offer')
+            const Text(
+              'Invitation received. Join to generate a response link.',
+            ),
+          if (room.joiningOneLink && room.joinStatus != null) ...[
             const SizedBox(height: 8),
-            LayoutBuilder(
-              builder: (context, constraints) => SegmentedButton<int>(
-                segments: [
-                  for (final count in [3, 4, 5, 6])
-                    ButtonSegment(
-                      value: count,
-                      label: Semantics(
-                        identifier: 'p2p-seats-$count',
-                        child: Text(
-                          key: ValueKey('p2p-seats-$count'),
-                          constraints.maxWidth >= 480
-                              ? '$count players'
-                              : '$count',
-                          semanticsLabel: '$count players',
-                        ),
+            Text(room.joinStatus!),
+          ],
+          const SizedBox(height: 8),
+          Semantics(
+            identifier: 'p2p-join',
+            child: FilledButton.icon(
+              key: ValueKey('p2p-join'),
+              onPressed: room.preparing || room.joiningOneLink ? null : _join,
+              icon: const Icon(Icons.link),
+              label: Text(switch (true) {
+                _ when room.joiningOneLink =>
+                  (_hasSavedSeat ? 'Reconnecting…' : 'Joining automatically…'),
+                _ => switch (true) {
+                  _ when room.preparing => 'Connecting…',
+                  _ => switch (true) {
+                    _ when incoming?['type'] == 'room' =>
+                      (_hasSavedSeat ? 'Reconnect' : 'Join game'),
+                    _ => 'Join and create response',
+                  },
+                },
+              }),
+            ),
+          ),
+        ] else ...[
+          Text('Players', style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 8),
+          LayoutBuilder(
+            builder: (context, constraints) => SegmentedButton<int>(
+              segments: [
+                for (final count in [3, 4, 5, 6])
+                  ButtonSegment(
+                    value: count,
+                    label: Semantics(
+                      identifier: 'p2p-seats-$count',
+                      child: Text(
+                        key: ValueKey('p2p-seats-$count'),
+                        constraints.maxWidth >= 480
+                            ? '$count players'
+                            : '$count',
+                        semanticsLabel: '$count players',
                       ),
                     ),
-                ],
-                selected: {seats},
-                showSelectedIcon: false,
-                onSelectionChanged: (selection) =>
-                    _selectHostSeats(selection.single),
-              ),
+                  ),
+              ],
+              selected: {seats},
+              showSelectedIcon: false,
+              onSelectionChanged: (selection) =>
+                  _selectHostSeats(selection.single),
             ),
+          ),
+          const SizedBox(height: 8),
+          Semantics(
+            identifier: 'p2p-host',
+            child: FilledButton.icon(
+              key: ValueKey('p2p-host'),
+              onPressed: _host,
+              icon: const Icon(Icons.groups),
+              label: const Text('Host game'),
+            ),
+          ),
+          if (_savedHost != null && incoming == null)
+            OutlinedButton(
+              onPressed: _resumeHostedMatch,
+              child: const Text('Resume hosted match'),
+            ),
+          if (!kIsWeb) ...[
             const SizedBox(height: 8),
-            Semantics(
-              identifier: 'p2p-host',
-              child: FilledButton.icon(
-                key: ValueKey('p2p-host'),
-                onPressed: _host,
-                icon: const Icon(Icons.groups),
-                label: const Text('Host game'),
+            TextButton.icon(
+              key: const ValueKey('p2p-lan-mode'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const LanRoomPage()),
               ),
+              icon: const Icon(Icons.settings_ethernet),
+              label: const Text('LAN mode'),
             ),
-            if (_savedHost != null && incoming == null)
-              OutlinedButton(
-                onPressed: _resumeHostedMatch,
-                child: const Text('Resume hosted match'),
-              ),
-            if (!kIsWeb) ...[
-              const SizedBox(height: 8),
-              TextButton.icon(
-                key: const ValueKey('p2p-lan-mode'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: (_) => const LanRoomPage()),
-                ),
-                icon: const Icon(Icons.settings_ethernet),
-                label: const Text('LAN mode'),
-              ),
-            ],
           ],
-        ]);
+        ],
+      ]),
+    },
+  };
 
   /// A response should never look like a new host lobby.
   Widget _answerPage() => _pane('Connection response', [

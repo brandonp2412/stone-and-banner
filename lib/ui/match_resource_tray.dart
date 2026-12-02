@@ -7,9 +7,15 @@ extension _MatchResourceTray on _MatchViewState {
     required bool horizontal,
   }) =>
       math.max(
-        horizontal ? 58 : (tight ? 49 : 66),
+        switch (true) {
+          _ when horizontal => 58,
+          _ => (tight ? 49 : 66),
+        },
         MediaQuery.textScalerOf(context).scale(tight ? 14 : 17) * 1.2 +
-            (horizontal ? 0 : (tight ? 20 : 27)) +
+            (switch (true) {
+              _ when horizontal => 0,
+              _ => (tight ? 20 : 27),
+            }) +
             (tight ? 13 : 19),
       ) *
       (portrait ? 2 : 1);

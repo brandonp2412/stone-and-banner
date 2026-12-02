@@ -164,25 +164,24 @@ abstract final class RoomProtocol {
         ),
     ];
     final tacticalData = data['tactical'] as List?;
-    final tactical = tacticalData == null
-        ? null
-        : TacticalWindow(
-            tacticalData[0] as int,
-            TacticalKind.values.byName(tacticalData[1] as String),
-            tacticalData[2] as int,
-            (tacticalData[3] as List).cast<int>(),
-            bandit: tacticalData[4] == null
-                ? null
-                : eventFromJson(
-                    Map<String, dynamic>.from(tacticalData[4] as Map),
-                  ) as MoveBandit,
-            visibleCounterCardId: data['counterCardId'] as String?,
-            card: tacticalData[5] == null
-                ? null
-                : eventFromJson(
-                    Map<String, dynamic>.from(tacticalData[5] as Map),
-                  ) as PlayStrategyCard,
-          );
+    final tactical = switch (true) {
+      _ when tacticalData == null => null,
+      _ => TacticalWindow(
+        tacticalData[0] as int,
+        TacticalKind.values.byName(tacticalData[1] as String),
+        tacticalData[2] as int,
+        (tacticalData[3] as List).cast<int>(),
+        bandit: tacticalData[4] == null
+            ? null
+            : eventFromJson(Map<String, dynamic>.from(tacticalData[4] as Map))
+                  as MoveBandit,
+        visibleCounterCardId: data['counterCardId'] as String?,
+        card: tacticalData[5] == null
+            ? null
+            : eventFromJson(Map<String, dynamic>.from(tacticalData[5] as Map))
+                  as PlayStrategyCard,
+      ),
+    };
     return MatchState(
       events: [
         for (var i = 0; i < redactedPrefix; i++) const RedactedNetworkEvent(),

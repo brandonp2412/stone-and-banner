@@ -31,6 +31,8 @@ jobs:
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         # Flutter 3.50 deprecates the Material barrel import; keep warnings/errors fatal.
         run: flutter analyze --no-pub --no-fatal-infos
+      - name: Reject nested ternaries
+        run: dart run dart_code_linter:metrics analyze --fatal-style lib test tool
       - name: Run Flutter tests
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: flutter test --no-pub

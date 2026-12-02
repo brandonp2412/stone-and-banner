@@ -84,39 +84,48 @@ class _FocusHintState extends State<FocusHint> {
                   ),
                 ),
               Positioned(
-                left: target == null
-                    ? 16
-                    : (landscape
-                              ? target.right + 16
-                              : target.center.dx - width / 2)
-                          .clamp(16.0, bounds.maxWidth - width - 16),
+                left: switch (true) {
+                  _ when target == null => 16,
+                  _ =>
+                    (landscape
+                            ? target.right + 16
+                            : target.center.dx - width / 2)
+                        .clamp(16.0, bounds.maxWidth - width - 16),
+                },
                 width: width,
-                top: landscape
-                    ? padding.top + 16
-                    : above
-                    ? null
-                    : math.max(padding.top + 16, (target?.bottom ?? 70) + 16),
-                bottom: landscape
-                    ? null
-                    : above
-                    ? math.max(
-                        padding.bottom + 16,
-                        bounds.maxHeight - target.top + 16,
-                      )
-                    : null,
+                top: switch (true) {
+                  _ when landscape => padding.top + 16,
+                  _ =>
+                    above
+                        ? null
+                        : math.max(
+                            padding.top + 16,
+                            (target?.bottom ?? 70) + 16,
+                          ),
+                },
+                bottom: switch (true) {
+                  _ when landscape => null,
+                  _ =>
+                    above
+                        ? math.max(
+                            padding.bottom + 16,
+                            bounds.maxHeight - target.top + 16,
+                          )
+                        : null,
+                },
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxHeight: math.max(
-                      100,
-                      landscape
-                          ? bounds.maxHeight - padding.vertical - 32
-                          : above
-                          ? target.top - padding.top - 32
-                          : bounds.maxHeight -
-                                (target?.bottom ?? 70) -
-                                padding.bottom -
-                                32,
-                    ),
+                    maxHeight: math.max(100, switch (true) {
+                      _ when landscape =>
+                        bounds.maxHeight - padding.vertical - 32,
+                      _ =>
+                        above
+                            ? target.top - padding.top - 32
+                            : bounds.maxHeight -
+                                  (target?.bottom ?? 70) -
+                                  padding.bottom -
+                                  32,
+                    }),
                   ),
                   child: Material(
                     elevation: 12,

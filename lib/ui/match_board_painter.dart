@@ -539,54 +539,52 @@ class _Painter extends CustomPainter {
   final Animation<double> banditBlock;
   final int? humiliatedBanditTile;
 
-  late final Set<int> _legalVertices = !showTargets
-      ? const <int>{}
-      : <int>{
-          ...switch (mode) {
-            _Move.inspect => {
-              ...MatchEngine.legalVertices(state),
-              ...MatchEngine.legalUpgrades(state),
-              for (var v = 0; v < state.topology.vertices.length; v++)
-                if (MatchEngine.legalRecruit(state, v)) v,
-            },
-            _Move.village => MatchEngine.legalVertices(state).toSet(),
-            _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
-            _Move.fortify => {
-              for (final v in state.sites.keys)
-                if (MatchEngine.legalFort(state, v)) v,
-            },
-            _Move.recruit => {
-              for (var v = 0; v < state.topology.vertices.length; v++)
-                if (MatchEngine.legalRecruit(state, v)) v,
-            },
-            _Move.activate => {
-              for (final v in state.guards.keys)
-                if (MatchEngine.legalActivate(state, v)) v,
-            },
-            _Move.promote => {
-              for (final v in state.guards.keys)
-                if (MatchEngine.legalPromote(state, v)) v,
-            },
-            _Move.guardMove =>
-              selectedGuard == null
-                  ? {
-                      for (final v in state.guards.keys)
-                        if (state.guards[v]!.owner == state.active &&
-                            state.guards[v]!.active &&
-                            state.guards[v]!.actedTurn != state.turnSerial &&
-                            MatchEngine.legalGuardDestinations(
-                              state,
-                              v,
-                            ).isNotEmpty)
-                          v,
-                    }
-                  : MatchEngine.legalGuardDestinations(
-                      state,
-                      selectedGuard!,
-                    ).toSet(),
-            _ => <int>{},
-          },
-        };
+  late final Set<int> _legalVertices = switch (true) {
+    _ when !showTargets => const <int>{},
+    _ => <int>{
+      ...switch (mode) {
+        _Move.inspect => {
+          ...MatchEngine.legalVertices(state),
+          ...MatchEngine.legalUpgrades(state),
+          for (var v = 0; v < state.topology.vertices.length; v++)
+            if (MatchEngine.legalRecruit(state, v)) v,
+        },
+        _Move.village => MatchEngine.legalVertices(state).toSet(),
+        _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
+        _Move.fortify => {
+          for (final v in state.sites.keys)
+            if (MatchEngine.legalFort(state, v)) v,
+        },
+        _Move.recruit => {
+          for (var v = 0; v < state.topology.vertices.length; v++)
+            if (MatchEngine.legalRecruit(state, v)) v,
+        },
+        _Move.activate => {
+          for (final v in state.guards.keys)
+            if (MatchEngine.legalActivate(state, v)) v,
+        },
+        _Move.promote => {
+          for (final v in state.guards.keys)
+            if (MatchEngine.legalPromote(state, v)) v,
+        },
+        _Move.guardMove =>
+          selectedGuard == null
+              ? {
+                  for (final v in state.guards.keys)
+                    if (state.guards[v]!.owner == state.active &&
+                        state.guards[v]!.active &&
+                        state.guards[v]!.actedTurn != state.turnSerial &&
+                        MatchEngine.legalGuardDestinations(state, v).isNotEmpty)
+                      v,
+                }
+              : MatchEngine.legalGuardDestinations(
+                  state,
+                  selectedGuard!,
+                ).toSet(),
+        _ => <int>{},
+      },
+    },
+  };
 
   @override
   void paint(Canvas canvas, Size size) {

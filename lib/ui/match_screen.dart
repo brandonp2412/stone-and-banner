@@ -323,21 +323,26 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   Widget _gameplayHint(bool mobile, GameplayHint hint) {
     final onMap = !mobile || _mobilePage == null;
-    final target = hint.id == 'town'
-        ? (mobile && onMap ? _actionsHintTarget : _realmHintTarget)
-        : hint.id == 'roll' || hint.id == 'invasion'
-        ? (onMap ? _turnHintTarget : _panelHintTarget)
-        : s.tactical != null
-        ? _panelHintTarget
-        : ['trade', 'cards', 'realm', 'actions'].contains(hint.id)
-        ? (mobile && onMap
-              ? _actionsHintTarget
-              : hint.id == 'realm'
-              ? _realmHintTarget
-              : _tabHintTargets[_tab])
-        : onMap
-        ? _boardHintTarget
-        : _panelHintTarget;
+    final target = switch (true) {
+      _ when hint.id == 'town' =>
+        (mobile && onMap ? _actionsHintTarget : _realmHintTarget),
+      _ => switch (true) {
+        _ when hint.id == 'roll' || hint.id == 'invasion' =>
+          (onMap ? _turnHintTarget : _panelHintTarget),
+        _ => switch (true) {
+          _ when s.tactical != null => _panelHintTarget,
+          _ => switch (true) {
+            _ when ['trade', 'cards', 'realm', 'actions'].contains(hint.id) =>
+              (switch (true) {
+                _ when mobile && onMap => _actionsHintTarget,
+                _ =>
+                  hint.id == 'realm' ? _realmHintTarget : _tabHintTargets[_tab],
+              }),
+            _ => onMap ? _boardHintTarget : _panelHintTarget,
+          },
+        },
+      },
+    };
     return FocusHint(
       key: ValueKey(
         hint.id == 'town' ? 'town-production-hint' : 'gameplay-hint-${hint.id}',
@@ -930,13 +935,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           );
       // Reveal outwards from the village or existing road network, rather
       // than arbitrarily following the topology's edge ID orientation.
-      _animatedRoadStart = old.pendingVillage == edge.b
-          ? edge.b
-          : old.pendingVillage == edge.a
-          ? edge.a
-          : connected(edge.b) && !connected(edge.a)
-          ? edge.b
-          : edge.a;
+      _animatedRoadStart = switch (true) {
+        _ when old.pendingVillage == edge.b => edge.b,
+        _ => switch (true) {
+          _ when old.pendingVillage == edge.a => edge.a,
+          _ => connected(edge.b) && !connected(edge.a) ? edge.b : edge.a,
+        },
+      };
       _roadController.forward(from: 0);
     }
     final previous = oldWidget.state;
@@ -1067,14 +1072,17 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     }
   }
 
-  String get _instruction =>
-      widget.online && widget.observing && s.phase != MatchPhase.finished
-      ? ''
-      : s.pendingDiscards.isNotEmpty
-      ? 'Discard resources'
-      : s.tactical != null
-      ? 'A response is pending'
-      : switch (s.phase) {
+  String get _instruction => switch (true) {
+    _
+        when widget.online &&
+            widget.observing &&
+            s.phase != MatchPhase.finished =>
+      '',
+    _ => switch (true) {
+      _ when s.pendingDiscards.isNotEmpty => 'Discard resources',
+      _ => switch (true) {
+        _ when s.tactical != null => 'A response is pending',
+        _ => switch (s.phase) {
           MatchPhase.setupVillage =>
             s.setupStep < s.players.length
                 ? 'Place your village'
@@ -1101,7 +1109,10 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               selectedGuard == null ? 'Select a Guard' : 'Choose a destination',
             _Move.bandit => 'Move the Bandit',
           },
-        };
+        },
+      },
+    },
+  };
 
   String? get _waitingFeedback {
     final message = widget.waitingMessage;
@@ -1113,39 +1124,50 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     return message;
   }
 
-  String get _hint => widget.fastForwardingBots && !isCompactLandscape(context)
-      ? (widget.autoSkipBots &&
-                s.phase != MatchPhase.setupVillage &&
-                s.phase != MatchPhase.setupRoad
-            ? ''
-            : 'Fast-forwarding bots…')
-      : widget.online && widget.observing && s.phase != MatchPhase.finished
-      ? _waitingFeedback ?? ''
-      : s.pendingDiscards.isNotEmpty
-      ? 'Finish discarding before moving the Bandit'
-      : s.tactical != null
-      ? 'Resolve this response to continue the turn'
-      : switch (s.phase) {
-          MatchPhase.setupVillage =>
-            'Tap a glowing junction · first placements are free',
-          MatchPhase.setupRoad =>
-            s.setupStep < s.players.length
-                ? 'Tap an edge beside your new village'
-                : 'Tap an edge beside your new town',
-          MatchPhase.roll => '',
-          MatchPhase.bandit => 'Tap another hex, then choose a neighbour',
-          MatchPhase.invasion => 'Review the fleet and your shared defence',
-          MatchPhase.finished => '15 Renown · a realm to remember',
-          MatchPhase.actions => switch (move) {
-            _Move.road =>
-              '${_costLabel(MatchEngine.effectiveRoadCost(s))} · tap a connected edge',
-            _Move.village =>
-              '${_costLabel(MatchEngine.villageCost)} · tap a glowing junction',
-            _Move.fortify => 'Tap a highlighted Town or Capital',
-            _Move.inspect => 'Build, trade or play a card',
-            _ => 'Tap a glowing target on the map',
+  String get _hint => switch (true) {
+    _ when widget.fastForwardingBots && !isCompactLandscape(context) =>
+      (widget.autoSkipBots &&
+              s.phase != MatchPhase.setupVillage &&
+              s.phase != MatchPhase.setupRoad
+          ? ''
+          : 'Fast-forwarding bots…'),
+    _ => switch (true) {
+      _
+          when widget.online &&
+              widget.observing &&
+              s.phase != MatchPhase.finished =>
+        _waitingFeedback ?? '',
+      _ => switch (true) {
+        _ when s.pendingDiscards.isNotEmpty =>
+          'Finish discarding before moving the Bandit',
+        _ => switch (true) {
+          _ when s.tactical != null =>
+            'Resolve this response to continue the turn',
+          _ => switch (s.phase) {
+            MatchPhase.setupVillage =>
+              'Tap a glowing junction · first placements are free',
+            MatchPhase.setupRoad =>
+              s.setupStep < s.players.length
+                  ? 'Tap an edge beside your new village'
+                  : 'Tap an edge beside your new town',
+            MatchPhase.roll => '',
+            MatchPhase.bandit => 'Tap another hex, then choose a neighbour',
+            MatchPhase.invasion => 'Review the fleet and your shared defence',
+            MatchPhase.finished => '15 Renown · a realm to remember',
+            MatchPhase.actions => switch (move) {
+              _Move.road =>
+                '${_costLabel(MatchEngine.effectiveRoadCost(s))} · tap a connected edge',
+              _Move.village =>
+                '${_costLabel(MatchEngine.villageCost)} · tap a glowing junction',
+              _Move.fortify => 'Tap a highlighted Town or Capital',
+              _Move.inspect => 'Build, trade or play a card',
+              _ => 'Tap a glowing target on the map',
+            },
           },
-        };
+        },
+      },
+    },
+  };
 
   @override
   void reassemble() {
@@ -1326,12 +1348,17 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                     child: LayoutBuilder(
                                       builder: (context, bounds) {
                                         final width = bounds.maxWidth;
-                                        final rail = mobile
-                                            ? 0.0
-                                            : width >= 1200 &&
-                                                  bounds.maxHeight >= 550
-                                            ? (width * .25).clamp(320.0, 420.0)
-                                            : math.min(320.0, width * .48);
+                                        final rail = switch (true) {
+                                          _ when mobile => 0.0,
+                                          _ =>
+                                            width >= 1200 &&
+                                                    bounds.maxHeight >= 550
+                                                ? (width * .25).clamp(
+                                                    320.0,
+                                                    420.0,
+                                                  )
+                                                : math.min(320.0, width * .48),
+                                        };
                                         return Padding(
                                           padding: EdgeInsets.only(right: rail),
                                           child: RepaintBoundary(
@@ -1360,13 +1387,14 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                             Positioned(
                               top: 4,
                               left: mobile ? 12 : 132,
-                              right: mobile
-                                  ? 12
-                                  : 132 +
-                                        (mobile
-                                            ? 0
-                                            : MediaQuery.sizeOf(context)
-                                                          .width >=
+                              right: switch (true) {
+                                _ when mobile => 12,
+                                _ =>
+                                  132 +
+                                      (switch (true) {
+                                        _ when mobile => 0,
+                                        _ =>
+                                          MediaQuery.sizeOf(context).width >=
                                                       1200 &&
                                                   MediaQuery.sizeOf(context)
                                                               .height -
@@ -1376,16 +1404,18 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                                           160 -
                                                           _instructionHeight >=
                                                       550
-                                            ? (MediaQuery.sizeOf(context)
+                                              ? (MediaQuery.sizeOf(context)
+                                                            .width *
+                                                        .25)
+                                                    .clamp(320.0, 420.0)
+                                              : math.min(
+                                                  320.0,
+                                                  MediaQuery.sizeOf(context)
                                                           .width *
-                                                      .25)
-                                                  .clamp(320.0, 420.0)
-                                            : math.min(
-                                                320.0,
-                                                MediaQuery.sizeOf(context)
-                                                        .width *
-                                                    .48,
-                                              )),
+                                                      .48,
+                                                ),
+                                      }),
+                              },
                               child: Center(
                                 child: MatchActivity(
                                   key: const ValueKey('top-reaction-toast'),

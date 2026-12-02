@@ -130,15 +130,17 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 820),
-                    child: snapshot.hasError
-                        ? const Center(
-                            child: Text('Match history could not be read.'),
-                          )
-                        : !snapshot.hasData
-                        ? const Center(child: CircularProgressIndicator())
-                        : history.isEmpty
-                        ? const _EmptyHistory()
-                        : ListView.builder(
+                    child: switch (true) {
+                      _ when snapshot.hasError => const Center(
+                        child: Text('Match history could not be read.'),
+                      ),
+                      _ => switch (true) {
+                        _ when !snapshot.hasData => const Center(
+                          child: CircularProgressIndicator(),
+                        ),
+                        _ => switch (true) {
+                          _ when history.isEmpty => const _EmptyHistory(),
+                          _ => ListView.builder(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                             itemCount: history.length + 1,
                             itemBuilder: (context, index) {
@@ -189,6 +191,9 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
                               );
                             },
                           ),
+                        },
+                      },
+                    },
                   ),
                 ),
               ),
@@ -247,11 +252,10 @@ class _HistoryCard extends StatelessWidget {
             TimeOfDay.fromDateTime(date!),
             alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
           );
-    final outcome = entry.winner != null
-        ? '${entry.displayWinner} won'
-        : entry.finished
-        ? 'Finished'
-        : 'Replaced';
+    final outcome = switch (true) {
+      _ when entry.winner != null => '${entry.displayWinner} won',
+      _ => entry.finished ? 'Finished' : 'Replaced',
+    };
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       clipBehavior: Clip.antiAlias,

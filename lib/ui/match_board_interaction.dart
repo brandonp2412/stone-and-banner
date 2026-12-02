@@ -383,11 +383,13 @@ extension _MatchBoardInteraction on _MatchViewState {
       return null;
     }
     if (move == _Move.road) {
-      return _roadNear(point, g, availableTargets) == null
-          ? null
-          : s.phase == MatchPhase.setupRoad
-          ? 'Place starting road · free'
-          : 'Build road · ${_costLabel(MatchEngine.effectiveRoadCost(s))}';
+      return switch (true) {
+        _ when _roadNear(point, g, availableTargets) == null => null,
+        _ =>
+          s.phase == MatchPhase.setupRoad
+              ? 'Place starting road · free'
+              : 'Build road · ${_costLabel(MatchEngine.effectiveRoadCost(s))}',
+      };
     }
     if (move == _Move.bandit) {
       for (final id in availableTargets) {
@@ -451,11 +453,14 @@ extension _MatchBoardInteraction on _MatchViewState {
     }) {
       if ((point - g.vertex(s.topology.vertices[id])).distance <=
           math.min(18, g.radius * .3)) {
-        return s.sites.containsKey(id)
-            ? 'Upgrade village · ${_upgradeCostLabel()}'
-            : MatchEngine.legalVillage(s, id)
-            ? 'Build a village · ${_costLabel(MatchEngine.villageCost)}'
-            : 'Build Guard · ${_costLabel(MatchEngine.recruitCost)}';
+        return switch (true) {
+          _ when s.sites.containsKey(id) =>
+            'Upgrade village · ${_upgradeCostLabel()}',
+          _ =>
+            MatchEngine.legalVillage(s, id)
+                ? 'Build a village · ${_costLabel(MatchEngine.villageCost)}'
+                : 'Build Guard · ${_costLabel(MatchEngine.recruitCost)}',
+        };
       }
     }
     final road = _roadNear(point, g, [
@@ -838,11 +843,10 @@ extension _MatchBoardInteraction on _MatchViewState {
           : Colors.transparent,
       disabledForegroundColor: scheme.onSurface.withValues(alpha: .38),
       side: BorderSide(
-        color: !enabled
-            ? scheme.outline.withValues(alpha: .32)
-            : primary
-            ? scheme.primary
-            : scheme.outline.withValues(alpha: .7),
+        color: switch (true) {
+          _ when !enabled => scheme.outline.withValues(alpha: .32),
+          _ => primary ? scheme.primary : scheme.outline.withValues(alpha: .7),
+        },
         width: primary && enabled ? 1.4 : 1,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

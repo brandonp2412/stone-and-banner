@@ -31,12 +31,14 @@ class TradePicker extends StatelessWidget {
     final mint = gameColor(context, const Color(0xff73d9c0));
     Widget quantity(Resource good, bool giving) {
       final count = (giving ? gives : wants)[good] ?? 0;
-      final step = bank ? (giving ? rates[good] : receipts[good]) ?? 1 : 1;
-      final cap = giving
-          ? holdings[good] ?? 0
-          : bank
-          ? bankStock[good] ?? 0
-          : 99;
+      final step = switch (true) {
+        _ when bank => (giving ? rates[good] : receipts[good]) ?? 1,
+        _ => 1,
+      };
+      final cap = switch (true) {
+        _ when giving => holdings[good] ?? 0,
+        _ => bank ? bankStock[good] ?? 0 : 99,
+      };
       final opposite = (giving ? wants : gives)[good] ?? 0;
       final enabled = bank
           ? cap >= step && opposite == 0
@@ -47,13 +49,14 @@ class TradePicker extends StatelessWidget {
         width: 100,
         height: compact ? 34 : 42,
         decoration: BoxDecoration(
-          color: count > 0
-              ? color.withValues(
-                  alpha: Theme.of(context).brightness == Brightness.light
-                      ? .13
-                      : .18,
-                )
-              : gameColor(context, const Color(0xff192b32)),
+          color: switch (true) {
+            _ when count > 0 => color.withValues(
+              alpha: Theme.of(context).brightness == Brightness.light
+                  ? .13
+                  : .18,
+            ),
+            _ => gameColor(context, const Color(0xff192b32)),
+          },
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: count > 0
@@ -89,11 +92,10 @@ class TradePicker extends StatelessWidget {
                   onTap: enabled ? () => onChange(good, giving, 1) : null,
                   child: Center(
                     child: Text(
-                      count > 0
-                          ? '$count${bank ? '' : '  +'}'
-                          : bank
-                          ? '$step'
-                          : '+',
+                      switch (true) {
+                        _ when count > 0 => '$count${bank ? '' : '  +'}',
+                        _ => bank ? '$step' : '+',
+                      },
                       style: TextStyle(
                         color: enabled || count > 0
                             ? color

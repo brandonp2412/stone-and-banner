@@ -201,35 +201,29 @@ extension _MatchActionPanel on _MatchViewState {
     if (tab == 0) {
       return [
         if (phase != MatchPhase.actions && phase != MatchPhase.roll)
-          _heading(
-            _instruction,
-            phase == MatchPhase.actions
-                ? 'Choose a piece, then tap the map.'
-                : phase == MatchPhase.setupVillage ||
-                      phase == MatchPhase.setupRoad
-                ? 'Place your starting pieces to begin.'
-                : _hint,
-          ),
+          _heading(_instruction, switch (true) {
+            _ when phase == MatchPhase.actions =>
+              'Choose a piece, then tap the map.',
+            _ =>
+              phase == MatchPhase.setupVillage || phase == MatchPhase.setupRoad
+                  ? 'Place your starting pieces to begin.'
+                  : _hint,
+          }),
         if (phase == MatchPhase.setupVillage ||
             phase == MatchPhase.setupRoad) ...[
-          _tabletopIcon(
-            phase == MatchPhase.setupRoad
-                ? 'road'
-                : s.setupStep < s.players.length
-                ? 'village'
-                : 'town',
-            48,
-          ),
+          _tabletopIcon(switch (true) {
+            _ when phase == MatchPhase.setupRoad => 'road',
+            _ => s.setupStep < s.players.length ? 'village' : 'town',
+          }, 48),
 
           const SizedBox(height: 12),
-          Text(
-            phase == MatchPhase.setupVillage
-                ? (s.setupStep < s.players.length
-                      ? 'Village · free'
-                      : 'Town · free')
-                : 'Road · free',
-            textAlign: TextAlign.center,
-          ),
+          Text(switch (true) {
+            _ when phase == MatchPhase.setupVillage =>
+              (s.setupStep < s.players.length
+                  ? 'Village · free'
+                  : 'Town · free'),
+            _ => 'Road · free',
+          }, textAlign: TextAlign.center),
           const SizedBox(height: 8),
           Text(
             phase == MatchPhase.setupRoad
@@ -606,18 +600,19 @@ extension _MatchActionPanel on _MatchViewState {
     );
   }
 
-  VoidCallback? get _turnActionCallback =>
-      widget.observing || (widget.online && s.actingSeat != viewerSeat)
-      ? null
-      : switch (s.phase) {
-          MatchPhase.roll => () {
-            final (a, b) = widget.online ? (0, 0) : MatchEngine.expectedDice(s);
-            send(RollDice(a, b));
-          },
-          MatchPhase.actions => () => send(const EndTurn()),
-          MatchPhase.invasion => () => send(const ResolveInvasion()),
-          _ => null,
-        };
+  VoidCallback? get _turnActionCallback => switch (true) {
+    _ when widget.observing || (widget.online && s.actingSeat != viewerSeat) =>
+      null,
+    _ => switch (s.phase) {
+      MatchPhase.roll => () {
+        final (a, b) = widget.online ? (0, 0) : MatchEngine.expectedDice(s);
+        send(RollDice(a, b));
+      },
+      MatchPhase.actions => () => send(const EndTurn()),
+      MatchPhase.invasion => () => send(const ResolveInvasion()),
+      _ => null,
+    },
+  };
 
   Widget _turnButtons({bool compact = false}) {
     final undo =
@@ -649,48 +644,43 @@ extension _MatchActionPanel on _MatchViewState {
               )
             : fade;
       },
-      child: undo == null
-          ? const SizedBox.shrink(key: ValueKey('no-undo'))
-          : Padding(
-              key: const ValueKey('undo-visible'),
-              padding: compact
-                  ? const EdgeInsets.only(bottom: 4)
-                  : const EdgeInsets.only(right: 4),
-              child: Semantics(
-                identifier: 'undo-move',
-                child: OutlinedButton.icon(
-                  key: const ValueKey('undo-move'),
-                  onPressed: () {
-                    // Read the current callback, including during exit animation.
-                    widget.onUndo?.call();
-                    _cancelActionSelection();
-                  },
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: Size(0, compact ? 42 : 48),
-                    padding: compact
-                        ? const EdgeInsets.symmetric(horizontal: 6)
-                        : null,
-                    backgroundColor: gameColor(
-                      context,
-                      const Color(0xff20343c),
-                    ),
-                    foregroundColor: gameColor(
-                      context,
-                      const Color(0xffefd6a3),
-                    ),
-                    textStyle: compact
-                        ? Theme.of(context).textTheme.labelLarge
-                              ?.copyWith(fontSize: 13)
-                        : null,
-                  ),
-                  icon: const Icon(Icons.undo, size: 18),
-                  label: const Text(
-                    'Undo',
-                    style: TextStyle(fontFamily: 'NotoSans'),
-                  ),
-                ),
+      child: switch (true) {
+        _ when undo == null => const SizedBox.shrink(key: ValueKey('no-undo')),
+        _ => Padding(
+          key: const ValueKey('undo-visible'),
+          padding: compact
+              ? const EdgeInsets.only(bottom: 4)
+              : const EdgeInsets.only(right: 4),
+          child: Semantics(
+            identifier: 'undo-move',
+            child: OutlinedButton.icon(
+              key: const ValueKey('undo-move'),
+              onPressed: () {
+                // Read the current callback, including during exit animation.
+                widget.onUndo?.call();
+                _cancelActionSelection();
+              },
+              style: OutlinedButton.styleFrom(
+                minimumSize: Size(0, compact ? 42 : 48),
+                padding: compact
+                    ? const EdgeInsets.symmetric(horizontal: 6)
+                    : null,
+                backgroundColor: gameColor(context, const Color(0xff20343c)),
+                foregroundColor: gameColor(context, const Color(0xffefd6a3)),
+                textStyle: compact
+                    ? Theme.of(context).textTheme.labelLarge
+                          ?.copyWith(fontSize: 13)
+                    : null,
+              ),
+              icon: const Icon(Icons.undo, size: 18),
+              label: const Text(
+                'Undo',
+                style: TextStyle(fontFamily: 'NotoSans'),
               ),
             ),
+          ),
+        ),
+      },
     );
     final turnButton = _turnButton(compact: compact);
     if (compact) {
@@ -709,86 +699,90 @@ extension _MatchActionPanel on _MatchViewState {
     );
   }
 
-  Widget _turnButton({bool compact = false}) =>
-      s.phase == MatchPhase.setupVillage ||
-          s.phase == MatchPhase.setupRoad ||
-          s.phase == MatchPhase.bandit
-      ? const SizedBox.shrink()
-      : Tooltip(
-          message: s.phase == MatchPhase.roll
-              ? 'Roll'
-              : s.phase == MatchPhase.actions
-              ? 'Done'
-              : _instruction,
-          key: _turnHintTarget,
-          child: Semantics(
-            identifier: 'turn-${s.phase.name}',
-            child: FilledButton.icon(
-              key: ValueKey('turn-${s.phase.name}'),
-              style: FilledButton.styleFrom(
-                minimumSize: Size(0, compact ? 42 : 48),
-                padding: compact
-                    ? const EdgeInsets.symmetric(horizontal: 10)
-                    : null,
-                textStyle: compact
-                    ? Theme.of(context).textTheme.labelLarge
-                          ?.copyWith(fontSize: 13)
-                    : null,
-                disabledBackgroundColor: gameColor(
-                  context,
-                  const Color(0xff425963),
-                  light: const Color(0xffeee9df),
-                ),
-                disabledForegroundColor: gameColor(
-                  context,
-                  const Color(0xfff4eee2),
-                  light: const Color(0xff405458),
-                ),
-                backgroundColor: gameColor(context, const Color(0xffe5c183)),
-                foregroundColor: gameColor(context, const Color(0xff28271e)),
-              ),
-              onPressed: _turnActionCallback,
-              icon: Icon(
-                s.phase == MatchPhase.roll
-                    ? Icons.casino_outlined
-                    : s.phase == MatchPhase.invasion
-                    ? Icons.shield_outlined
-                    : s.phase == MatchPhase.setupVillage ||
-                          s.phase == MatchPhase.setupRoad ||
-                          s.phase == MatchPhase.bandit
+  Widget _turnButton({bool compact = false}) => switch (true) {
+    _
+        when s.phase == MatchPhase.setupVillage ||
+            s.phase == MatchPhase.setupRoad ||
+            s.phase == MatchPhase.bandit =>
+      const SizedBox.shrink(),
+    _ => Tooltip(
+      message: switch (true) {
+        _ when s.phase == MatchPhase.roll => 'Roll',
+        _ => s.phase == MatchPhase.actions ? 'Done' : _instruction,
+      },
+      key: _turnHintTarget,
+      child: Semantics(
+        identifier: 'turn-${s.phase.name}',
+        child: FilledButton.icon(
+          key: ValueKey('turn-${s.phase.name}'),
+          style: FilledButton.styleFrom(
+            minimumSize: Size(0, compact ? 42 : 48),
+            padding: compact
+                ? const EdgeInsets.symmetric(horizontal: 10)
+                : null,
+            textStyle: compact
+                ? Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13)
+                : null,
+            disabledBackgroundColor: gameColor(
+              context,
+              const Color(0xff425963),
+              light: const Color(0xffeee9df),
+            ),
+            disabledForegroundColor: gameColor(
+              context,
+              const Color(0xfff4eee2),
+              light: const Color(0xff405458),
+            ),
+            backgroundColor: gameColor(context, const Color(0xffe5c183)),
+            foregroundColor: gameColor(context, const Color(0xff28271e)),
+          ),
+          onPressed: _turnActionCallback,
+          icon: Icon(switch (true) {
+            _ when s.phase == MatchPhase.roll => Icons.casino_outlined,
+            _ => switch (true) {
+              _ when s.phase == MatchPhase.invasion => Icons.shield_outlined,
+              _ =>
+                s.phase == MatchPhase.setupVillage ||
+                        s.phase == MatchPhase.setupRoad ||
+                        s.phase == MatchPhase.bandit
                     ? Icons.format_list_numbered
                     : Icons.check_circle_outline,
-              ),
-              label: Text(
-                s.phase == MatchPhase.roll
-                    ? 'Roll'
-                    : s.phase == MatchPhase.invasion
-                    ? compact
-                          ? 'Resolve'
-                          : 'Resolve Invasion'
-                    : s.phase == MatchPhase.actions
-                    ? 'Done'
-                    : s.phase == MatchPhase.setupVillage
-                    ? compact
-                          ? 'Site'
-                          : 'Choose site'
-                    : s.phase == MatchPhase.setupRoad
-                    ? compact
-                          ? 'Road'
-                          : 'Choose road'
-                    : s.phase == MatchPhase.bandit
-                    ? compact
-                          ? 'Bandit'
-                          : 'Move Bandit'
-                    : s.phase == MatchPhase.finished
-                    ? 'Done'
-                    : 'Choose on map',
-                style: TextStyle(
-                  fontFamily: 'NotoSans',
-                  color: gameColor(context, const Color(0xff172b33)),
-                ),
-              ),
+            },
+          }),
+          label: Text(
+            switch (true) {
+              _ when s.phase == MatchPhase.roll => 'Roll',
+              _ => switch (true) {
+                _ when s.phase == MatchPhase.invasion =>
+                  compact ? 'Resolve' : 'Resolve Invasion',
+                _ => switch (true) {
+                  _ when s.phase == MatchPhase.actions => 'Done',
+                  _ => switch (true) {
+                    _ when s.phase == MatchPhase.setupVillage =>
+                      compact ? 'Site' : 'Choose site',
+                    _ => switch (true) {
+                      _ when s.phase == MatchPhase.setupRoad =>
+                        compact ? 'Road' : 'Choose road',
+                      _ => switch (true) {
+                        _ when s.phase == MatchPhase.bandit =>
+                          compact ? 'Bandit' : 'Move Bandit',
+                        _ =>
+                          s.phase == MatchPhase.finished
+                              ? 'Done'
+                              : 'Choose on map',
+                      },
+                    },
+                  },
+                },
+              },
+            },
+            style: TextStyle(
+              fontFamily: 'NotoSans',
+              color: gameColor(context, const Color(0xff172b33)),
             ),
           ),
-        );
+        ),
+      ),
+    ),
+  };
 }

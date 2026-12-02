@@ -175,9 +175,11 @@ extension _AppSetup on _StoneBannerAppState {
                 if (!isCompactLandscape(context)) ...[
                   const SizedBox(height: 8),
                   Text(
-                    computerOpponents
-                        ? '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}'
-                        : '$seats humans · pass the device between turns',
+                    switch (true) {
+                      _ when computerOpponents =>
+                        '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}',
+                      _ => '$seats humans · pass the device between turns',
+                    },
                     style: TextStyle(
                       color: gameColor(context, const Color(0xffabbfc2)),
                       fontSize: 12,

@@ -343,11 +343,14 @@ class TradeMarket extends StatelessWidget {
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    incoming
-                        ? 'From ${state.players[offer.proposer].id}'
-                        : offer.target == -1
-                        ? 'To everyone · first acceptance wins'
-                        : 'To ${state.players[offer.target].id}',
+                    switch (true) {
+                      _ when incoming =>
+                        'From ${state.players[offer.proposer].id}',
+                      _ =>
+                        offer.target == -1
+                            ? 'To everyone · first acceptance wins'
+                            : 'To ${state.players[offer.target].id}',
+                    },
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
                   ),
                 ),

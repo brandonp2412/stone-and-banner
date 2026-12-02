@@ -47,7 +47,10 @@ class ResourceTransfer extends StatelessWidget {
           avatar: ResourceIcon(good, size: 24),
           label: Text('${good.displayName} ×$count'),
           tooltip: '${remove ? 'Return' : 'Add'} one ${good.displayName}',
-          onPressed: enabled ? () => change(good, remove ? -1 : 1) : null,
+          onPressed: switch (true) {
+            _ when enabled => () => change(good, remove ? -1 : 1),
+            _ => null,
+          },
           backgroundColor: remove
               ? gameColor(context, accent).withValues(alpha: .2)
               : gameColor(context, const Color(0xff2b4249)),

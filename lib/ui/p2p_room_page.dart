@@ -369,13 +369,17 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     );
   }
 
-  String get _leaveMessage => !room.isHost
-      ? 'You can rejoin your seat from the room invitation.'
-      : room.game?.phase == MatchPhase.finished
-      ? 'Leaving closes the completed match.'
-      : room.started
-      ? 'Leaving pauses the match for everyone. You can resume it from Multiplayer.'
-      : 'Leaving closes the lobby for everyone.';
+  String get _leaveMessage => switch (true) {
+    _ when !room.isHost => 'You can rejoin your seat from the room invitation.',
+    _ => switch (true) {
+      _ when room.game?.phase == MatchPhase.finished =>
+        'Leaving closes the completed match.',
+      _ =>
+        room.started
+            ? 'Leaving pauses the match for everyone. You can resume it from Multiplayer.'
+            : 'Leaving closes the lobby for everyone.',
+    },
+  };
 
   Future<void> _requestLeave() async {
     if (_leavePromptOpen || _leaveApproved) return;
@@ -573,20 +577,22 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         if (!didPop && !_leaveApproved) _requestLeave();
       },
       child: Scaffold(
-        appBar: game == null && MediaQuery.sizeOf(context).width >= 900
-            ? AppBar(
-                leading: widget.onExitToHome == null
-                    ? null
-                    : Semantics(
-                        identifier: 'p2p-back',
-                        child: BackButton(
-                          key: const ValueKey('p2p-back'),
-                          onPressed: _requestLeave,
-                        ),
+        appBar: switch (true) {
+          _ when game == null && MediaQuery.sizeOf(context).width >= 900 =>
+            AppBar(
+              leading: widget.onExitToHome == null
+                  ? null
+                  : Semantics(
+                      identifier: 'p2p-back',
+                      child: BackButton(
+                        key: const ValueKey('p2p-back'),
+                        onPressed: _requestLeave,
                       ),
-                title: Text(kIsWeb ? 'Multiplayer' : 'P2P multiplayer'),
-              )
-            : null,
+                    ),
+              title: Text(kIsWeb ? 'Multiplayer' : 'P2P multiplayer'),
+            ),
+          _ => null,
+        },
         body: Column(
           children: [
             if (!(game != null && room.paused) &&
@@ -627,149 +633,141 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                 ],
               ),
             Expanded(
-              child: game == null
-                  ? room.roomId == null
-                        ? _setup()
-                        : _joinFeedback.overlay(_lobby())
-                  : Stack(
-                      children: [
-                        MatchView(
-                          key: ValueKey(room.generation),
-                          state: game,
-                          onPlayAgain: room.isHost && !room.paused
-                              ? room.playAgain
-                              : null,
-                          online: true,
-                          onlineView: room.view,
-                          onlineTurnSeconds: room.turnSecondsRemaining,
-                          multiplayerPaused: room.paused,
-                          viewingSeat: room.seat,
-                          computerSeats: room.botSeats,
-                          observing: !canPlayTurn,
-                          autoSkipBots: room.autoSkipBots,
-                          onAutoSkipBotsChanged: room.isHost
-                              ? _setAutoSkipBots
-                              : null,
-                          fastForwardingBots: room.isHost && room.skippingBots,
-                          onFastForward:
-                              room.connected &&
-                                  room.botsActing &&
-                                  !(room.isHost && room.autoSkipBots)
-                              ? room.fastForwardBots
-                              : null,
-                          tradeReplyAllowed: canReplyToTrade,
-                          onEvent: room.dispatch,
-                          onEmote: room.sendEmote,
-                          networkEmote: room.emote,
-                          networkEmoteSeat: room.emoteSeat,
-                          networkEmoteSerial: room.emoteSerial,
-                          onLeaveRoom: _requestLeave,
-                        ),
-                        if (game.phase != MatchPhase.finished &&
-                            (_showDisconnected || _inlineLeavePrompt)) ...[
-                          const Positioned.fill(
-                            child: ModalBarrier(
-                              dismissible: false,
-                              color: Colors.black54,
-                            ),
-                          ),
-                          Center(
-                            child: BlockSemantics(
-                              child: _inlineLeavePrompt
-                                  ? CompactAlertDialog(
-                                      title: const Text('Leave multiplayer?'),
-                                      content: Text(_leaveMessage),
-                                      actions: [
-                                        Semantics(
-                                          identifier: 'p2p-stay',
-                                          child: TextButton(
-                                            key: ValueKey('p2p-stay'),
-                                            onPressed: () => setState(
-                                              () => _inlineLeavePrompt = false,
-                                            ),
-                                            child: const Text('Stay in room'),
-                                          ),
-                                        ),
-                                        Semantics(
-                                          identifier: 'p2p-confirm-leave',
-                                          child: FilledButton(
-                                            key: ValueKey('p2p-confirm-leave'),
-                                            onPressed: _confirmLeave,
-                                            child: const Text('Leave room'),
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : CompactAlertDialog(
-                                      title: Semantics(
-                                        identifier: 'p2p-disconnected',
-                                        child: const Text(
-                                          'Player disconnected',
-                                          key: ValueKey('p2p-disconnected'),
-                                        ),
-                                      ),
-                                      content: Text(
-                                        multiplayerPauseMessage(
-                                          connected: room.connected,
-                                          players: room.players,
-                                          connectedPlayers:
-                                              room.connectedPlayers,
-                                        ),
-                                      ),
-                                      actions: [
-                                        Semantics(
-                                          identifier: 'p2p-request-leave',
-                                          child: TextButton(
-                                            key: ValueKey('p2p-request-leave'),
-                                            onPressed: _requestLeave,
-                                            child: const Text('Leave room'),
-                                          ),
-                                        ),
-                                        if (room.isHost &&
-                                            room.roomLink != null)
-                                          TextButton(
-                                            onPressed: () => Clipboard.setData(
-                                              ClipboardData(
-                                                text: room.roomLink!,
-                                              ),
-                                            ),
-                                            child: const Text('Copy room link'),
-                                          ),
-                                        if (room.isHost &&
-                                            room.roomLink == null)
-                                          TextButton(
-                                            onPressed: _showManualRecovery,
-                                            child: const Text(
-                                              'Reconnect a player',
-                                            ),
-                                          ),
-                                        if (room.canReconnectGuest)
-                                          TextButton(
-                                            onPressed: room.reconnectGuest,
-                                            child: const Text('Reconnect'),
-                                          ),
-                                        Semantics(
-                                          identifier: 'p2p-error-diagnostics',
-                                          child: FilledButton.icon(
-                                            key: ValueKey(
-                                              'p2p-error-diagnostics',
-                                            ),
-                                            onPressed: _copyingDiagnostics
-                                                ? null
-                                                : _copyDiagnostics,
-                                            icon: const Icon(Icons.copy),
-                                            label: const Text(
-                                              'Copy diagnostics',
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        ],
-                      ],
+              child: switch (true) {
+                _ when game == null =>
+                  room.roomId == null
+                      ? _setup()
+                      : _joinFeedback.overlay(_lobby()),
+                _ => Stack(
+                  children: [
+                    MatchView(
+                      key: ValueKey(room.generation),
+                      state: game,
+                      onPlayAgain: room.isHost && !room.paused
+                          ? room.playAgain
+                          : null,
+                      online: true,
+                      onlineView: room.view,
+                      onlineTurnSeconds: room.turnSecondsRemaining,
+                      multiplayerPaused: room.paused,
+                      viewingSeat: room.seat,
+                      computerSeats: room.botSeats,
+                      observing: !canPlayTurn,
+                      autoSkipBots: room.autoSkipBots,
+                      onAutoSkipBotsChanged: room.isHost
+                          ? _setAutoSkipBots
+                          : null,
+                      fastForwardingBots: room.isHost && room.skippingBots,
+                      onFastForward:
+                          room.connected &&
+                              room.botsActing &&
+                              !(room.isHost && room.autoSkipBots)
+                          ? room.fastForwardBots
+                          : null,
+                      tradeReplyAllowed: canReplyToTrade,
+                      onEvent: room.dispatch,
+                      onEmote: room.sendEmote,
+                      networkEmote: room.emote,
+                      networkEmoteSeat: room.emoteSeat,
+                      networkEmoteSerial: room.emoteSerial,
+                      onLeaveRoom: _requestLeave,
                     ),
+                    if (game.phase != MatchPhase.finished &&
+                        (_showDisconnected || _inlineLeavePrompt)) ...[
+                      const Positioned.fill(
+                        child: ModalBarrier(
+                          dismissible: false,
+                          color: Colors.black54,
+                        ),
+                      ),
+                      Center(
+                        child: BlockSemantics(
+                          child: switch (true) {
+                            _ when _inlineLeavePrompt => CompactAlertDialog(
+                              title: const Text('Leave multiplayer?'),
+                              content: Text(_leaveMessage),
+                              actions: [
+                                Semantics(
+                                  identifier: 'p2p-stay',
+                                  child: TextButton(
+                                    key: ValueKey('p2p-stay'),
+                                    onPressed: () => setState(
+                                      () => _inlineLeavePrompt = false,
+                                    ),
+                                    child: const Text('Stay in room'),
+                                  ),
+                                ),
+                                Semantics(
+                                  identifier: 'p2p-confirm-leave',
+                                  child: FilledButton(
+                                    key: ValueKey('p2p-confirm-leave'),
+                                    onPressed: _confirmLeave,
+                                    child: const Text('Leave room'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            _ => CompactAlertDialog(
+                              title: Semantics(
+                                identifier: 'p2p-disconnected',
+                                child: const Text(
+                                  'Player disconnected',
+                                  key: ValueKey('p2p-disconnected'),
+                                ),
+                              ),
+                              content: Text(
+                                multiplayerPauseMessage(
+                                  connected: room.connected,
+                                  players: room.players,
+                                  connectedPlayers: room.connectedPlayers,
+                                ),
+                              ),
+                              actions: [
+                                Semantics(
+                                  identifier: 'p2p-request-leave',
+                                  child: TextButton(
+                                    key: ValueKey('p2p-request-leave'),
+                                    onPressed: _requestLeave,
+                                    child: const Text('Leave room'),
+                                  ),
+                                ),
+                                if (room.isHost && room.roomLink != null)
+                                  TextButton(
+                                    onPressed: () => Clipboard.setData(
+                                      ClipboardData(text: room.roomLink!),
+                                    ),
+                                    child: const Text('Copy room link'),
+                                  ),
+                                if (room.isHost && room.roomLink == null)
+                                  TextButton(
+                                    onPressed: _showManualRecovery,
+                                    child: const Text('Reconnect a player'),
+                                  ),
+                                if (room.canReconnectGuest)
+                                  TextButton(
+                                    onPressed: room.reconnectGuest,
+                                    child: const Text('Reconnect'),
+                                  ),
+                                Semantics(
+                                  identifier: 'p2p-error-diagnostics',
+                                  child: FilledButton.icon(
+                                    key: ValueKey('p2p-error-diagnostics'),
+                                    onPressed: _copyingDiagnostics
+                                        ? null
+                                        : _copyDiagnostics,
+                                    icon: const Icon(Icons.copy),
+                                    label: const Text('Copy diagnostics'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          },
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              },
             ),
           ],
         ),

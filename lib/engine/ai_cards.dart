@@ -243,10 +243,12 @@ abstract final class AiCardStrategy {
         return danger ? 12 : 3;
       case CardPower.exhaust:
         final guard = view.strategy.publicGuards[play.vertex];
-        return guard != null && guard.owner != view.seat
-            ? guard.rank.strength * (danger ? 2.0 : 1.0) +
-                  view.publicScores[guard.owner] * 0.8
-            : -100;
+        return switch (true) {
+          _ when guard != null && guard.owner != view.seat =>
+            guard.rank.strength * (danger ? 2.0 : 1.0) +
+                view.publicScores[guard.owner] * 0.8,
+          _ => -100,
+        };
       case CardPower.moveBandit:
         return 1; // Cannot infer a hidden victim's inventory.
       case CardPower.massRaid:

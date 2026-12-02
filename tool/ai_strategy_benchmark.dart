@@ -76,11 +76,10 @@ void main(List<String> args) {
       i++
     ) {
       final who = state.tactical?.responder ?? state.active;
-      final event = state.tactical != null
-          ? bot.choose(state)!
-          : who == aiSeat
-          ? bot.choose(state)!
-          : randomMove();
+      final event = switch (true) {
+        _ when state.tactical != null => bot.choose(state)!,
+        _ => who == aiSeat ? bot.choose(state)! : randomMove(),
+      };
       if (state.tactical == null &&
           state.phase == MatchPhase.actions &&
           who == aiSeat) {

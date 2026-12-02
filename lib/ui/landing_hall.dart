@@ -228,73 +228,75 @@ class LandingHall extends StatelessWidget {
         key: const ValueKey('stone-home-page'),
         color: gameColor(context, const Color(0xff101e25)),
         child: SafeArea(
-          child: desktop
-              ? Padding(
-                  padding: const EdgeInsets.all(48),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        flex: 6,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: artwork,
-                        ),
-                      ),
-                      const SizedBox(width: 48),
-                      Expanded(
-                        flex: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text(
-                                'WELCOME TO THE TABLE',
-                                style: TextStyle(
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xff8fa9ac),
-                                  ),
-                                  letterSpacing: 2,
-                                  fontSize: 12,
-                                ),
+          child: switch (true) {
+            _ when desktop => Padding(
+              padding: const EdgeInsets.all(48),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 6,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(24),
+                      child: artwork,
+                    ),
+                  ),
+                  const SizedBox(width: 48),
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Text(
+                            'WELCOME TO THE TABLE',
+                            style: TextStyle(
+                              color: gameColor(
+                                context,
+                                const Color(0xff8fa9ac),
                               ),
+                              letterSpacing: 2,
+                              fontSize: 12,
                             ),
-                            Expanded(child: menu),
-                            Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Row(
-                                children: [
-                                  Icon(Icons.save_outlined, size: 20),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      'Your match saves automatically on this device.',
-                                      style: TextStyle(
-                                        color: gameColor(
-                                          context,
-                                          const Color(0xffabbfc2),
-                                        ),
-                                      ),
+                          ),
+                        ),
+                        Expanded(child: menu),
+                        Padding(
+                          padding: EdgeInsets.all(24),
+                          child: Row(
+                            children: [
+                              Icon(Icons.save_outlined, size: 20),
+                              SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  'Your match saves automatically on this device.',
+                                  style: TextStyle(
+                                    color: gameColor(
+                                      context,
+                                      const Color(0xffabbfc2),
                                     ),
                                   ),
-                                ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                )
-              : box.maxWidth > box.maxHeight
-              ? Row(
-                  children: [
-                    Expanded(flex: 5, child: artwork),
-                    Expanded(flex: 6, child: menu),
-                  ],
-                )
-              : menu,
+                ],
+              ),
+            ),
+            _ =>
+              box.maxWidth > box.maxHeight
+                  ? Row(
+                      children: [
+                        Expanded(flex: 5, child: artwork),
+                        Expanded(flex: 6, child: menu),
+                      ],
+                    )
+                  : menu,
+          },
         ),
       );
     },

@@ -91,11 +91,10 @@ MatchState _apply(
     if (setup) {
       final next = s.setupStep + 1, count = s.players.length;
       final player =
-          s.turnOrder[next >= count * 2
-              ? 0
-              : next < count
-              ? next
-              : count * 2 - 1 - next];
+          s.turnOrder[switch (true) {
+            _ when next >= count * 2 => 0,
+            _ => next < count ? next : count * 2 - 1 - next,
+          }];
       s = s.copyWith(
         setupStep: next,
         active: player,
@@ -112,14 +111,13 @@ MatchState _apply(
     final next = current.structure == Structure.village
         ? Structure.town
         : Structure.capital;
-    s = MatchEngine._pay(
-      s,
-      next == Structure.town
-          ? (s.reaverScars.contains(event.vertex)
-                ? MatchEngine.rebuildCost
-                : MatchEngine.townCost)
-          : MatchEngine.capitalCost,
-    );
+    s = MatchEngine._pay(s, switch (true) {
+      _ when next == Structure.town =>
+        (s.reaverScars.contains(event.vertex)
+            ? MatchEngine.rebuildCost
+            : MatchEngine.townCost),
+      _ => MatchEngine.capitalCost,
+    });
     final players = List<PlayerState>.of(s.players);
     var firstCapital = s.firstCapitalOwner;
     if (next == Structure.capital && firstCapital == null) {
@@ -314,24 +312,30 @@ MatchState _apply(
       event.victim == null || eligible.contains(event.victim),
       'Victim must have built after setup, have goods, and border the selected tile.',
     );
-    s =
-        event.victim != null &&
-            (replaying && s.events.length < s.invasionInvitesFromEvent
-                ? !s.reactionsUsed.contains(event.victim!) &&
-                      s.guards.values.any(
-                        (k) => k.owner == event.victim && k.active,
-                      )
-                : MatchEngine.canIntercept(s, event.victim!, tile: event.tile))
-        ? s.copyWith(
-            tactical: TacticalWindow(
-              s.events.length,
-              TacticalKind.bandit,
-              s.active,
-              [event.victim!],
-              bandit: event,
-            ),
-          )
-        : MatchEngine._takeBandit(s, event);
+    s = switch (true) {
+      _
+          when event.victim != null &&
+              (replaying && s.events.length < s.invasionInvitesFromEvent
+                  ? !s.reactionsUsed.contains(event.victim!) &&
+                        s.guards.values.any(
+                          (k) => k.owner == event.victim && k.active,
+                        )
+                  : MatchEngine.canIntercept(
+                      s,
+                      event.victim!,
+                      tile: event.tile,
+                    )) =>
+        s.copyWith(
+          tactical: TacticalWindow(
+            s.events.length,
+            TacticalKind.bandit,
+            s.active,
+            [event.victim!],
+            bandit: event,
+          ),
+        ),
+      _ => MatchEngine._takeBandit(s, event),
+    };
   } else if (event is BankExchange) {
     MatchEngine._require(s.phase == MatchPhase.actions, 'Trade after rolling.');
     MatchEngine._require(
@@ -380,11 +384,10 @@ MatchState _apply(
     final original = event.counterOf == null
         ? null
         : s.offers.where((o) => o.id == event.counterOf).firstOrNull;
-    final proposer = original == null
-        ? s.active
-        : original.target == -1
-        ? (event.counterActor ?? -2)
-        : original.target;
+    final proposer = switch (true) {
+      _ when original == null => s.active,
+      _ => original.target == -1 ? (event.counterActor ?? -2) : original.target,
+    };
     MatchEngine._require(
       original == null ||
           original.proposer == s.active ||
@@ -550,12 +553,13 @@ MatchState _apply(
   } else if (event is PlayStrategyCard) {
     final validated = MatchEngine._playStrategyCard(s, event);
     final power = s.current.cards[event.handIndex].definition.power;
-    final target =
-        (power == CardPower.seizeGood || StrategyCards.isOffensive(power))
-        ? event.target
-        : power == CardPower.exhaust
-        ? s.guards[event.vertex]?.owner
-        : null;
+    final target = switch (true) {
+      _
+          when (power == CardPower.seizeGood ||
+              StrategyCards.isOffensive(power)) =>
+        event.target,
+      _ => power == CardPower.exhaust ? s.guards[event.vertex]?.owner : null,
+    };
     s = target != null && MatchEngine.counterCards(s, target, event).isNotEmpty
         ? s.copyWith(
             tactical: TacticalWindow(

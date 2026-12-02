@@ -173,7 +173,10 @@ class _LanRoomPageState extends State<LanRoomPage> {
     if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
       throw const FormatException('Invalid LAN host address.');
     }
-    final port = uri.hasPort ? uri.port : (secure ? 443 : 8765);
+    final port = switch (true) {
+      _ when uri.hasPort => uri.port,
+      _ => (secure ? 443 : 8765),
+    };
     if (port < 1 || port > 65535) {
       throw const FormatException('Invalid LAN port.');
     }
@@ -321,12 +324,13 @@ class _LanRoomPageState extends State<LanRoomPage> {
                   connectedPlayers: client.connectedPlayers,
                 ),
               ),
-              trailing: !client.connected
-                  ? TextButton(
-                      onPressed: client.connecting ? null : client.reconnect,
-                      child: const Text('Reconnect'),
-                    )
-                  : null,
+              trailing: switch (true) {
+                _ when !client.connected => TextButton(
+                  onPressed: client.connecting ? null : client.reconnect,
+                  child: const Text('Reconnect'),
+                ),
+                _ => null,
+              },
             ),
           if (client.error != null)
             MaterialBanner(
@@ -514,13 +518,10 @@ class _LanRoomPageState extends State<LanRoomPage> {
           FilledButton.icon(
             onPressed: client.connecting || _starting ? null : _createOrJoin,
             icon: Icon(host ? Icons.wifi_tethering : Icons.login),
-            label: Text(
-              _starting || client.connecting
-                  ? 'Connecting…'
-                  : host
-                  ? 'Host LAN game'
-                  : 'Join LAN game',
-            ),
+            label: Text(switch (true) {
+              _ when _starting || client.connecting => 'Connecting…',
+              _ => host ? 'Host LAN game' : 'Join LAN game',
+            }),
           ),
           if (host && _savedHost != null)
             OutlinedButton(
@@ -650,48 +651,59 @@ class _LanRoomPageState extends State<LanRoomPage> {
             ListTile(
               key: ValueKey('lobby-player-$i'),
               leading: Icon(
-                client.botSeats.contains(i) ||
-                        (i >= client.players.length &&
-                            i < client.players.length + client.botCount)
-                    ? Icons.smart_toy_outlined
-                    : i < client.connectedPlayers.length &&
-                          client.connectedPlayers[i]
-                    ? Icons.check_circle_rounded
-                    : Icons.person_outline,
-                color:
-                    !client.botSeats.contains(i) &&
-                        i < client.connectedPlayers.length &&
-                        client.connectedPlayers[i]
-                    ? (Theme.of(context).brightness == Brightness.dark
-                          ? Colors.greenAccent.shade400
-                          : Colors.green.shade700)
-                    : null,
+                switch (true) {
+                  _
+                      when client.botSeats.contains(i) ||
+                          (i >= client.players.length &&
+                              i < client.players.length + client.botCount) =>
+                    Icons.smart_toy_outlined,
+                  _ =>
+                    i < client.connectedPlayers.length &&
+                            client.connectedPlayers[i]
+                        ? Icons.check_circle_rounded
+                        : Icons.person_outline,
+                },
+                color: switch (true) {
+                  _
+                      when !client.botSeats.contains(i) &&
+                          i < client.connectedPlayers.length &&
+                          client.connectedPlayers[i] =>
+                    (Theme.of(context).brightness == Brightness.dark
+                        ? Colors.greenAccent.shade400
+                        : Colors.green.shade700),
+                  _ => null,
+                },
               ),
-              title: Text(
-                i < client.players.length
-                    ? client.players[i]
-                    : i < client.players.length + client.botCount
-                    ? 'Computer ${i + 1}'
-                    : 'Waiting for player…',
-              ),
-              subtitle:
-                  i >= client.players.length || client.botSeats.contains(i)
-                  ? null
-                  : Text(
-                      i == client.seat
-                          ? 'You'
-                          : i < client.connectedPlayers.length &&
-                                client.connectedPlayers[i]
-                          ? 'Connected'
-                          : 'Disconnected',
-                    ),
-              trailing: i == client.seat
-                  ? const Chip(label: Text('You'))
-                  : client.seat == 0 &&
-                        !client.started &&
-                        client.connected &&
-                        i >= client.players.length
-                  ? IconButton(
+              title: Text(switch (true) {
+                _ when i < client.players.length => client.players[i],
+                _ =>
+                  i < client.players.length + client.botCount
+                      ? 'Computer ${i + 1}'
+                      : 'Waiting for player…',
+              }),
+              subtitle: switch (true) {
+                _
+                    when i >= client.players.length ||
+                        client.botSeats.contains(i) =>
+                  null,
+                _ => Text(switch (true) {
+                  _ when i == client.seat => 'You',
+                  _ =>
+                    i < client.connectedPlayers.length &&
+                            client.connectedPlayers[i]
+                        ? 'Connected'
+                        : 'Disconnected',
+                }),
+              },
+              trailing: switch (true) {
+                _ when i == client.seat => const Chip(label: Text('You')),
+                _ => switch (true) {
+                  _
+                      when client.seat == 0 &&
+                          !client.started &&
+                          client.connected &&
+                          i >= client.players.length =>
+                    IconButton(
                       tooltip: i < client.players.length + client.botCount
                           ? 'Remove bot opponent'
                           : 'Add bot opponent',
@@ -706,8 +718,10 @@ class _LanRoomPageState extends State<LanRoomPage> {
                                 ? -1
                                 : 1),
                       ),
-                    )
-                  : null,
+                    ),
+                  _ => null,
+                },
+              },
             ),
           const SizedBox(height: 12),
           if (client.seat == 0)

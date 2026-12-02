@@ -292,12 +292,13 @@ abstract final class AiActionAdapter {
               (track) => track.sourceLand == land && player.level(track) > 0,
             )
             .firstOrNull;
-        final converted =
-            site.structure == Structure.village || commodity == null
-            ? 0
-            : player.level(commodity) == 5 && s.balance.capstoneBasicBonus == 0
-            ? 2
-            : 1;
+        final converted = switch (true) {
+          _ when site.structure == Structure.village || commodity == null => 0,
+          _ =>
+            player.level(commodity) == 5 && s.balance.capstoneBasicBonus == 0
+                ? 2
+                : 1,
+        };
         if (land.produces case final good? when total > converted) {
           goods.add(good);
         }
@@ -530,11 +531,14 @@ abstract final class AiActionAdapter {
 
     // Recover construction deficits via *actual* stock-backed bank trades.
     // Preserve goods already needed for the next reachable Renown upgrade.
-    final goal = s.ownSites.values.contains(Structure.town)
-        ? MatchEngine.capitalCost
-        : s.ownSites.values.contains(Structure.village)
-        ? MatchEngine.townCost
-        : MatchEngine.villageCost;
+    final goal = switch (true) {
+      _ when s.ownSites.values.contains(Structure.town) =>
+        MatchEngine.capitalCost,
+      _ =>
+        s.ownSites.values.contains(Structure.village)
+            ? MatchEngine.townCost
+            : MatchEngine.villageCost,
+    };
     final exchanges = actions.whereType<BankExchange>().where((a) {
       final deficit = (goal[a.receive] ?? 0) - (view.ownGoods[a.receive] ?? 0);
       final spare = (view.ownGoods[a.give] ?? 0) - (goal[a.give] ?? 0);

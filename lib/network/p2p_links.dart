@@ -49,11 +49,10 @@ abstract final class P2pLinks {
       );
     }
     final fragment = Uri.tryParse(value)?.fragment ?? '';
-    final raw = fragment.startsWith('p2p=')
-        ? fragment.substring(4)
-        : value.startsWith('p2p=')
-        ? value.substring(4)
-        : '';
+    final raw = switch (true) {
+      _ when fragment.startsWith('p2p=') => fragment.substring(4),
+      _ => value.startsWith('p2p=') ? value.substring(4) : '',
+    };
     if (raw.isEmpty) {
       throw const FormatException('Not a Stone & Banner P2P link.');
     }

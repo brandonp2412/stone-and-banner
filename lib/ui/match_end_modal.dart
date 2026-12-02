@@ -296,12 +296,16 @@ class _MatchEndModalState extends State<MatchEndModal>
     final portrait =
         available.height > available.width && available.width < 700;
     final compact = available.height < 420;
-    final height = portrait
-        ? math.min(available.height * .94, available.height - 16)
-        : math.min(
-            (compact ? 310.0 : 385.0) + (widget.onPlayAgain != null ? 45 : 0),
-            available.height - 16,
-          );
+    final height = switch (true) {
+      _ when portrait => math.min(
+        available.height * .94,
+        available.height - 16,
+      ),
+      _ => math.min(
+        (compact ? 310.0 : 385.0) + (widget.onPlayAgain != null ? 45 : 0),
+        available.height - 16,
+      ),
+    };
     return Stack(
       children: [
         ModalBarrier(
@@ -481,13 +485,16 @@ class _MatchEndModalState extends State<MatchEndModal>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      widget.victory
-                                          ? compact
-                                                ? 'YOUR CROWN'
-                                                : 'THE CROWN IS YOURS'
-                                          : compact
-                                          ? 'REALM LOST'
-                                          : 'A REALM FALLS',
+                                      switch (true) {
+                                        _ when widget.victory =>
+                                          compact
+                                              ? 'YOUR CROWN'
+                                              : 'THE CROWN IS YOURS',
+                                        _ =>
+                                          compact
+                                              ? 'REALM LOST'
+                                              : 'A REALM FALLS',
+                                      },
                                       maxLines: 1,
                                       textAlign: TextAlign.center,
                                       style: TextStyle(

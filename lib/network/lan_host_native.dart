@@ -117,13 +117,13 @@ class LanHostServer {
           continue;
         }
         final nic = iface.name.toLowerCase();
-        final priority = nic.startsWith('wlan') || nic.startsWith('wifi')
-            ? 0
-            : nic.startsWith('eth') || nic.startsWith('en')
-            ? 1
-            : nic.startsWith('tun') || nic.startsWith('wg')
-            ? 3
-            : 2;
+        final priority = switch (true) {
+          _ when nic.startsWith('wlan') || nic.startsWith('wifi') => 0,
+          _ => switch (true) {
+            _ when nic.startsWith('eth') || nic.startsWith('en') => 1,
+            _ => nic.startsWith('tun') || nic.startsWith('wg') ? 3 : 2,
+          },
+        };
         matches.add((priority, ip));
       }
     }

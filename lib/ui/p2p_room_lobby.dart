@@ -15,11 +15,11 @@ extension _P2pRoomLobby on _P2pRoomPageState {
             }
           : null,
       icon: const Icon(Icons.play_arrow),
-      label: Text(
-        room.botCount == 0
-            ? 'Start multiplayer match'
-            : 'Start with ${room.botCount} bot opponent${room.botCount == 1 ? '' : 's'}',
-      ),
+      label: Text(switch (true) {
+        _ when room.botCount == 0 => 'Start multiplayer match',
+        _ =>
+          'Start with ${room.botCount} bot opponent${room.botCount == 1 ? '' : 's'}',
+      }),
     ),
   );
 
@@ -86,15 +86,13 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     const SizedBox(height: 8),
     Semantics(
       identifier: room.connected ? 'p2p-connected' : 'p2p-connection-status',
-      child: Text(
-        room.isHost
-            ? 'Hosting'
-            : room.connected
-            ? 'Connected to host · Seat ${room.seat! + 1}'
-            : room.oneLinkGuest
-            ? 'Connecting…'
-            : 'Waiting for host…',
-      ),
+      child: Text(switch (true) {
+        _ when room.isHost => 'Hosting',
+        _ => switch (true) {
+          _ when room.connected => 'Connected to host · Seat ${room.seat! + 1}',
+          _ => room.oneLinkGuest ? 'Connecting…' : 'Waiting for host…',
+        },
+      }),
     ),
     const SizedBox(height: 8),
     if (room.isHost) ...[
@@ -217,69 +215,79 @@ extension _P2pRoomLobby on _P2pRoomPageState {
             ? VisualDensity.compact
             : VisualDensity.standard,
         leading: Icon(
-          room.botSeats.contains(i)
-              ? Icons.smart_toy_outlined
-              : i < room.connectedPlayers.length && room.connectedPlayers[i]
-              ? Icons.check_circle_rounded
-              : Icons.person_outline,
-          color:
-              !room.botSeats.contains(i) &&
-                  i < room.connectedPlayers.length &&
-                  room.connectedPlayers[i]
-              ? (Theme.of(context).brightness == Brightness.dark
-                    ? Colors.greenAccent.shade400
-                    : Colors.green.shade700)
-              : null,
+          switch (true) {
+            _ when room.botSeats.contains(i) => Icons.smart_toy_outlined,
+            _ =>
+              i < room.connectedPlayers.length && room.connectedPlayers[i]
+                  ? Icons.check_circle_rounded
+                  : Icons.person_outline,
+          },
+          color: switch (true) {
+            _
+                when !room.botSeats.contains(i) &&
+                    i < room.connectedPlayers.length &&
+                    room.connectedPlayers[i] =>
+              (Theme.of(context).brightness == Brightness.dark
+                  ? Colors.greenAccent.shade400
+                  : Colors.green.shade700),
+            _ => null,
+          },
         ),
         title: Semantics(
-          identifier: room.botSeats.contains(i)
-              ? 'lobby-bot-$i'
-              : i < room.players.length
-              ? 'lobby-human-$i'
-              : 'lobby-vacant-$i',
-          child: Text(
-            i < room.players.length
-                ? room.botSeats.contains(i)
-                      ? '${room.players[i]} · Bot'
-                      : room.players[i]
-                : room.botSeats.contains(i)
-                ? 'Bot opponent (reserved)'
-                : 'Waiting for player…',
-          ),
+          identifier: switch (true) {
+            _ when room.botSeats.contains(i) => 'lobby-bot-$i',
+            _ => i < room.players.length ? 'lobby-human-$i' : 'lobby-vacant-$i',
+          },
+          child: Text(switch (true) {
+            _ when i < room.players.length =>
+              room.botSeats.contains(i)
+                  ? '${room.players[i]} · Bot'
+                  : room.players[i],
+            _ =>
+              room.botSeats.contains(i)
+                  ? 'Bot opponent (reserved)'
+                  : 'Waiting for player…',
+          }),
         ),
-        subtitle: room.botSeats.contains(i) || i >= room.players.length
-            ? null
-            : Semantics(
-                identifier:
-                    i < room.connectedPlayers.length && room.connectedPlayers[i]
-                    ? 'lobby-connected-$i'
-                    : 'lobby-disconnected-$i',
-                child: Text(
-                  i == room.seat
-                      ? 'You'
-                      : i < room.connectedPlayers.length &&
-                            room.connectedPlayers[i]
-                      ? 'Connected'
-                      : 'Disconnected',
-                ),
+        subtitle: switch (true) {
+          _ when room.botSeats.contains(i) || i >= room.players.length => null,
+          _ => Semantics(
+            identifier:
+                i < room.connectedPlayers.length && room.connectedPlayers[i]
+                ? 'lobby-connected-$i'
+                : 'lobby-disconnected-$i',
+            child: Text(switch (true) {
+              _ when i == room.seat => 'You',
+              _ =>
+                i < room.connectedPlayers.length && room.connectedPlayers[i]
+                    ? 'Connected'
+                    : 'Disconnected',
+            }),
+          ),
+        },
+        trailing: switch (true) {
+          _ when room.isHost && !room.started && i >= room.players.length =>
+            IconButton(
+              tooltip: room.botSeats.contains(i)
+                  ? 'Remove bot opponent'
+                  : 'Add bot opponent',
+              icon: Icon(
+                room.botSeats.contains(i)
+                    ? Icons.remove_circle_outline
+                    : Icons.add_circle_outline,
               ),
-        trailing: room.isHost && !room.started && i >= room.players.length
-            ? IconButton(
-                tooltip: room.botSeats.contains(i)
-                    ? 'Remove bot opponent'
-                    : 'Add bot opponent',
-                icon: Icon(
-                  room.botSeats.contains(i)
-                      ? Icons.remove_circle_outline
-                      : Icons.add_circle_outline,
+              onPressed: switch (true) {
+                _ when room.botSeats.contains(i) => () => room.setBotCount(
+                  room.botCount - 1,
                 ),
-                onPressed: room.botSeats.contains(i)
-                    ? () => room.setBotCount(room.botCount - 1)
-                    : room.botCount < room.availableBotSeats
-                    ? () => room.setBotCount(room.botCount + 1)
-                    : null,
-              )
-            : null,
+                _ =>
+                  room.botCount < room.availableBotSeats
+                      ? () => room.setBotCount(room.botCount + 1)
+                      : null,
+              },
+            ),
+          _ => null,
+        },
       ),
   ];
 

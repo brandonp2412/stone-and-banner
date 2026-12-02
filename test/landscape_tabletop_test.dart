@@ -17,11 +17,10 @@ class NonlinearTestScaler extends TextScaler {
   double get textScaleFactor => 1.6;
 
   @override
-  double scale(double size) => size <= 20
-      ? size * 1.6
-      : size < 40
-      ? 32 + (size - 20) * .4
-      : size;
+  double scale(double size) => switch (true) {
+    _ when size <= 20 => size * 1.6,
+    _ => size < 40 ? 32 + (size - 20) * .4 : size,
+  };
 }
 
 MatchState tableWithSupplies({bool withCards = false}) {

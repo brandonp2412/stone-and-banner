@@ -16,6 +16,7 @@ dependencies:
   flutter_webrtc: ^1.6.3
   package_info_plus: ^10.2.2
 dev_dependencies:
+  dart_code_linter: 4.4.5
   analyzer: ^14.7.0
   args: ^2.7.0
   image: ^4.5.4

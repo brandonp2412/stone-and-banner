@@ -130,17 +130,20 @@ class _MatchActivityState extends State<MatchActivity> {
     final state = widget.state;
     if (state.events.length <= oldWidget.state.events.length) return;
     final event = state.events.last;
-    final actor = event is DiscardResources
-        ? event.player
-        : event is RespondTactical
-        ? event.player
-        : event is RespondTrade
-        ? event.player
-        : event is ProposeTrade && event.counterActor != null
-        ? event.counterActor!
-        : event is RollDice
-        ? state.active
-        : oldWidget.state.active;
+    final actor = switch (true) {
+      _ when event is DiscardResources => event.player,
+      _ => switch (true) {
+        _ when event is RespondTactical => event.player,
+        _ => switch (true) {
+          _ when event is RespondTrade => event.player,
+          _ => switch (true) {
+            _ when event is ProposeTrade && event.counterActor != null =>
+              event.counterActor!,
+            _ => event is RollDice ? state.active : oldWidget.state.active,
+          },
+        },
+      },
+    };
     final responseProposal = event is RespondTrade
         ? proposalForResponse(state, event)
         : null;
@@ -172,11 +175,10 @@ class _MatchActivityState extends State<MatchActivity> {
     setState(() => _cue = cue);
     _dismiss = Timer(
       Duration(
-        milliseconds: event is RespondTrade && event.accept
-            ? 8000
-            : event is ProposeTrade || event is RespondTrade
-            ? 5000
-            : 2200,
+        milliseconds: switch (true) {
+          _ when event is RespondTrade && event.accept => 8000,
+          _ => event is ProposeTrade || event is RespondTrade ? 5000 : 2200,
+        },
       ),
       () {
         if (mounted) setState(() => _cue = null);
@@ -350,11 +352,11 @@ class _MatchActivityState extends State<MatchActivity> {
                 widget.viewerSeat;
         return cue(
           event.accept ? '🎉' : '📨',
-          event.accept
-              ? offeredByViewer
-                    ? 'YOUR TRADE WAS ACCEPTED!'
-                    : 'TRADE ACCEPTED!'
-              : 'Offer declined',
+          switch (true) {
+            _ when event.accept =>
+              offeredByViewer ? 'YOUR TRADE WAS ACCEPTED!' : 'TRADE ACCEPTED!',
+            _ => 'Offer declined',
+          },
           message,
           color: event.accept ? teal : coral,
         );
@@ -486,67 +488,62 @@ class _MatchActivityState extends State<MatchActivity> {
       return IgnorePointer(
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 200),
-          child: cue == null
-              ? const SizedBox.shrink(key: ValueKey('player-cue-empty'))
-              : Align(
-                  key: ValueKey('player-cue-${cue.index}'),
-                  alignment: cue.isEmote
-                      ? Alignment.center
-                      : Alignment.centerLeft,
-                  child: Semantics(
-                    label: cue.isEmote
-                        ? '$name reacts ${cue.emoji}'
-                        : cue.title,
-                    child: cue.isEmote
-                        ? FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: MediaQuery.withNoTextScaling(
-                              child: GameEmoteIcon(cue.emoji, size: 17),
-                            ),
-                          )
-                        : DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: gameColor(
-                                context,
-                                const Color(0xff172a33),
-                              ),
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                color: gameColor(context, cue.color),
-                              ),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 3,
-                                vertical: 2,
-                              ),
-                              child: SizedBox(
-                                width: 110,
-                                child: Row(
-                                  children: [
-                                    GameEmoteIcon(cue.emoji, size: 18),
-                                    const SizedBox(width: 3),
-                                    Expanded(
-                                      child: Text(
-                                        description.isNotEmpty
-                                            ? description
-                                            : cue.detail,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          height: 1.05,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
+          child: switch (true) {
+            _ when cue == null => const SizedBox.shrink(
+              key: ValueKey('player-cue-empty'),
+            ),
+            _ => Align(
+              key: ValueKey('player-cue-${cue.index}'),
+              alignment: cue.isEmote ? Alignment.center : Alignment.centerLeft,
+              child: Semantics(
+                label: cue.isEmote ? '$name reacts ${cue.emoji}' : cue.title,
+                child: switch (true) {
+                  _ when cue.isEmote => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: MediaQuery.withNoTextScaling(
+                      child: GameEmoteIcon(cue.emoji, size: 17),
+                    ),
+                  ),
+                  _ => DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: gameColor(context, const Color(0xff172a33)),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: gameColor(context, cue.color)),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 3,
+                        vertical: 2,
+                      ),
+                      child: SizedBox(
+                        width: 110,
+                        child: Row(
+                          children: [
+                            GameEmoteIcon(cue.emoji, size: 18),
+                            const SizedBox(width: 3),
+                            Expanded(
+                              child: Text(
+                                description.isNotEmpty
+                                    ? description
+                                    : cue.detail,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  height: 1.05,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                          ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                },
+              ),
+            ),
+          },
         ),
       );
     }

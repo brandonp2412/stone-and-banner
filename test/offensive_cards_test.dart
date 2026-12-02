@@ -48,11 +48,10 @@ void main() {
             (e) => !s.roads.containsKey(e.key) && e.key != v.edges.first,
           )
           .key;
-      final structure = card.power == CardPower.siege
-          ? Structure.capital
-          : card.power == CardPower.annex
-          ? Structure.town
-          : Structure.village;
+      final structure = switch (true) {
+        _ when card.power == CardPower.siege => Structure.capital,
+        _ => card.power == CardPower.annex ? Structure.town : Structure.village,
+      };
       s = s.copyWith(
         sites: {...s.sites, v.id: Site(1, structure)},
         roads: {...s.roads, v.edges.first: 0, road: 1},
