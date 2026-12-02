@@ -41,6 +41,7 @@ class MainActivity : FlutterActivity() {
                 try {
                     when (call.method) {
                         "status" -> result.success(UpdateJob.settings(this))
+                        "updateNow" -> UpdateJob.updateNow(this) { result.success(it) }
                         "setEnabled" -> {
                             UpdateJob.setEnabled(this, call.arguments == true)
                             result.success(UpdateJob.settings(this))

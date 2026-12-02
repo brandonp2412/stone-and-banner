@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-02T06:56:36.669352+00:00",
+  "title": "Design System: Stone & Banner",
+  "extensions": {
+    "breakpoints": [
+      {
+        "name": "desktop-match",
+        "value": "900px"
+      },
+      {
+        "name": "realm-three-columns",
+        "value": "720px at default text scale"
+      }
+    ],
+    "motion": [
+      {
+        "name": "card-destruction",
+        "value": "1700ms",
+        "purpose": "Communicate destruction or annexation before bot skipping resumes."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Build action",
+      "kind": "button",
+      "refersTo": "build-action",
+      "description": "Illustrative HTML equivalent of the Flutter outlined action.",
+      "html": "<button class=\"ds-build\">Build road</button>",
+      "css": ".ds-build{background:#20343c;color:#dce8e9;border:1px solid #40565b;border-radius:10px;min-height:52px;padding:10px 12px;text-align:left;font-weight:700}.ds-build:hover,.ds-build:focus-visible{border-color:#e5c183}"
+    },
+    {
+      "name": "Available Innovation upgrade",
+      "kind": "button",
+      "refersTo": "realm-innovation-available",
+      "description": "Illustrative HTML equivalent of the Flutter upgrade action.",
+      "html": "<button class=\"ds-develop\">Develop innovation</button>",
+      "css": ".ds-develop{background:#8ebdff;color:#182a31;border:1px solid #8ebdff;border-radius:8px;min-height:40px;padding:0 12px}.ds-develop:hover,.ds-develop:focus-visible{outline:2px solid #dce8e9;outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The illustrated tabletop",
+    "overview": "Illustrated terrain leads; compact slate controls support play. Light mode uses parchment surfaces without recoloring art.",
+    "keyCharacteristics": [],
+    "rules": [],
+    "dos": [
+      "Do reuse existing art and theme mappings.",
+      "Do inspect light/dark, portrait, landscape and desktop screenshots."
+    ],
+    "donts": [
+      "Don\u2019t obscure board actions or substitute decorative cards for information."
+    ]
+  }
+}

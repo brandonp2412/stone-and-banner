@@ -26,7 +26,7 @@ void main() {
 
       await tester.pumpWidget(const StoneBannerApp());
       await tester.pumpAndSettle();
-      expect(find.text('New local match'), findsOneWidget);
+      expect(find.text('Offline'), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Home layout overflow');
 
       await tester.ensureVisible(find.byKey(const ValueKey('home-new-match')));
@@ -73,7 +73,7 @@ void main() {
     expect(find.text('The founding rules'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-new-match')));
@@ -81,7 +81,7 @@ void main() {
     expect(find.text('Match setup'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
   });
 
   testWidgets('Escape dismisses replay import without changing pages', (
@@ -95,7 +95,7 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
   });
   testWidgets('landscape replay input remains usable above the keyboard', (
     tester,

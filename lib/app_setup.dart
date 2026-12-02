@@ -10,78 +10,83 @@ extension _AppSetup on _StoneBannerAppState {
         onBack: () => _updateView(() => page = Page.home),
         backTooltip: 'Back to Home',
       );
+      Widget choices(List<Widget> children, {int columns = 2}) => LayoutBuilder(
+        builder: (context, box) {
+          final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+          final count = math.min(
+            columns,
+            (box.maxWidth / (95 * scale)).floor().clamp(1, columns),
+          );
+          final width = (box.maxWidth - (count - 1) * 8) / count;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final child in children)
+                SizedBox(width: width, child: child),
+            ],
+          );
+        },
+      );
+      final optionChildren = <Widget>[
+        if (!showHeader)
+          Text('Match setup', style: Theme.of(context).textTheme.headlineSmall),
+        Text('Who’s playing?', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 12),
+        choices([
+          Semantics(
+            identifier: 'setup-hot-seat',
+            child: ChoiceChip(
+              key: ValueKey('setup-hot-seat'),
+              label: const SizedBox(
+                width: double.infinity,
+                child: Text('Hot-seat', textAlign: TextAlign.center),
+              ),
+              selected: !computerOpponents,
+              onSelected: (_) => _updateSetup(() => computerOpponents = false),
+            ),
+          ),
+          Semantics(
+            identifier: 'setup-bots',
+            child: ChoiceChip(
+              key: ValueKey('setup-bots'),
+              label: const SizedBox(
+                width: double.infinity,
+                child: Text('Vs bots', textAlign: TextAlign.center),
+              ),
+              selected: computerOpponents,
+              onSelected: (_) => _updateSetup(() => computerOpponents = true),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 16),
+        const Text(
+          'Total players',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        choices([
+          for (final count in [3, 4, 5, 6])
+            Semantics(
+              identifier: 'setup-seats-$count',
+              child: ChoiceChip(
+                key: ValueKey('setup-seats-$count'),
+                label: SizedBox(
+                  width: double.infinity,
+                  child: Text('$count players', textAlign: TextAlign.center),
+                ),
+                selected: seats == count,
+                onSelected: (_) => _updateSetup(() {
+                  seats = count;
+                  if (aiOpponentCount >= seats) aiOpponentCount = seats - 1;
+                }),
+              ),
+            ),
+        ], columns: 2),
+      ];
       final optionList = ListView(
-        padding: EdgeInsets.all(isCompactLandscape(context) ? 8 : 20),
-        children: [
-          if (!showHeader)
-            Text(
-              'Match setup',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-          const SizedBox(height: 8),
-          Text(
-            'Choose who plays. All opponents run locally.',
-            style: TextStyle(
-              fontSize: 12,
-              color: gameColor(context, const Color(0xffabbfc2)),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Game options',
-            style: TextStyle(
-              color: gameColor(context, const Color(0xffefd6a3)),
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Semantics(
-                identifier: 'setup-hot-seat',
-                child: ChoiceChip(
-                  key: ValueKey('setup-hot-seat'),
-                  label: const Text('Hot-seat'),
-                  selected: !computerOpponents,
-                  onSelected: (_) =>
-                      _updateSetup(() => computerOpponents = false),
-                ),
-              ),
-              Semantics(
-                identifier: 'setup-bots',
-                child: ChoiceChip(
-                  key: ValueKey('setup-bots'),
-                  label: const Text('Vs bots'),
-                  selected: computerOpponents,
-                  onSelected: (_) =>
-                      _updateSetup(() => computerOpponents = true),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              for (final count in [3, 4, 5, 6])
-                Semantics(
-                  identifier: 'setup-seats-$count',
-                  child: ChoiceChip(
-                    key: ValueKey('setup-seats-$count'),
-                    label: Text('$count players'),
-                    selected: seats == count,
-                    onSelected: (_) => _updateSetup(() {
-                      seats = count;
-                      if (aiOpponentCount >= seats) aiOpponentCount = seats - 1;
-                    }),
-                  ),
-                ),
-            ],
-          ),
-        ],
+        padding: EdgeInsets.all(compact ? 8 : 20),
+        children: optionChildren,
       );
       final options = compact
           ? Column(
@@ -91,168 +96,161 @@ extension _AppSetup on _StoneBannerAppState {
               ],
             )
           : optionList;
+      final playerChildren = <Widget>[
+        if (isCompactLandscape(context)) ...[
+          Text(
+            'Player names',
+            key: const ValueKey('setup-player-names'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          if (computerOpponents) ...[
+            const SizedBox(height: 2),
+            const Text('Computer opponents', style: TextStyle(fontSize: 12)),
+            Text(
+              '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}',
+              style: TextStyle(
+                fontSize: 12,
+                color: gameColor(context, const Color(0xffabbfc2)),
+              ),
+            ),
+          ],
+        ] else
+          Text(
+            computerOpponents ? 'Computer opponents' : 'Your table',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        if (computerOpponents) ...[
+          const SizedBox(height: 8),
+          choices([
+            for (var i = 1; i < seats; i++)
+              Semantics(
+                identifier: 'setup-bot-count-$i',
+                child: ChoiceChip(
+                  key: ValueKey('setup-bot-count-$i'),
+                  label: SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      '$i ${i == 1 ? 'bot' : 'bots'}',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  selected: aiOpponentCount == i,
+                  onSelected: (_) => _updateSetup(() => aiOpponentCount = i),
+                ),
+              ),
+          ], columns: math.min(seats - 1, 3)),
+        ],
+        if (computerOpponents) ...[
+          const SizedBox(height: 12),
+          const Text('Bot difficulty'),
+          choices([
+            for (final level in BotDifficulty.values)
+              Semantics(
+                identifier: 'setup-difficulty-${level.name}',
+                child: ChoiceChip(
+                  key: ValueKey('setup-difficulty-${level.name}'),
+                  label: SizedBox(
+                    width: double.infinity,
+                    child: Text(level.label, textAlign: TextAlign.center),
+                  ),
+                  selected: botDifficulty == level,
+                  onSelected: (_) => _updateSetup(() => botDifficulty = level),
+                ),
+              ),
+          ], columns: 3),
+          Text(switch (botDifficulty) {
+            BotDifficulty.easy => 'Relaxed play with fewer actions per turn.',
+            BotDifficulty.medium =>
+              'More active play with less precise planning.',
+            BotDifficulty.hard => 'Full strategy and longer action sequences.',
+          }),
+        ],
+        if (!isCompactLandscape(context)) ...[
+          const SizedBox(height: 8),
+          Text(
+            switch (true) {
+              _ when computerOpponents =>
+                '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}',
+              _ => '$seats humans · pass the device between turns',
+            },
+            style: TextStyle(
+              color: gameColor(context, const Color(0xffabbfc2)),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'Player names',
+            key: const ValueKey('setup-player-names'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 4),
+          const SizedBox(height: 8),
+        ] else
+          const SizedBox(height: 6),
+        for (var i = 0; i < humanSeats; i++)
+          Padding(
+            padding: EdgeInsets.only(
+              bottom: isCompactLandscape(context) ? 4 : 10,
+            ),
+            child: Semantics(
+              identifier: 'setup-player-$i',
+              child: TextField(
+                key: ValueKey('setup-player-$i'),
+                controller: names[i],
+                textCapitalization: TextCapitalization.words,
+                decoration: InputDecoration(
+                  labelText: 'Player ${i + 1}',
+                  isDense: isCompactLandscape(context),
+                  contentPadding: isCompactLandscape(context)
+                      ? const EdgeInsets.symmetric(horizontal: 12, vertical: 9)
+                      : null,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+            ),
+          ),
+      ];
+      final footer = Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (savedReplay != null &&
+                MatchEngine.importReplay(savedReplay!).phase !=
+                    MatchPhase.finished)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 4),
+                child: Text(
+                  'Replaces your saved match',
+                  style: TextStyle(fontSize: 11),
+                ),
+              ),
+            Semantics(
+              identifier: 'setup-start',
+              child: FilledButton.icon(
+                key: ValueKey('setup-start'),
+                onPressed: () => confirmStart(context),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(
+                  savedReplay == null ? 'Start match' : 'Start new match',
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
       final players = Column(
         children: [
           Expanded(
             child: ListView(
-              padding: isCompactLandscape(context)
+              padding: compact
                   ? const EdgeInsets.fromLTRB(10, 8, 10, 4)
                   : const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              children: [
-                if (isCompactLandscape(context)) ...[
-                  Text(
-                    'Player names',
-                    key: const ValueKey('setup-player-names'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  if (computerOpponents) ...[
-                    const SizedBox(height: 2),
-                    const Text(
-                      'Computer opponents',
-                      style: TextStyle(fontSize: 12),
-                    ),
-                    Text(
-                      '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: gameColor(context, const Color(0xffabbfc2)),
-                      ),
-                    ),
-                  ],
-                ] else
-                  Text(
-                    computerOpponents ? 'Computer opponents' : 'Your table',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                if (computerOpponents) ...[
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      for (var i = 1; i < seats; i++)
-                        Semantics(
-                          identifier: 'setup-bot-count-$i',
-                          child: ChoiceChip(
-                            key: ValueKey('setup-bot-count-$i'),
-                            label: Text('$i ${i == 1 ? 'bot' : 'bots'}'),
-                            selected: aiOpponentCount == i,
-                            onSelected: (_) =>
-                                _updateSetup(() => aiOpponentCount = i),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-                if (computerOpponents) ...[
-                  const SizedBox(height: 12),
-                  const Text('Bot difficulty'),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final level in BotDifficulty.values)
-                        Semantics(
-                          identifier: 'setup-difficulty-${level.name}',
-                          child: ChoiceChip(
-                            key: ValueKey('setup-difficulty-${level.name}'),
-                            label: Text(level.label),
-                            selected: botDifficulty == level,
-                            onSelected: (_) =>
-                                _updateSetup(() => botDifficulty = level),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(switch (botDifficulty) {
-                    BotDifficulty.easy =>
-                      'Relaxed play with fewer actions per turn.',
-                    BotDifficulty.medium =>
-                      'More active play with less precise planning.',
-                    BotDifficulty.hard =>
-                      'Full strategy and longer action sequences.',
-                  }),
-                ],
-                if (!isCompactLandscape(context)) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    switch (true) {
-                      _ when computerOpponents =>
-                        '$humanSeats ${humanSeats == 1 ? 'human' : 'humans'} · $aiOpponentCount ${aiOpponentCount == 1 ? 'computer' : 'computers'}',
-                      _ => '$seats humans · pass the device between turns',
-                    },
-                    style: TextStyle(
-                      color: gameColor(context, const Color(0xffabbfc2)),
-                      fontSize: 12,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Player names',
-                    key: const ValueKey('setup-player-names'),
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Choose names for human players'),
-                  const SizedBox(height: 16),
-                ] else
-                  const SizedBox(height: 6),
-                for (var i = 0; i < humanSeats; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: isCompactLandscape(context) ? 4 : 10,
-                    ),
-                    child: Semantics(
-                      identifier: 'setup-player-$i',
-                      child: TextField(
-                        key: ValueKey('setup-player-$i'),
-                        controller: names[i],
-                        textCapitalization: TextCapitalization.words,
-                        decoration: InputDecoration(
-                          labelText: 'Player ${i + 1}',
-                          isDense: isCompactLandscape(context),
-                          contentPadding: isCompactLandscape(context)
-                              ? const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 9,
-                                )
-                              : null,
-                          border: const OutlineInputBorder(),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+              children: playerChildren,
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (savedReplay != null &&
-                    MatchEngine.importReplay(savedReplay!).phase !=
-                        MatchPhase.finished)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 4),
-                    child: Text(
-                      'Replaces your saved match',
-                      style: TextStyle(fontSize: 11),
-                    ),
-                  ),
-                Semantics(
-                  identifier: 'setup-start',
-                  child: FilledButton.icon(
-                    key: ValueKey('setup-start'),
-                    onPressed: () => confirmStart(context),
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(
-                      savedReplay == null ? 'Start match' : 'Start new match',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          footer,
         ],
       );
       final content = bounds.maxWidth >= 600
@@ -265,15 +263,17 @@ extension _AppSetup on _StoneBannerAppState {
             )
           : Column(
               children: [
-                // Two option chips should not take half of a portrait screen.
-                if (bounds.maxHeight > bounds.maxWidth)
-                  SizedBox(
-                    height: math.min(276, bounds.maxHeight * .39),
-                    child: options,
-                  )
-                else
-                  Expanded(child: options),
-                Expanded(child: players),
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+                    children: [
+                      ...optionChildren,
+                      const SizedBox(height: 20),
+                      ...playerChildren,
+                    ],
+                  ),
+                ),
+                footer,
               ],
             );
       return Material(

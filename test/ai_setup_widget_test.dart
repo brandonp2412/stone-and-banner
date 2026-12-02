@@ -184,7 +184,7 @@ void main() {
 
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     expect(find.text('Hot-seat'), findsNothing);
     await tester.ensureVisible(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
@@ -205,13 +205,13 @@ void main() {
     expect(find.text('Setup and turn order'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('page-back')));
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     expect(find.text('Match setup'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('page-back')));
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
   });
 
   testWidgets('blank name never leaves automatically seeded setup', (

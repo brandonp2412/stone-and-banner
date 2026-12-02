@@ -78,6 +78,77 @@ class TradeMarket extends StatelessWidget {
     final compactLandscape =
         MediaQuery.sizeOf(context).width < 900 &&
         MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
+    final expandedActions =
+        !compactLandscape &&
+        incoming.isEmpty &&
+        outgoing.isEmpty &&
+        onlyIncomingOfferId == null;
+    Widget tradeAction({required bool player}) {
+      final id = player ? 'create-player-offer' : 'create-bank-trade';
+      final label = player ? 'Create offer' : 'Exchange goods';
+      final enabled = ownTurn && (!player || !hasOutgoing);
+      final callback = player ? onOffer : onBank;
+      final shape = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(9),
+      );
+      final child = Text(label, textAlign: TextAlign.center);
+      final onPressed = enabled ? callback : null;
+      return Semantics(
+        identifier: id,
+        child: player
+            ? FilledButton(
+                key: ValueKey(id),
+                onPressed: onPressed,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  backgroundColor: gameColor(context, gold),
+                  foregroundColor: gameColor(context, const Color(0xff1c2830)),
+                  shape: shape,
+                ),
+                child: child,
+              )
+            : OutlinedButton(
+                key: ValueKey(id),
+                onPressed: onPressed,
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  foregroundColor: gameColor(context, gold),
+                  side: BorderSide(color: gameColor(context, gold)),
+                  shape: shape,
+                ),
+                child: child,
+              ),
+      );
+    }
+
+    Widget tradeSection({required bool player}) => Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            player ? 'Player trade' : 'Bank trade',
+            style: TextStyle(
+              color: gameColor(context, gold),
+              fontWeight: FontWeight.w700,
+              fontSize: 15,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            player
+                ? 'Make an offer to another player.'
+                : 'Exchange goods at your available rate.',
+            style: TextStyle(
+              color: gameColor(context, const Color(0xffadc4c6)),
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 10),
+          tradeAction(player: player),
+        ],
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -88,53 +159,71 @@ class TradeMarket extends StatelessWidget {
         // are not pushed underneath the fixed inventory tray.
         if (onlyIncomingOfferId == null &&
             (allowOffers || !compactLandscape || incoming.isEmpty))
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  identifier: 'create-player-offer',
-                  child: FilledButton(
-                    key: const ValueKey('create-player-offer'),
-                    onPressed: ownTurn && !hasOutgoing ? onOffer : null,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      backgroundColor: gameColor(context, gold),
-                      foregroundColor: gameColor(
-                        context,
-                        const Color(0xff1c2830),
+          if (expandedActions)
+            Container(
+              decoration: BoxDecoration(
+                color: gameColor(context, ink),
+                border: Border.all(color: gameColor(context, border)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  tradeSection(player: true),
+                  const Divider(height: 1),
+                  tradeSection(player: false),
+                ],
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Semantics(
+                    identifier: 'create-player-offer',
+                    child: FilledButton(
+                      key: const ValueKey('create-player-offer'),
+                      onPressed: ownTurn && !hasOutgoing ? onOffer : null,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        backgroundColor: gameColor(context, gold),
+                        foregroundColor: gameColor(
+                          context,
+                          const Color(0xff1c2830),
+                        ),
+                      ),
+                      child: Text(
+                        'Player trade',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    child: Text(
-                      'Player trade',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    identifier: 'create-bank-trade',
+                    child: OutlinedButton(
+                      key: ValueKey('create-bank-trade'),
+                      onPressed: ownTurn ? onBank : null,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                      child: Text(
+                        'Bank trade',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Semantics(
-                  identifier: 'create-bank-trade',
-                  child: OutlinedButton(
-                    key: ValueKey('create-bank-trade'),
-                    onPressed: ownTurn ? onBank : null,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(44),
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                    ),
-                    child: Text(
-                      'Bank trade',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        if (!compactLandscape &&
+              ],
+            ),
+        if (!expandedActions &&
+            !compactLandscape &&
             ownTurn &&
             incoming.isEmpty &&
             outgoing.isEmpty) ...[
@@ -244,29 +333,34 @@ class TradeMarket extends StatelessWidget {
                 ),
               ),
             )
-          else
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: gameColor(context, ink),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: gameColor(context, border)),
+          else ...[
+            Text(
+              'Offers on the table',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                color: gameColor(context, gold),
+                fontSize: 15,
               ),
+            ),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 10),
               child: Column(
                 children: [
                   Icon(
-                    Icons.local_post_office_outlined,
+                    Icons.swap_horiz_rounded,
                     color: gameColor(context, gold),
-                    size: 26,
+                    size: 30,
                   ),
-                  SizedBox(height: 6),
-                  Text(
+                  const SizedBox(height: 6),
+                  const Text(
                     'No offers on the table',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
-                    'Offer a trade. Goods change hands only if it is accepted.',
+                    'Goods change hands only when a trade is accepted.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: gameColor(context, const Color(0xffadc4c6)),
@@ -276,6 +370,7 @@ class TradeMarket extends StatelessWidget {
                 ],
               ),
             ),
+          ],
         ],
       ],
     );

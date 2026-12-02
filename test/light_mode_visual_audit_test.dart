@@ -62,7 +62,7 @@ Future<void> renderMatch(WidgetTester tester, {MatchState? state}) async {
 }
 
 Future<void> golden(WidgetTester tester, String filename) async {
-  if (filename == 'home') {
+  if (filename == 'home' || filename == 'victory') {
     await tester.runAsync(
       () => precacheImage(
         const AssetImage('assets/art/stone_banner_crest.jpg'),

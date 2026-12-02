@@ -86,6 +86,18 @@ class _MatchEndModalState extends State<MatchEndModal>
     ),
   );
 
+  List<int> _rankedSeats() =>
+      List<int>.generate(widget.state.players.length, (seat) => seat)
+        ..sort((a, b) {
+          if (a == widget.winner) return -1;
+          if (b == widget.winner) return 1;
+          final score = MatchEngine.score(
+            widget.state,
+            b,
+          ).compareTo(MatchEngine.score(widget.state, a));
+          return score == 0 ? a.compareTo(b) : score;
+        });
+
   /// Portrait results use the phone's height instead of squeezing the
   /// landscape trophy, scores, and actions into side-by-side columns.
   Widget _portraitContent(Color accent, String winnerName, int points) {
@@ -100,44 +112,22 @@ class _MatchEndModalState extends State<MatchEndModal>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'STONE & BANNER  /  MATCH COMPLETE',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      letterSpacing: 1.25,
-                      fontWeight: FontWeight.w700,
-                      color: gameColor(context, const Color(0xffb5c9c8)),
-                    ),
-                  ),
+                  if (widget.victory)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: AspectRatio(
+                        aspectRatio: 1.65,
+                        child: Image.asset(
+                          'assets/art/stone_banner_crest.jpg',
+                          fit: BoxFit.cover,
+                          alignment: const Alignment(0, -.25),
+                          semanticLabel: 'Stone and Banner crest',
+                        ),
+                      ),
+                    )
+                  else
+                    Icon(Icons.shield_moon_rounded, size: 64, color: accent),
                   const SizedBox(height: 12),
-                  Center(
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: accent.withValues(alpha: .6),
-                          width: 2,
-                        ),
-                        gradient: RadialGradient(
-                          colors: [
-                            accent.withValues(alpha: .24),
-                            accent.withValues(alpha: .02),
-                          ],
-                        ),
-                      ),
-                      child: Icon(
-                        widget.victory
-                            ? Icons.emoji_events_rounded
-                            : Icons.shield_moon_rounded,
-                        size: 42,
-                        color: accent,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
                   Text(
                     widget.victory ? 'VICTORY' : 'DEFEAT',
                     key: const ValueKey('match-finale-outcome'),
@@ -145,12 +135,11 @@ class _MatchEndModalState extends State<MatchEndModal>
                     style: TextStyle(
                       fontSize: 34,
                       fontWeight: FontWeight.w900,
-                      letterSpacing: 2,
                       height: 1.1,
                       color: accent,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     '$winnerName claims the realm',
                     key: const ValueKey('match-finale-winner'),
@@ -162,88 +151,75 @@ class _MatchEndModalState extends State<MatchEndModal>
                       color: gameColor(context, Colors.white),
                     ),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 6),
                   Text(
                     '$points / ${widget.state.balance.renownTarget} Renown  ·  Round ${widget.state.round}',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       color: gameColor(context, const Color(0xffb5c9c8)),
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  for (
-                    var index = 0;
-                    index < widget.state.players.length;
-                    index++
-                  )
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: index == widget.winner
-                              ? accent.withValues(alpha: .15)
-                              : gameColor(context, const Color(0x9920313a)),
-                          border: Border.all(
-                            color: index == widget.winner
-                                ? accent
-                                : gameColor(context, const Color(0xff45616a)),
-                          ),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Row(
-                          children: [
-                            if (index == widget.winner) ...[
-                              Icon(
-                                Icons.workspace_premium_rounded,
-                                size: 20,
-                                color: accent,
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            Expanded(
-                              child: Text(
-                                widget.state.players[index].id,
-                                softWrap: true,
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '${MatchEngine.score(widget.state, index)} / ${widget.state.balance.renownTarget}',
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w900,
-                                color: index == widget.winner
-                                    ? accent
-                                    : gameColor(
-                                        context,
-                                        const Color(0xffafc6c8),
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 18),
                   Text(
-                    widget.victory ? 'THE CROWN IS YOURS' : 'A REALM FALLS',
-                    textAlign: TextAlign.center,
+                    'Final standings',
                     style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
                       color: accent,
-                      letterSpacing: 1.4,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  const Divider(height: 1),
+                  for (final (rank, seat) in _rankedSeats().indexed) ...[
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 10,
+                        horizontal: 2,
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            child: Text(
+                              '${rank + 1}',
+                              style: TextStyle(
+                                color: accent,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              widget.state.players[seat].id,
+                              softWrap: true,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: seat == widget.winner
+                                    ? FontWeight.w800
+                                    : FontWeight.w500,
+                                color: seat == widget.winner
+                                    ? accent
+                                    : gameColor(context, Colors.white),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${MatchEngine.score(widget.state, seat)} / ${widget.state.balance.renownTarget}',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: seat == widget.winner
+                                  ? accent
+                                  : gameColor(context, const Color(0xffafc6c8)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                  ],
                 ],
               ),
             ),
@@ -253,32 +229,39 @@ class _MatchEndModalState extends State<MatchEndModal>
             _playAgainButton(accent, false),
             const SizedBox(height: 12),
           ],
-          FilledButton.icon(
-            key: const ValueKey('match-finale-review'),
-            onPressed: widget.onReview,
-            icon: const Icon(Icons.map_outlined, size: 20),
-            label: const Text('View board'),
-            style: FilledButton.styleFrom(
-              backgroundColor: widget.onPlayAgain == null
-                  ? accent
-                  : gameColor(context, const Color(0xff243b43)),
-              foregroundColor: widget.onPlayAgain == null
-                  ? gameColor(context, const Color(0xff17242b))
-                  : gameColor(context, const Color(0xffe4eff0)),
-              minimumSize: const Size.fromHeight(44),
+          Semantics(
+            identifier: 'match-finale-review',
+            child: OutlinedButton.icon(
+              key: const ValueKey('match-finale-review'),
+              onPressed: widget.onReview,
+              icon: const Icon(Icons.map_outlined, size: 20),
+              label: const Text('View board'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: widget.onPlayAgain == null
+                    ? gameColor(context, const Color(0xff17242b))
+                    : accent,
+                backgroundColor: widget.onPlayAgain == null ? accent : null,
+                side: BorderSide(color: accent),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                minimumSize: const Size.fromHeight(48),
+              ),
             ),
           ),
           if (widget.onHome != null) ...[
-            const SizedBox(height: 12),
-            FilledButton.tonalIcon(
-              key: const ValueKey('match-finale-home'),
-              onPressed: widget.onHome,
-              icon: const Icon(Icons.home_rounded, size: 20),
-              label: const Text('Home'),
-              style: FilledButton.styleFrom(
-                backgroundColor: gameColor(context, const Color(0xff243b43)),
-                foregroundColor: gameColor(context, const Color(0xffe4eff0)),
-                minimumSize: const Size.fromHeight(44),
+            const SizedBox(height: 8),
+            Semantics(
+              identifier: 'match-finale-home',
+              child: TextButton.icon(
+                key: const ValueKey('match-finale-home'),
+                onPressed: widget.onHome,
+                icon: const Icon(Icons.home_rounded, size: 20),
+                label: const Text('Home'),
+                style: TextButton.styleFrom(
+                  foregroundColor: accent,
+                  minimumSize: const Size.fromHeight(48),
+                ),
               ),
             ),
           ],

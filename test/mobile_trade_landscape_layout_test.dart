@@ -2,10 +2,80 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
+import 'package:stone_and_banner/engine/match.dart';
+
+import 'portrait_visual_audit_test.dart' show portraitSetup, renderMatch;
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
+  for (final width in [640.0, 768.0, 844.0]) {
+    testWidgets('all four landscape cards fit at $width without scrolling', (
+      tester,
+    ) async {
+      await portraitSetup(tester);
+      tester.view.physicalSize = Size(width, 360);
+      await tester.runAsync(loadTabletopArt);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(brightness: Brightness.dark, fontFamily: 'NotoSans'),
+          home: Scaffold(
+            body: MatchView(
+              state: MatchEngine.newGame([
+                'bdog',
+                'manai',
+                'Mira',
+                'Oswin',
+              ], 804),
+              onEvent: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final cards = [
+        for (var i = 0; i < 4; i++)
+          tester.getRect(find.byKey(ValueKey('player-tile-$i'))),
+      ];
+      expect(find.byKey(const ValueKey('player-bar-scroll')), findsNothing);
+      final reaction = tester.getRect(
+        find.byKey(const ValueKey('match-react')),
+      );
+      expect(cards.last.right, lessThanOrEqualTo(reaction.left + 1));
+      for (final card in cards) {
+        expect(card.top, cards.first.top);
+        expect(card.width, closeTo(cards.first.width, .01));
+      }
+      expect(tester.takeException(), isNull);
+      if (width == 768) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/landscape_player_row.png'),
+        );
+      }
+    });
+  }
+
+  testWidgets('six landscape players can scroll when space is insufficient', (
+    tester,
+  ) async {
+    await portraitSetup(tester);
+    tester.view.physicalSize = const Size(640, 320);
+    await renderMatch(
+      tester,
+      state: MatchEngine.newGame(['A', 'B', 'C', 'D', 'E', 'F'], 804),
+    );
+    final scroll = find.byKey(const ValueKey('player-bar-scroll'));
+    expect(scroll, findsOneWidget);
+    final last = find.byKey(const ValueKey('player-tile-5'));
+    final before = tester.getRect(last);
+    await tester.drag(scroll, const Offset(-300, 0));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(last).left, lessThan(before.left));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('mobile landscape Trade tray and composer stay usable', (
     tester,
   ) async {

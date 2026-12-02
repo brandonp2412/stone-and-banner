@@ -52,7 +52,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const StoneBannerApp(randomizeTurnOrder: false));
     await tester.pumpAndSettle();
-    expect(find.text('Continue saved match'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     expect(find.text('Pass the device'), findsNothing);
     expect(find.byKey(const ValueKey('realm-map')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('home-continue')));
@@ -109,7 +109,7 @@ void main() {
     });
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    expect(find.text('Continue saved match'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     expect(find.text('Pass the device'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('stone_banner_local_session_v2'), session);

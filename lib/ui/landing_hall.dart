@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'game_colors.dart';
 
@@ -24,279 +25,212 @@ class LandingHall extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
-      final compactLandscape =
-          box.maxWidth > box.maxHeight && box.maxHeight < 560;
-      final artwork = Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'assets/art/stone_banner_crest.jpg',
-            fit: BoxFit.cover,
-            semanticLabel: 'Original Stone & Banner emblem: a standing stone and gold banner',
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00101e25), Color(0xee101e25)],
-              ),
-            ),
-          ),
-          const Positioned(
-            left: 24,
-            right: 24,
-            bottom: 22,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'A REALM OF YOUR OWN',
-                  style: TextStyle(
-                    color: Color(0xffefd6a3),
-                    fontSize: 11,
-                    letterSpacing: 2.5,
+      final landscape = box.maxWidth > box.maxHeight;
+      final compact = landscape && box.maxHeight < 560;
+      final gold = gameColor(context, const Color(0xffe5c183));
+      final ink = gameColor(context, const Color(0xff182a31));
+      final muted = gameColor(context, const Color(0xffadc4c6));
+
+      Widget action(
+        String id,
+        String label,
+        IconData icon,
+        VoidCallback callback, {
+        bool primary = false,
+        bool prominent = false,
+      }) {
+        final secondaryHeight = compact ? 36.0 : 48.0;
+        final style = OutlinedButton.styleFrom(
+          minimumSize: Size.fromHeight(compact ? 40 : 48),
+          foregroundColor: primary ? ink : gold,
+          backgroundColor: primary ? gold : null,
+          side: BorderSide(color: gold),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        );
+        return Semantics(
+          identifier: id,
+          child: prominent
+              ? OutlinedButton.icon(
+                  key: ValueKey(id),
+                  onPressed: callback,
+                  style: style,
+                  icon: Icon(icon, size: 18),
+                  label: Text(label),
+                )
+              : TextButton.icon(
+                  key: ValueKey(id),
+                  onPressed: callback,
+                  style: TextButton.styleFrom(
+                    foregroundColor: gold,
+                    alignment: Alignment.centerLeft,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: Size.fromHeight(secondaryHeight),
                   ),
+                  icon: Icon(icon, size: 18),
+                  label: Text(label),
                 ),
-                SizedBox(height: 8),
-                Text(
-                  'Raise a town.\nShape a realm.',
-                  style: TextStyle(
-                    fontSize: 30,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xfffff0d0),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        );
+      }
+
+      final artwork = Image.asset(
+        'assets/art/stone_banner_crest.jpg',
+        fit: BoxFit.cover,
+        semanticLabel: 'Stone & Banner emblem',
       );
-      final menu = Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.symmetric(
-            horizontal: compactLandscape ? 16 : 24,
-            vertical: compactLandscape ? 8 : 24,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 400),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Stone & Banner',
-                  style: TextStyle(
-                    fontSize: compactLandscape ? 23 : 27,
-                    fontWeight: FontWeight.w700,
-                    color: gameColor(context, const Color(0xffefd6a3)),
-                  ),
+      final menu = Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 16 : 24,
+          vertical: compact ? 8 : 20,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Stone & Banner',
+                style: TextStyle(
+                  fontSize: compact ? 25 : 32,
+                  fontWeight: FontWeight.w800,
+                  color: gold,
+                  height: 1.15,
                 ),
-                SizedBox(height: compactLandscape ? 4 : 8),
-                Text(
-                  'Build, trade and defend your way to 17 Renown.',
-                  style: TextStyle(
-                    color: gameColor(context, const Color(0xffabbfc2)),
-                    fontSize: 13,
-                  ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Build, trade and defend your way to 17 Renown.',
+                style: TextStyle(color: muted, fontSize: 14),
+              ),
+              SizedBox(height: compact ? 8 : 22),
+              if (onReconnect != null) ...[
+                action(
+                  'home-reconnect',
+                  'Reconnect to multiplayer',
+                  Icons.link,
+                  onReconnect!,
+                  primary: true,
+                  prominent: true,
                 ),
-                SizedBox(height: compactLandscape ? 10 : 20),
-                if (onReconnect != null)
-                  Semantics(
-                    identifier: 'home-reconnect',
-                    child: FilledButton.icon(
-                      key: ValueKey('home-reconnect'),
-                      onPressed: onReconnect,
-                      icon: const Icon(Icons.link),
-                      label: const Text('Reconnect to multiplayer'),
-                    ),
-                  ),
-                if (onContinue != null) ...[
-                  Semantics(
-                    identifier: 'home-continue',
-                    child: FilledButton.icon(
-                      key: ValueKey('home-continue'),
-                      onPressed: onContinue,
-                      icon: const Icon(Icons.play_arrow_rounded),
-                      label: const Text('Continue saved match'),
-                    ),
-                  ),
-                  SizedBox(height: compactLandscape ? 4 : 8),
-                ],
-                Semantics(
-                  identifier: 'home-new-match',
-                  child: FilledButton.tonalIcon(
-                    key: ValueKey('home-new-match'),
-                    onPressed: onNew,
-                    icon: const Icon(Icons.add),
-                    label: const Text('New local match'),
-                  ),
+                const SizedBox(height: 8),
+              ],
+              if (onContinue != null) ...[
+                action(
+                  'home-continue',
+                  'Continue',
+                  Icons.play_arrow_rounded,
+                  onContinue!,
+                  primary: onReconnect == null,
+                  prominent: true,
                 ),
-                SizedBox(height: compactLandscape ? 4 : 8),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 6,
-                  children: [
-                    Semantics(
-                      identifier: 'home-rules',
-                      child: TextButton.icon(
-                        key: ValueKey('home-rules'),
-                        onPressed: onRules,
-                        icon: const Icon(Icons.menu_book_outlined, size: 18),
-                        label: const Text('Learn the rules'),
-                      ),
-                    ),
-                    if (onP2p != null)
-                      Semantics(
-                        identifier: 'home-p2p',
-                        child: TextButton.icon(
-                          key: ValueKey('home-p2p'),
-                          onPressed: onP2p,
-                          icon: const Icon(Icons.link, size: 18),
-                          label: const Text('P2P multiplayer'),
+                const SizedBox(height: 8),
+              ],
+              action(
+                'home-new-match',
+                'Offline',
+                Icons.wifi_off_rounded,
+                onNew,
+                primary: onContinue == null && onReconnect == null,
+                prominent: true,
+              ),
+              const SizedBox(height: 8),
+              action(
+                'home-multiplayer',
+                'Multiplayer',
+                Icons.groups_outlined,
+                onLan,
+                prominent: true,
+              ),
+              SizedBox(height: compact ? 4 : 14),
+              const Divider(height: 1),
+              LayoutBuilder(
+                builder: (context, bounds) {
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final columns = bounds.maxWidth >= 310 * scale ? 2 : 1;
+                  final width = bounds.maxWidth / columns;
+                  return Wrap(
+                    children: [
+                      for (final child in [
+                        action(
+                          'home-friends',
+                          'Friends',
+                          Icons.people_outline,
+                          onFriends,
                         ),
-                      ),
-                    Semantics(
-                      identifier: 'home-multiplayer',
-                      child: TextButton.icon(
-                        key: ValueKey('home-multiplayer'),
-                        onPressed: onLan,
-                        icon: const Icon(Icons.groups_outlined, size: 18),
-                        label: const Text('Host / join multiplayer'),
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'home-friends',
-                      child: TextButton.icon(
-                        key: ValueKey('home-friends'),
-                        onPressed: onFriends,
-                        icon: const Icon(Icons.people_outline, size: 18),
-                        label: const Text('Friends'),
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'home-import',
-                      child: TextButton.icon(
-                        key: ValueKey('home-import'),
-                        onPressed: onImport,
-                        icon: const Icon(Icons.history, size: 18),
-                        label: const Text('Import replay'),
-                      ),
-                    ),
-                    Semantics(
-                      identifier: 'home-history',
-                      child: TextButton.icon(
-                        key: ValueKey('home-history'),
-                        onPressed: onHistory,
-                        icon: const Icon(Icons.history_toggle_off, size: 18),
-                        label: const Text('Match history'),
-                      ),
-                    ),
-                    Tooltip(
-                      message: 'Settings',
-                      child: Semantics(
-                        identifier: 'home-settings',
-                        child: TextButton.icon(
-                          key: ValueKey('home-settings'),
-                          onPressed: onSettings,
-                          icon: const Icon(Icons.settings_outlined, size: 18),
-                          label: const Text('Settings'),
+                        action(
+                          'home-rules',
+                          'Learn the rules',
+                          Icons.menu_book_outlined,
+                          onRules,
+                        ),
+                        action(
+                          'home-history',
+                          'Match history',
+                          Icons.history_toggle_off,
+                          onHistory,
+                        ),
+                        action(
+                          'home-import',
+                          'Import replay',
+                          Icons.history,
+                          onImport,
+                        ),
+                        action(
+                          'home-settings',
+                          'Settings',
+                          Icons.settings_outlined,
+                          onSettings,
+                        ),
+                        if (onP2p != null)
+                          action(
+                            'home-p2p',
+                            'P2P multiplayer',
+                            Icons.link,
+                            onP2p!,
+                          ),
+                      ])
+                        SizedBox(width: width, child: child),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      );
+      return Material(
+        key: const ValueKey('stone-home-page'),
+        color: gameColor(context, const Color(0xff101e25)),
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.light.copyWith(
+            statusBarColor: Colors.transparent,
+            systemStatusBarContrastEnforced: false,
+          ),
+          child: landscape
+              ? Row(
+                  children: [
+                    Expanded(child: SizedBox.expand(child: artwork)),
+                    Expanded(
+                      child: SafeArea(
+                        child: Center(
+                          child: SingleChildScrollView(child: menu),
                         ),
                       ),
                     ),
                   ],
+                )
+              : SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        height: (box.maxHeight * .38).clamp(150.0, 330.0),
+                        child: artwork,
+                      ),
+                      SafeArea(top: false, child: Center(child: menu)),
+                    ],
+                  ),
                 ),
-                if (!compactLandscape) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'OFFLINE PLAY  ·  LOCAL BOTS  ·  3–6 SEATS',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      letterSpacing: 1.3,
-                      color: gameColor(context, const Color(0xff8fa9ac)),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      );
-      final desktop = box.maxWidth >= 1200 && box.maxHeight >= 650;
-      return Material(
-        key: const ValueKey('stone-home-page'),
-        color: gameColor(context, const Color(0xff101e25)),
-        child: SafeArea(
-          child: switch (true) {
-            _ when desktop => Padding(
-              padding: const EdgeInsets.all(48),
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 6,
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(24),
-                      child: artwork,
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Text(
-                            'WELCOME TO THE TABLE',
-                            style: TextStyle(
-                              color: gameColor(
-                                context,
-                                const Color(0xff8fa9ac),
-                              ),
-                              letterSpacing: 2,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        Expanded(child: menu),
-                        Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Row(
-                            children: [
-                              Icon(Icons.save_outlined, size: 20),
-                              SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  'Your match saves automatically on this device.',
-                                  style: TextStyle(
-                                    color: gameColor(
-                                      context,
-                                      const Color(0xffabbfc2),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            _ =>
-              box.maxWidth > box.maxHeight
-                  ? Row(
-                      children: [
-                        Expanded(flex: 5, child: artwork),
-                        Expanded(flex: 6, child: menu),
-                      ],
-                    )
-                  : menu,
-          },
         ),
       );
     },

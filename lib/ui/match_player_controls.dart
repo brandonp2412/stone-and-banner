@@ -316,6 +316,16 @@ extension _MatchPlayerControls on _MatchViewState {
           twoRowBoard.isPortrait &&
           oneRowBoard.isPortrait &&
           twoRowBoard.radius >= oneRowBoard.radius;
+      final barPadding = EdgeInsets.fromLTRB(
+        8,
+        3,
+        portrait ? 0 : reactionWidth,
+        3,
+      );
+      const tileMargin = 6.0;
+      final landscapeWidth =
+          (bounds.maxWidth - barPadding.horizontal) / s.players.length -
+          tileMargin;
       final width = switch (true) {
         _ when twoRows => (bounds.maxWidth - 8) / columns - 6,
         _ => switch (true) {
@@ -323,7 +333,7 @@ extension _MatchPlayerControls on _MatchViewState {
             singleColumn ? bounds.maxWidth - 20 : (bounds.maxWidth - 26) / 2,
           _ => math.max(
             124.0 * MediaQuery.textScalerOf(context).scale(12) / 12,
-            (bounds.maxWidth - 50) / s.players.length - 6,
+            landscapeWidth,
           ),
         },
       };
@@ -556,22 +566,30 @@ extension _MatchPlayerControls on _MatchViewState {
           ),
         );
       }
+      final content = twoRows
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: tiles.take(columns).toList()),
+                const SizedBox(height: rowGap),
+                Row(children: tiles.skip(columns).toList()),
+              ],
+            )
+          : Row(children: tiles);
+      // Landscape mobile cards share the actual space left after the emote
+      // control and margins. Avoid a scrollable entirely when they fit.
+      final fitsLandscape =
+          !portrait && desktopWidths == null && width <= landscapeWidth;
       return Container(
         height: twoRows ? twoRowHeight : height,
-        padding: EdgeInsets.fromLTRB(8, 3, portrait ? 0 : reactionWidth, 3),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: twoRows
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(children: tiles.take(columns).toList()),
-                    const SizedBox(height: rowGap),
-                    Row(children: tiles.skip(columns).toList()),
-                  ],
-                )
-              : Row(children: tiles),
-        ),
+        padding: barPadding,
+        child: fitsLandscape
+            ? content
+            : SingleChildScrollView(
+                key: const ValueKey('player-bar-scroll'),
+                scrollDirection: Axis.horizontal,
+                child: content,
+              ),
       );
     },
   );

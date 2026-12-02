@@ -67,6 +67,31 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
     }
   }
 
+  Future<void> _updateNow() async {
+    setState(() => _busy = true);
+    String message;
+    try {
+      final outcome = await _channel.invokeMethod<String>('updateNow');
+      message = switch (outcome) {
+        'current' => 'You’re running the latest version.',
+        'ready' => 'Update downloaded. Android will install it when possible.',
+        'permission' =>
+          'Allow app installs in Android settings, then try again.',
+        'busy' => 'An update check is already running. Try again shortly.',
+        'multiplayer' => 'Finish your multiplayer session before updating.',
+        _ => 'Could not update. Please try again.',
+      };
+    } on PlatformException {
+      message = 'Could not update. Please try again.';
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(GameNotice.snackBar(context, message));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final padding = widget.compact
@@ -96,6 +121,13 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
           TextButton(
             onPressed: _busy ? null : () => _setEnabled(true),
             child: const Text('Open Android settings'),
+          ),
+        if (_status['supported'] == true)
+          TextButton.icon(
+            key: const ValueKey<String>('settings-update-now'),
+            onPressed: _busy ? null : _updateNow,
+            icon: const Icon(Icons.system_update),
+            label: Text(_busy ? 'Working…' : 'Update now'),
           ),
         FutureBuilder<PackageInfo>(
           future: _packageInfo,

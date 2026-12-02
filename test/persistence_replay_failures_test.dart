@@ -42,7 +42,7 @@ void main() {
       await tester.pumpWidget(const StoneBannerApp());
       await tester.pumpAndSettle();
       await returnHome(tester);
-      expect(find.text('Continue saved match'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
 
       Future<void> enterReplay() async {
         await tester.tap(find.byKey(const ValueKey('home-import')));
@@ -62,7 +62,7 @@ void main() {
       await tester.pumpAndSettle();
       var prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('stone_banner_local_replay_v1'), oldReplay);
-      expect(find.text('Continue saved match'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
 
       await enterReplay();
       await tester.tap(find.byKey(const ValueKey('replay-confirm-replace')));
@@ -142,7 +142,7 @@ void main() {
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
     await returnHome(tester);
-    expect(find.text('Continue saved match'), findsOneWidget);
+    expect(find.text('Continue'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-continue')));
     await tester.pumpAndSettle();
     expect(find.text('Pass the device'), findsOneWidget);

@@ -35,7 +35,7 @@ class UpdateJob : JobService() {
             var retry = false
             try {
                 if (enabled(this) && packageManager.canRequestPackageInstalls()) {
-                    retry = !downloadUpdate(params)
+                    retry = downloadUpdate(this, false) { activeJob === params } == "cancelled"
                 }
             } catch (error: Exception) {
                 Log.w(TAG, "Update check failed", error)
@@ -61,91 +61,97 @@ class UpdateJob : JobService() {
         super.onDestroy()
     }
 
-    private fun downloadUpdate(job: JobParameters): Boolean {
-        val current = packageManager.getPackageInfo(packageName, 0).longVersionCode
-        val feed = URL(FEED)
-        val release = fetch(feed) { stream ->
-            val contents = ByteArrayOutputStream()
-            val buffer = ByteArray(4096)
-            var count = stream.read(buffer)
-            while (count >= 0) {
-                require(contents.size() + count <= 65_536) { "Update metadata is too large" }
-                contents.write(buffer, 0, count)
-                count = stream.read(buffer)
-            }
-            JSONObject(contents.toString(Charsets.UTF_8.name()))
-        }
-        val assets = release.getJSONObject("apks")
-        val installedAbi = when (applicationInfo.nativeLibraryDir.substringAfterLast('/')) {
-            "arm" -> "armeabi-v7a"
-            "arm64" -> "arm64-v8a"
-            else -> applicationInfo.nativeLibraryDir.substringAfterLast('/')
-        }
-        val asset = assets.optJSONObject(installedAbi)
-            ?: Build.SUPPORTED_ABIS.firstNotNullOfOrNull { assets.optJSONObject(it) }
-            ?: return true
-        val version = asset.getLong("versionCode")
-        if (version <= current || hasPreparedUpdate(this, version)) return true
-        val apk = feed.toURI().resolve(asset.getString("file")).toURL()
-        require(apk.protocol == feed.protocol && apk.authority == feed.authority &&
-            apk.path.substringBeforeLast('/') == feed.path.substringBeforeLast('/') &&
-            apk.path.endsWith(".apk")) { "Invalid update URL" }
-
-        val installer = packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        params.setAppPackageName(packageName)
-        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        val sessionId = installer.createSession(params)
-        var prepared = false
-        try {
-            installer.openSession(sessionId).use { session ->
-                val digest = MessageDigest.getInstance("SHA-256")
-                val size = asset.getLong("size")
-                require(size in 1..500_000_000L) { "Invalid update size" }
-                fetch(apk) { input ->
-                    session.openWrite("base.apk", 0, size).use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        var total = 0L
-                        while (true) {
-                            if (activeJob !== job) return@fetch
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            total += read
-                            require(total <= size) { "Update exceeds the declared size" }
-                            digest.update(buffer, 0, read)
-                            output.write(buffer, 0, read)
-                        }
-                        require(total == size) { "Incomplete update download" }
-                        session.fsync(output)
-                    }
-                }
-                if (activeJob !== job) return false
-                val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
-                require(actual == asset.getString("sha256")) { "Update digest mismatch" }
-                if (activeJob !== job) return false
-                prepared = savePreparedUpdate(this, sessionId, version)
-                if (prepared) Log.i(TAG, "Downloaded update $version. Waiting for app launch.")
-            }
-        } finally {
-            if (!prepared) installer.abandonSession(sessionId)
-        }
-        return true
-    }
-
-    private fun <T> fetch(url: URL, read: (java.io.InputStream) -> T): T {
-        val connection = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-        }
-        try {
-            check(connection.responseCode == 200) { "Update server returned ${connection.responseCode}" }
-            return connection.inputStream.use(read)
-        } finally {
-            connection.disconnect()
-        }
-    }
-
     companion object {
+        private fun downloadUpdate(context: Context, manual: Boolean, isActive: () -> Boolean): String {
+            return with(context) {
+                val current = packageManager.getPackageInfo(packageName, 0).longVersionCode
+                val feed = URL(FEED)
+                val release = fetch(feed) { stream ->
+                    val contents = ByteArrayOutputStream()
+                    val buffer = ByteArray(4096)
+                    var count = stream.read(buffer)
+                    while (count >= 0) {
+                        require(contents.size() + count <= 65_536) { "Update metadata is too large" }
+                        contents.write(buffer, 0, count)
+                        count = stream.read(buffer)
+                    }
+                    JSONObject(contents.toString(Charsets.UTF_8.name()))
+                }
+                val assets = release.getJSONObject("apks")
+                val installedAbi = when (applicationInfo.nativeLibraryDir.substringAfterLast('/')) {
+                    "arm" -> "armeabi-v7a"
+                    "arm64" -> "arm64-v8a"
+                    else -> applicationInfo.nativeLibraryDir.substringAfterLast('/')
+                }
+                val asset = assets.optJSONObject(installedAbi)
+                    ?: Build.SUPPORTED_ABIS.firstNotNullOfOrNull { assets.optJSONObject(it) }
+                    ?: error("No compatible update APK")
+                val version = asset.getLong("versionCode")
+                if (version <= current) return@with "current"
+                if (hasPreparedUpdate(this, version)) {
+                    if (manual) preferences(this).edit().putBoolean(MANUAL, true).apply()
+                    return@with "ready"
+                }
+                val apk = feed.toURI().resolve(asset.getString("file")).toURL()
+                require(apk.protocol == feed.protocol && apk.authority == feed.authority &&
+                    apk.path.substringBeforeLast('/') == feed.path.substringBeforeLast('/') &&
+                    apk.path.endsWith(".apk")) { "Invalid update URL" }
+
+                val installer = packageManager.packageInstaller
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                params.setAppPackageName(packageName)
+                params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                val sessionId = installer.createSession(params)
+                var prepared = false
+                try {
+                    installer.openSession(sessionId).use { session ->
+                        val digest = MessageDigest.getInstance("SHA-256")
+                        val size = asset.getLong("size")
+                        require(size in 1..500_000_000L) { "Invalid update size" }
+                        fetch(apk) { input ->
+                            session.openWrite("base.apk", 0, size).use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                var total = 0L
+                                while (true) {
+                                    if (!isActive()) return@fetch
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    total += read
+                                    require(total <= size) { "Update exceeds the declared size" }
+                                    digest.update(buffer, 0, read)
+                                    output.write(buffer, 0, read)
+                                }
+                                require(total == size) { "Incomplete update download" }
+                                session.fsync(output)
+                            }
+                        }
+                        if (!isActive()) return@with "cancelled"
+                        val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+                        require(actual == asset.getString("sha256")) { "Update digest mismatch" }
+                        if (!isActive()) return@with "cancelled"
+                        prepared = savePreparedUpdate(this, sessionId, version, manual)
+                        if (prepared) Log.i(TAG, "Downloaded update $version. Waiting for app launch.")
+                    }
+                } finally {
+                    if (!prepared) installer.abandonSession(sessionId)
+                }
+                return@with if (prepared) "ready" else "cancelled"
+            }
+        }
+
+        private fun <T> fetch(url: URL, read: (java.io.InputStream) -> T): T {
+            val connection = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+            }
+            try {
+                check(connection.responseCode == 200) { "Update server returned ${connection.responseCode}" }
+                return connection.inputStream.use(read)
+            } finally {
+                connection.disconnect()
+            }
+        }
+
         internal const val TAG = "StoneBannerUpdate"
         private const val FEED = "https://github.com/brandonp2412/stone-and-banner/releases/latest/download/android-update.json"
         private val checking = AtomicBoolean()
@@ -153,6 +159,7 @@ class UpdateJob : JobService() {
         private const val FIRST_CHECK = 732
         private const val SESSION_ID = "preparedSession"
         private const val SESSION_VERSION = "preparedVersion"
+        private const val MANUAL = "manualInstall"
         private var openingActivity = WeakReference<Activity>(null)
         private var pendingConfirmation: Intent? = null
         @Volatile var multiplayerActive = false
@@ -214,7 +221,7 @@ class UpdateJob : JobService() {
             val installer = context.packageManager.packageInstaller
             val session = installer.getSessionInfo(id)
             if (session?.isSealed == true) return
-            prefs.edit().remove(SESSION_ID).remove(SESSION_VERSION).apply()
+            prefs.edit().remove(SESSION_ID).remove(SESSION_VERSION).remove(MANUAL).apply()
             if (session != null) installer.abandonSession(id)
         }
 
@@ -227,12 +234,12 @@ class UpdateJob : JobService() {
         }
 
         @Synchronized
-        private fun savePreparedUpdate(context: Context, sessionId: Int, version: Long): Boolean {
-            if (!enabled(context) || !context.packageManager.canRequestPackageInstalls() ||
+        private fun savePreparedUpdate(context: Context, sessionId: Int, version: Long, manual: Boolean): Boolean {
+            if ((!manual && !enabled(context)) || !context.packageManager.canRequestPackageInstalls() ||
                 hasPreparedUpdate(context, version)) return false
             val prefs = preferences(context)
             val previous = prefs.getInt(SESSION_ID, -1)
-            if (!prefs.edit().putInt(SESSION_ID, sessionId).putLong(SESSION_VERSION, version).commit()) {
+            if (!prefs.edit().putInt(SESSION_ID, sessionId).putLong(SESSION_VERSION, version).putBoolean(MANUAL, manual).commit()) {
                 return false
             }
             val installer = context.packageManager.packageInstaller
@@ -240,11 +247,43 @@ class UpdateJob : JobService() {
             return true
         }
 
+        private fun installRequested(context: Context) =
+            enabled(context) || preferences(context).getBoolean(MANUAL, false)
+
+        fun updateNow(activity: Activity, complete: (String) -> Unit) {
+            if (!supported(activity)) { complete("unsupported"); return }
+            if (multiplayerActive) { complete("multiplayer"); return }
+            if (!activity.packageManager.canRequestPackageInstalls()) {
+                activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${activity.packageName}")))
+                complete("permission")
+                return
+            }
+            if (!checking.compareAndSet(false, true)) { complete("busy"); return }
+            val context = activity.applicationContext
+            Thread {
+                val outcome = try {
+                    downloadUpdate(context, true) { true }
+                } catch (error: Exception) {
+                    Log.w(TAG, "Manual update failed", error)
+                    "failed"
+                } finally {
+                    checking.set(false)
+                }
+                activity.runOnUiThread {
+                    if (outcome == "ready" && !activity.isDestroyed && !activity.isFinishing) {
+                        installOnOpen(activity)
+                    }
+                    complete(outcome)
+                }
+            }.start()
+        }
+
         /** Called by the activity the first time its window gains focus after opening. */
         @Synchronized
         fun installOnOpen(activity: Activity) {
             openingActivity = WeakReference(activity)
-            if (!activity.hasWindowFocus() || !enabled(activity) || multiplayerActive ||
+            if (!activity.hasWindowFocus() || !installRequested(activity) || multiplayerActive ||
                 !activity.packageManager.canRequestPackageInstalls()) return
 
             val prefs = preferences(activity)
@@ -281,7 +320,7 @@ class UpdateJob : JobService() {
         private fun showPendingConfirmation() {
             val activity = openingActivity.get() ?: return
             val confirmation = pendingConfirmation ?: return
-            if (!activity.hasWindowFocus() || !enabled(activity)) return
+            if (!activity.hasWindowFocus() || !installRequested(activity)) return
             try {
                 activity.startActivity(confirmation)
                 pendingConfirmation = null
@@ -301,7 +340,7 @@ class UpdateJob : JobService() {
                 return
             }
             pendingConfirmation = null
-            prefs.edit().remove(SESSION_ID).remove(SESSION_VERSION)
+            prefs.edit().remove(SESSION_ID).remove(SESSION_VERSION).remove(MANUAL)
                 .putBoolean("needsConfirmation", status == PackageInstaller.STATUS_FAILURE_BLOCKED)
                 .apply()
         }

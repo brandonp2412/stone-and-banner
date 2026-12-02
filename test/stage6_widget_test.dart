@@ -11,7 +11,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const StoneBannerApp());
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const ValueKey('home-multiplayer')));
     await tester.tap(find.byKey(const ValueKey('home-multiplayer')));
     await tester.pumpAndSettle();
@@ -24,6 +24,6 @@ void main() {
     expect(find.textContaining('Host game'), findsWidgets);
     await tester.tap(find.byKey(const ValueKey('p2p-back')));
     await tester.pumpAndSettle();
-    expect(find.text('New local match'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
   });
 }

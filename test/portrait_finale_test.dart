@@ -47,6 +47,12 @@ void main() {
         ),
       ),
     );
+    await tester.runAsync(
+      () => precacheImage(
+        const AssetImage('assets/art/stone_banner_crest.jpg'),
+        tester.element(find.byType(MaterialApp)),
+      ),
+    );
     await tester.pump(const Duration(milliseconds: 1100));
     await expectLater(
       find.byType(MaterialApp),

@@ -20,9 +20,9 @@ void main() {
     );
     expect(find.text('WELCOME TO THE TABLE'), findsOneWidget);
     for (final label in [
-      'New local match',
+      'Offline',
       'Learn the rules',
-      'Host / join multiplayer',
+      'Multiplayer',
       'Import replay',
     ]) {
       expect(find.text(label).hitTestable(), findsOneWidget);

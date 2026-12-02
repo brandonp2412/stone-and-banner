@@ -46,7 +46,20 @@ Future<void> renderMatch(WidgetTester tester, {MatchState? state}) async {
   expect(tester.takeException(), isNull);
 }
 
+Future<void> preloadCrest(WidgetTester tester) async {
+  await tester.runAsync(
+    () => precacheImage(
+      const AssetImage('assets/art/stone_banner_crest.jpg'),
+      tester.element(find.byType(MaterialApp)),
+    ),
+  );
+  await tester.pump();
+}
+
 Future<void> golden(WidgetTester tester, String filename) async {
+  if (filename == 'home' || filename == 'import') {
+    await preloadCrest(tester);
+  }
   await expectLater(
     find.byType(MaterialApp),
     matchesGoldenFile('goldens/portrait_$filename.png'),

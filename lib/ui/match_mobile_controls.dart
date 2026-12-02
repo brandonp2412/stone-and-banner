@@ -175,20 +175,15 @@ extension _MatchMobileControls on _MatchViewState {
     key: const ValueKey('mobile-action-hub'),
     padding:
         MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-        ? const EdgeInsets.fromLTRB(10, 6, 10, 8)
-        : const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        ? const EdgeInsets.fromLTRB(10, 2, 10, 8)
+        : const EdgeInsets.fromLTRB(16, 4, 16, 16),
     children: [
-      // The countdown must remain visible while browsing action tabs, not
-      // only on the player card when the board is showing.
-      Visibility(
-        visible: s.phase != MatchPhase.finished && !widget.observing,
-        maintainSize: true,
-        maintainAnimation: true,
-        maintainState: true,
-        child: Align(
+      // Keep the live countdown visible without reserving space when hidden.
+      if (s.phase != MatchPhase.finished && !widget.observing)
+        Align(
           alignment: Alignment.centerRight,
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 5),
+            padding: const EdgeInsets.only(bottom: 2),
             child: _clockLabel(
               (clock) => 'Turn · $clock',
               style: TextStyle(
@@ -198,7 +193,6 @@ extension _MatchMobileControls on _MatchViewState {
             ),
           ),
         ),
-      ),
       if (s.tactical != null && !widget.observing)
         SizedBox(
           height: 450,
