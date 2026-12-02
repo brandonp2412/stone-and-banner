@@ -14,6 +14,8 @@ Play offline against bots, pass and play, or play with friends over LAN or P2P. 
 
 ## Development
 
+Android App Links use the [domain-level association](https://github.com/brandonp2412/brandonp2412.github.io/blob/main/.well-known/assetlinks.json). Keep its package name and release certificate fingerprint in sync with the Android signing configuration. Invite links retain their existing web fallback. Android 15+ applies the fragment-specific rules; earlier Android versions may also open the game homepage.
+
 ```sh
 flutter pub get
 flutter run -d chrome

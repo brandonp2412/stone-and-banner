@@ -33,6 +33,7 @@ import 'ui/resource_icon.dart';
 import 'ui/p2p_room_page.dart';
 import 'ui/friends_page.dart';
 import 'network/p2p_transport.dart';
+import 'network/p2p_links.dart';
 import 'network/friends.dart';
 
 import 'ui/landing_hall.dart';
@@ -56,7 +57,18 @@ Future<void> main() async {
   registerResourceIconLicenses();
   await restoreResourceIconStyle();
   await loadResourceIconPack(resourceIconStyle.value);
-  runApp(const StoneBannerApp());
+  var initialInvites = const <String>[];
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    try {
+      initialInvites =
+          await const MethodChannel('stone_and_banner/invitations')
+              .invokeListMethod<String>('takePending') ??
+          const <String>[];
+    } on MissingPluginException {
+      // The app can still start without the native bridge.
+    }
+  }
+  runApp(StoneBannerApp(initialAndroidInvites: initialInvites));
 }
 
 enum Page { home, board, rules, setup }
@@ -67,10 +79,12 @@ class StoneBannerApp extends StatefulWidget {
     this.worldSeedFactory = randomWorldSeed,
     this.randomizeTurnOrder = true,
     this.aiDecisionForTest,
+    this.initialAndroidInvites = const [],
   });
 
   /// Production games get a fresh seed; tests may supply a fixed seed.
   final int Function() worldSeedFactory;
+  final List<String> initialAndroidInvites;
 
   /// Disable for deterministic widget fixtures; live games randomize seats.
   final bool randomizeTurnOrder;
@@ -84,6 +98,68 @@ class StoneBannerApp extends StatefulWidget {
 class _StoneBannerAppState extends State<StoneBannerApp>
     with WidgetsBindingObserver {
   void _updateView(VoidCallback update) => setState(update);
+
+  static const _androidInvitations = MethodChannel(
+    'stone_and_banner/invitations',
+  );
+  bool _drainingInvitations = false;
+  bool _receivedAndroidInvite = false;
+
+  bool get _supportsAndroidInvites =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  Future<void> _drainAndroidInvites({List<String>? initial}) async {
+    if (_drainingInvitations || !mounted) return;
+    _drainingInvitations = true;
+    try {
+      while (mounted) {
+        final links =
+            initial ??
+            await _androidInvitations.invokeListMethod<String>('takePending');
+        initial = null;
+        if (links == null || links.isEmpty) break;
+        for (final link in links) {
+          if (!mounted) return;
+          final Map<String, dynamic> invite;
+          try {
+            invite = P2pLinks.parse(link);
+          } on Object {
+            fail('Invalid multiplayer invitation.');
+            continue;
+          }
+          _receivedAndroidInvite = true;
+          if (_navigatorKey.currentState == null) {
+            await WidgetsBinding.instance.endOfFrame;
+          }
+          if (!mounted) return;
+          if (await P2pRoomPage.deliverAndroidInvite(link)) continue;
+          if (!mounted) return;
+          if (_friends.roomActive || invite['type'] == 'answer') {
+            fail(
+              'Open the original host lobby before using a response, or leave the current room first.',
+            );
+            continue;
+          }
+          _pauseAi();
+          _navigatorKey.currentState?.push(
+            MaterialPageRoute<void>(
+              builder: (_) => P2pRoomPage(
+                enableSignalling: true,
+                friends: _friends,
+                initialInviteLink: link,
+              ),
+            ),
+          );
+          // Let the new lobby register its warm-link handler.
+          await WidgetsBinding.instance.endOfFrame;
+        }
+      }
+    } on MissingPluginException {
+      // Widget tests and non-Android platforms have no native bridge.
+    } finally {
+      _drainingInvitations = false;
+    }
+  }
 
   bool _dismissedInitialP2pLink = false;
   late final bool _hasInitialP2pLink = P2pTransport.initialLink() != null;
@@ -464,6 +540,19 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     for (final name in names) {
       name.addListener(_saveSetup);
     }
+    if (_supportsAndroidInvites) {
+      _androidInvitations.setMethodCallHandler((call) async {
+        if (call.method == 'available') await _drainAndroidInvites();
+      });
+      _receivedAndroidInvite = widget.initialAndroidInvites.isNotEmpty;
+      unawaited(
+        _drainAndroidInvites(
+          initial: widget.initialAndroidInvites.isEmpty
+              ? null
+              : widget.initialAndroidInvites,
+        ),
+      );
+    }
     unawaited(_loadSaved());
   }
 
@@ -508,6 +597,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   @override
   void dispose() {
+    if (_supportsAndroidInvites) _androidInvitations.setMethodCallHandler(null);
     _destructionPause.cancel();
     _pauseAi();
     _friends.dispose();

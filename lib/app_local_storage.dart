@@ -97,6 +97,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
         if (replay != null &&
             page == Page.home &&
             !_friends.roomActive &&
+            !_receivedAndroidInvite &&
             !P2pTransport.isHistoryNavigation &&
             P2pTransport.initialLink() == null &&
             P2pTransport.recoverableGuest() == null) {

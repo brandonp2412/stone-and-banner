@@ -10,6 +10,28 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var checkUpdateOnFocus = false
+    private var invitationChannel: MethodChannel? = null
+    private val pendingInvitations = mutableListOf<String>()
+
+    private fun receiveInvitation(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_VIEW) return
+        val uri = intent.data ?: return
+        if (uri.scheme != "https" || uri.host != "brandonp2412.github.io" ||
+            uri.path !in listOf("/stone-and-banner/", "/stone-and-banner") ||
+            uri.fragment?.startsWith("p2p=") != true ||
+            uri.toString().length > 30000) return
+        pendingInvitations.add(uri.toString())
+        // Clear consumed data so an activity recreation cannot join twice.
+        intent.data = null
+        invitationChannel?.invokeMethod("available", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveInvitation(intent)
+    }
+
 
     override fun onStart() {
         super.onStart()
@@ -36,6 +58,19 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        invitationChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, "stone_and_banner/invitations"
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "takePending") {
+                    val links = pendingInvitations.toList()
+                    pendingInvitations.clear()
+                    result.success(links)
+                } else result.notImplemented()
+            }
+        }
+        receiveInvitation(intent)
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stone_and_banner/updates")
             .setMethodCallHandler { call, result ->
                 try {

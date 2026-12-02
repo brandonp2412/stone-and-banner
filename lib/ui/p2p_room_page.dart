@@ -37,10 +37,22 @@ class P2pRoomPage extends StatefulWidget {
     this.onExitToHome,
     this.friends,
     this.initialRoomKey,
+    this.initialInviteLink,
     this.enableSignalling = P2pSignalling.enabled,
   });
   final FriendsController? friends;
   final String? initialRoomKey;
+  final String? initialInviteLink;
+
+  // A warm Android intent belongs to the existing lobby, not a second room.
+  static _P2pRoomPageState? _androidRoom;
+  static Future<bool> deliverAndroidInvite(String link) async {
+    final state = _androidRoom;
+    if (state == null || !state.mounted) return false;
+    await state._receiveAndroidInvite(link);
+    return true;
+  }
+
   final bool enableSignalling;
 
   final VoidCallback? onExitToHome;
@@ -235,6 +247,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      P2pRoomPage._androidRoom = this;
+    }
     WidgetsBinding.instance.addObserver(this);
     room = P2pRoom(
       shuffleTurns: true,
@@ -255,6 +270,12 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       return;
     }
     unawaited(_restorePreferences());
+    if (widget.initialInviteLink case final link?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_receiveAndroidInvite(link));
+      });
+      return;
+    }
     final incomingLink = P2pTransport.initialLink();
     if (incomingLink != null) {
       try {
@@ -275,6 +296,40 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       } on Object catch (e) {
         parseError = '$e';
       }
+    }
+  }
+
+  Future<void> _receiveAndroidInvite(String link) async {
+    try {
+      final invite = P2pLinks.parse(link);
+      if (invite['type'] == 'answer') {
+        if (!room.isHost || room.roomId == null) {
+          throw const FormatException('Open the original host lobby first.');
+        }
+        await room.acceptAnswer(link);
+        return;
+      }
+      if (room.roomId != null || room.joiningOneLink || room.preparing) {
+        if (invite['type'] == 'room' && incoming?['key'] == invite['key']) {
+          await room.reconnectGuest();
+          return;
+        }
+        throw const FormatException(
+          'Leave the current room before joining another.',
+        );
+      }
+      if (!mounted) return;
+      setState(() {
+        inviteField.text = link;
+        incoming = invite;
+        parseError = null;
+        if (!_hasSavedName) name.text = 'Guest';
+      });
+      if (invite['type'] == 'room') {
+        _prepareRoomJoin(invite['key'] as String, autoJoinWithSavedName: true);
+      }
+    } on Object catch (error) {
+      if (mounted) setState(() => parseError = '$error');
     }
   }
 
@@ -454,6 +509,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (identical(P2pRoomPage._androidRoom, this)) {
+      P2pRoomPage._androidRoom = null;
+    }
     _joinFeedback.dispose();
     WidgetsBinding.instance.removeObserver(this);
     room.removeListener(_refresh);
