@@ -109,7 +109,7 @@ void main() {
     },
   );
 
-  testWidgets('the disabled turn action remains legible while observing', (
+  testWidgets('the turn action remains legible while observing', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1440, 900);
@@ -128,17 +128,13 @@ void main() {
       ),
     );
     final action = tester.widget<FilledButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.check_circle_outline),
-        matching: find.byType(FilledButton),
-      ),
+      find.byKey(const ValueKey('turn-actions')),
     );
-    expect(action.onPressed, isNull);
-    const disabled = {WidgetState.disabled};
+    expect(action.onPressed, isNotNull);
     expect(
       contrast(
-        action.style!.foregroundColor!.resolve(disabled)!,
-        action.style!.backgroundColor!.resolve(disabled)!,
+        action.style!.foregroundColor!.resolve({})!,
+        action.style!.backgroundColor!.resolve({})!,
       ),
       greaterThanOrEqualTo(4.5),
     );

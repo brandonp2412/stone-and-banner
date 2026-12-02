@@ -132,7 +132,10 @@ void main() {
         await tester.pumpAndSettle();
         if (structure == Structure.town) {
           final fortify = find.byKey(const ValueKey('confirm-reinforcement'));
-          expect(tester.widget<OutlinedButton>(fortify).onPressed, isNull);
+          await tester.tap(fortify);
+          await tester.pump();
+          expect(fortify, findsOneWidget);
+          expect(events, hasLength(1));
           expect(find.text('Already fortified'), findsOneWidget);
           final upgrade = find.byKey(const ValueKey('upgrade-town-to-capital'));
           expect(tester.widget<OutlinedButton>(upgrade).onPressed, isNotNull);

@@ -64,12 +64,15 @@ void main() {
     expect(decline, findsOneWidget);
     expect(tester.widget<OutlinedButton>(decline).onPressed, isNotNull);
     expect(tester.widget<OutlinedButton>(counter).onPressed, isNotNull);
-    expect(tester.widget<FilledButton>(create).onPressed, isNull);
+    expect(create, findsOneWidget);
     await tester.ensureVisible(decline);
     await tester.tap(decline);
     expect(events, hasLength(1));
     expect(events.single, isA<RespondTrade>());
-    expect(find.text('Done').hitTestable(), findsNothing);
+    final done = find.byKey(const ValueKey('turn-actions'));
+    await tester.tap(done);
+    await tester.pump();
+    expect(events, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -100,7 +103,10 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.byKey(const ValueKey('incoming-trade-dialog')), findsOneWidget);
-    expect(find.text('Done'), findsNothing);
+    expect(
+      find.byKey(const ValueKey('turn-actions')).hitTestable(),
+      findsNothing,
+    );
     await tester.tap(find.byKey(const ValueKey('dismiss-incoming-trade')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('restore-bot-trade')), findsNothing);

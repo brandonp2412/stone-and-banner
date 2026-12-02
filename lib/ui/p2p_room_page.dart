@@ -560,7 +560,6 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         game != null &&
         room.seat == active;
     // Responding to a trade is a limited permission, not turn ownership.
-    // End turn must remain hidden/disabled until this player's actual turn.
     final canReplyToTrade =
         room.connected &&
         !room.paused &&
@@ -657,7 +656,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       onAutoSkipBotsChanged: room.isHost
                           ? _setAutoSkipBots
                           : null,
-                      fastForwardingBots: room.isHost && room.skippingBots,
+                      fastForwardingBots:
+                          room.isHost &&
+                          room.skippingBots &&
+                          !room.presentingDestruction,
                       onFastForward:
                           room.connected &&
                               room.botsActing &&

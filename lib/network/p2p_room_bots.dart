@@ -161,6 +161,15 @@ extension _P2pRoomBots on P2pRoom {
     return true;
   }
 
+  void _pauseForDestruction(MatchState before, MatchState after) {
+    if (CardDestruction.between(before, after) == null) return;
+    _destructionPause.start(() {
+      if (_disposed) return;
+      _notifyRoomChanged();
+      _syncAi();
+    });
+  }
+
   void _syncAi() {
     if (!botsActing) {
       _fastForwardingBots = false;
@@ -170,6 +179,7 @@ extension _P2pRoomBots on P2pRoom {
     if (_disposed ||
         !isHost ||
         paused ||
+        _destructionPause.active ||
         state == null ||
         state.phase == MatchPhase.finished) {
       _botTradeGraceTimer?.cancel();

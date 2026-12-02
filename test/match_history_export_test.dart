@@ -145,6 +145,9 @@ void main() {
         state,
         computerSeats: {1, 2},
         botDifficulty: BotDifficulty.values[seed - 333],
+        duration: seed == 333
+            ? const Duration(minutes: 18, seconds: 42, milliseconds: 123)
+            : null,
       );
     }
     tester.view.physicalSize = const Size(393, 780);
@@ -166,6 +169,7 @@ void main() {
       expect(find.text('Ada vs ${level.label} bots x2'), findsOneWidget);
     }
     expect(find.textContaining('Ben'), findsNothing);
+    expect(find.textContaining('18m 42s'), findsOneWidget);
     expect(tester.takeException(), isNull);
     if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
       await tester.runAsync(() async {
@@ -187,6 +191,8 @@ void main() {
     final entries = await MatchArchive.list(prefs);
     final matches = data['matches'] as List;
     expect(matches, hasLength(entries.length));
+    expect(matches.where((m) => m['durationMs'] == 1122123), hasLength(1));
+    expect(matches.where((m) => m['durationMs'] == null), hasLength(2));
     for (var i = 0; i < entries.length; i++) {
       expect(matches[i], {
         ...entries[i].toJson(),

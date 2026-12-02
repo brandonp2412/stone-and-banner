@@ -108,7 +108,7 @@ class _BotTurnTransitionState extends State<BotTurnTransition>
         before.active == widget.viewerSeat &&
         before.phase == MatchPhase.actions &&
         (botsActing || bots > 0);
-    if (starts) {
+    if (starts || (oldWidget.interrupted && botsActing)) {
       _completed = 0;
       _running = true;
       _reveal.stop();

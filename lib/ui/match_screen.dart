@@ -22,6 +22,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine/advanced.dart';
 import '../engine/emotes.dart';
 import '../engine/cards.dart';
+import '../engine/card_destruction.dart';
 import '../engine/board.dart';
 import '../engine/game.dart';
 import '../engine/match.dart';
@@ -38,6 +39,7 @@ import 'focus_hint.dart';
 import 'gameplay_hint.dart';
 import 'match_activity.dart';
 import 'emote_icon.dart';
+import 'game_notice.dart';
 import 'match_end_modal.dart';
 import 'board_event_effects.dart';
 import 'dice_roll.dart';
@@ -50,6 +52,7 @@ part 'match_board_painter.dart';
 part 'match_board_interaction.dart';
 part 'match_board_view.dart';
 part 'match_board_effects.dart';
+part 'match_destruction_effect.dart';
 part 'match_trade.dart';
 part 'match_player_controls.dart';
 part 'match_mobile_controls.dart';
@@ -88,6 +91,7 @@ class MatchView extends StatefulWidget {
     this.waitingMessage,
     this.onFastForward,
     this.fastForwardingBots = false,
+    this.cardDestruction,
     this.autoSkipBots = false,
     this.onAutoSkipBotsChanged,
     this.onHome,
@@ -119,6 +123,7 @@ class MatchView extends StatefulWidget {
   final String? waitingMessage;
   final VoidCallback? onFastForward;
   final bool fastForwardingBots;
+  final CardDestruction? cardDestruction;
   final bool autoSkipBots;
   final ValueChanged<bool>? onAutoSkipBotsChanged;
   final VoidCallback? onHome, onLeaveRoom, onRules, onPlayAgain;
@@ -207,6 +212,17 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   late final AnimationController _boardEntrance;
   late final Animation<double> _boardEntranceScale;
   late final Animation<double> _roadReveal;
+  late final _destructionMotion =
+      AnimationController(
+        vsync: this,
+        duration: CardDestruction.duration,
+        value: 1,
+      )..addStatusListener((status) {
+        if (status == AnimationStatus.completed && mounted) {
+          setState(() => _destruction = null);
+        }
+      });
+  CardDestruction? _destruction;
   int? _animatedRoad;
   int? _animatedRoadStart;
   Timer? _turnClock;
@@ -598,6 +614,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                         const SizedBox(height: 12),
                         Text('$total / $required selected'),
                         ResourceTransfer(
+                          onBlocked: (message) =>
+                              _blockedAction(message, from: dialogContext),
                           title: 'DISCARD',
                           selected: selected,
                           holdings: hand,
@@ -629,9 +647,16 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   ),
                   FilledButton(
                     key: const ValueKey('discard-confirm'),
-                    onPressed: total == required
-                        ? () => Navigator.pop(dialogContext, selected)
-                        : null,
+                    onPressed: () {
+                      if (total == required) {
+                        Navigator.pop(dialogContext, selected);
+                      } else {
+                        _blockedAction(
+                          'Choose exactly $required resources to discard.',
+                          from: dialogContext,
+                        );
+                      }
+                    },
                     child: Text('Discard $required resources'),
                   ),
                 ],
@@ -653,17 +678,47 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     });
   }
 
+  final _blockedNotice = BlockedActionNotice();
+
+  void _blockedAction(String message, {BuildContext? from}) =>
+      _blockedNotice.showOnRepeat(from ?? context, message);
+
+  String? get _turnBlockReason => switch (true) {
+    _ when s.phase == MatchPhase.finished => 'This match has ended.',
+    _ when widget.multiplayerPaused => 'The match is paused.',
+    _ when widget.online && widget.observing && s.actingSeat == viewerSeat =>
+      'Wait for the room to sync before acting.',
+    _ when s.pendingDiscards.containsKey(viewerSeat) =>
+      'Choose resources to discard first.',
+    _ when s.pendingDiscards.isNotEmpty =>
+      'Wait for the other players to discard.',
+    _ when widget.observing || s.actingSeat != viewerSeat =>
+      "It's not your turn.",
+    _ when s.tactical != null => 'Resolve or pass the response first.',
+    _ => null,
+  };
+
+  String get _phaseActionHint => switch (s.phase) {
+    MatchPhase.bandit => 'Choose a tile to rob first.',
+    MatchPhase.roll => 'Roll the dice first.',
+    MatchPhase.setupVillage => 'Choose a site on the map first.',
+    MatchPhase.setupRoad => 'Choose a road on the map first.',
+    MatchPhase.invasion => 'Resolve the invasion first.',
+    MatchPhase.finished => 'This match has ended.',
+    MatchPhase.actions => 'Choose a valid target on the map.',
+  };
+
   void send(MatchEvent event) {
-    if (s.pendingDiscards.isNotEmpty && event is! DiscardResources) return;
     final isTradeResponse =
         event is RespondTrade ||
         (event is ProposeTrade && event.counterOf != null);
-    if (widget.observing && !(widget.tradeReplyAllowed && isTradeResponse)) {
+    if ((s.pendingDiscards.isNotEmpty && event is! DiscardResources) ||
+        (widget.observing && !(widget.tradeReplyAllowed && isTradeResponse)) ||
+        (widget.online && s.actingSeat != viewerSeat && !isTradeResponse)) {
+      _blockedAction(_turnBlockReason ?? "It's not your turn.");
       return;
     }
-    if (widget.online && s.actingSeat != viewerSeat && !isTradeResponse) {
-      return;
-    }
+    _blockedNotice.clear();
     widget.onEvent(event);
     _cancelActionSelection();
   }
@@ -740,6 +795,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _blockedNotice.clear();
+    _destructionMotion.dispose();
     if (s.phase != MatchPhase.finished) P2pTransport.trackActiveMatch(false);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleMainActionKey);
     _boardHoverPosition.dispose();
@@ -851,6 +908,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     }
     if (s.seed != oldWidget.state.seed ||
         s.events.length < oldWidget.state.events.length) {
+      _destruction = null;
+      _destructionMotion.value = 1;
       _animatedRoad = null;
       _animatedRoadStart = null;
       _roadController.value = 1;
@@ -878,6 +937,17 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _skipBotDice ||
         widget.fastForwardingBots ||
         oldWidget.fastForwardingBots;
+    final explicitDestruction = widget.cardDestruction;
+    final destruction =
+        explicitDestruction != null &&
+            explicitDestruction != oldWidget.cardDestruction
+        ? explicitDestruction
+        : CardDestruction.between(oldWidget.state, s);
+    if (destruction != null && !MediaQuery.disableAnimationsOf(context)) {
+      _destruction = destruction;
+      _mobilePage = null;
+      _destructionMotion.forward(from: 0);
+    }
     final newEvents = s.seed == oldWidget.state.seed
         ? s.events.skip(oldWidget.state.events.length).toList()
         : <MatchEvent>[];
@@ -1190,9 +1260,15 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _activeGameplayHint != null) {
       return KeyEventResult.ignored;
     }
-    if (event.logicalKey == LogicalKeyboardKey.escape && _hasActionSelection) {
-      _cancelActionSelection();
-      return KeyEventResult.handled;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_hasActionSelection) {
+        _cancelActionSelection();
+        return KeyEventResult.handled;
+      }
+      if (_mobilePage == null && _matchOptions(context).isNotEmpty) {
+        _openPlayerOptions();
+        return KeyEventResult.handled;
+      }
     }
     if (event.logicalKey != LogicalKeyboardKey.space) {
       return KeyEventResult.ignored;
@@ -1204,11 +1280,27 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, viewport) => _buildMatch(context, viewport.maxWidth),
+  );
+
+  Widget _buildMatch(BuildContext context, double viewportWidth) {
     _scheduleDiscardDialog();
     final phase = s.phase;
     final gameplayHint = _activeGameplayHint;
     final mobile = MediaQuery.sizeOf(context).width < 900;
+    final desktopWidths = mobile ? null : _desktopPlayerWidths(context);
+    final playerWidth =
+        desktopWidths?.fold<double>(0, (sum, width) => sum + width + 6) ?? 0;
+    final tableWidth =
+        8 + playerWidth + _raidHudMaxWidth + 2 * _desktopRaidMargin + 6;
+    final availableWidth =
+        viewportWidth - MediaQuery.paddingOf(context).horizontal;
+    final stripWidth = _emoteControlWidth * gameEmotes.length;
+    final inlineEmotes = !mobile && availableWidth >= tableWidth + stripWidth;
+    final reactionWidth = inlineEmotes ? stripWidth : _emoteControlWidth;
+    final raidInPlayerBar =
+        !mobile && availableWidth >= tableWidth + reactionWidth;
     return PopScope(
       canPop: !mobile || _mobilePage == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -1221,29 +1313,23 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             SafeArea(
               child: LayoutBuilder(
                 builder: (context, bounds) {
-                  final desktopWidths = mobile
-                      ? null
-                      : _desktopPlayerWidths(context);
-                  // Reserve the React control and the maximum HUD width.
-                  // Keep the board HUD when all content-sized cards won't fit.
-                  final raidInPlayerBar =
-                      desktopWidths != null &&
-                      bounds.maxWidth >=
-                          desktopWidths.fold<double>(
-                                0,
-                                (sum, width) => sum + width + 6,
-                              ) +
-                              8 +
-                              42 +
-                              _raidHudMaxWidth +
-                              6;
                   return Column(
                     children: [
                       if (!mobile || _mobilePage == null)
-                        _playerBar(
-                          bounds.maxHeight,
-                          desktopWidths: desktopWidths,
-                          raidInPlayerBar: raidInPlayerBar,
+                        Stack(
+                          alignment: Alignment.centerRight,
+                          children: [
+                            _playerBar(
+                              bounds.maxHeight,
+                              desktopWidths: desktopWidths,
+                              raidInPlayerBar: raidInPlayerBar,
+                              reactionWidth: reactionWidth,
+                            ),
+                            if (!mobile &&
+                                !_showingFinale &&
+                                !widget.archivedReplay)
+                              inlineEmotes ? _emoteStrip() : _emoteButton(),
+                          ],
                         ),
                       Expanded(
                         child: Stack(
@@ -1327,6 +1413,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                     !widget.archivedReplay,
                                 skipping: widget.fastForwardingBots,
                                 interrupted:
+                                    _destruction != null ||
                                     s.pendingDiscards.containsKey(viewerSeat) ||
                                     s.tactical?.responder == viewerSeat ||
                                     (s.phase == MatchPhase.invasion &&
@@ -1339,8 +1426,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                               child: ValueListenableBuilder<RollDice?>(
                                 valueListenable: _diceRoll,
                                 builder: (context, dice, _) {
-                                  if (dice == null)
+                                  if (dice == null) {
                                     return const SizedBox.shrink();
+                                  }
                                   return IgnorePointer(
                                     key: ValueKey(
                                       'dice-overlay-$_diceAnimationSerial',
@@ -1465,7 +1553,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               ),
             if (!_showingFinale &&
                 !widget.archivedReplay &&
-                (!mobile || _mobilePage == null) &&
+                mobile &&
+                _mobilePage == null &&
                 !(MediaQuery.sizeOf(context).height >
                         MediaQuery.sizeOf(context).width &&
                     MediaQuery.sizeOf(context).width < 600))
@@ -1518,8 +1607,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                     _finishOverlay(),
                     Positioned(
                       top: MediaQuery.paddingOf(context).top + 8,
-                      right: 8,
-                      child: _emoteButton(finale: true),
+                      right: MediaQuery.paddingOf(context).right + 8,
+                      child: inlineEmotes ? _emoteStrip() : _emoteButton(),
                     ),
                     Positioned.fill(
                       child: MatchActivity(

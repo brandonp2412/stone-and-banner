@@ -19,6 +19,7 @@ class ArchivedMatch {
     this.winner, {
     this.computerSeats,
     this.botDifficulty,
+    this.duration,
   });
   final String key, savedAt;
   final List<String> names;
@@ -27,6 +28,7 @@ class ArchivedMatch {
   final String? winner;
   final Set<int>? computerSeats;
   final BotDifficulty? botDifficulty;
+  final Duration? duration;
 
   String get matchup {
     final bots = computerSeats;
@@ -58,6 +60,11 @@ class ArchivedMatch {
     json['events'] as int,
     json['finished'] as bool,
     json['winner'] as String?,
+    duration: switch (json['durationMs']) {
+      final int milliseconds when milliseconds >= 0 =>
+        Duration(milliseconds: milliseconds),
+      _ => null,
+    },
     computerSeats: (json['computerSeats'] as List?)?.cast<int>().toSet(),
     botDifficulty: BotDifficulty.values
         .where((d) => d.name == json['botDifficulty'])
@@ -71,6 +78,7 @@ class ArchivedMatch {
     'events': eventCount,
     'finished': finished,
     'winner': winner,
+    if (duration != null) 'durationMs': duration!.inMilliseconds,
     if (computerSeats != null) 'computerSeats': computerSeats!.toList()..sort(),
     if (botDifficulty != null) 'botDifficulty': botDifficulty!.name,
   };
@@ -89,6 +97,7 @@ abstract final class MatchArchive {
     SharedPreferences prefs,
     MatchState match, {
     String? replay,
+    Duration? duration,
     Set<int>? computerSeats,
     BotDifficulty? botDifficulty,
   }) async {
@@ -116,6 +125,7 @@ abstract final class MatchArchive {
       match.events.length,
       match.phase == MatchPhase.finished,
       winnerSeat == null ? null : match.players[winnerSeat].id,
+      duration: duration,
       computerSeats: computerSeats,
       botDifficulty: botDifficulty,
     );

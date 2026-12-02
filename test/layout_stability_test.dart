@@ -44,13 +44,16 @@ void main() {
       final fleet = tester.getRect(
         find.byKey(const ValueKey('raid-defense-hud')),
       );
+      final turnAction = find.byKey(const ValueKey('turn-actions'));
+      final turnRoll = find.byKey(const ValueKey('turn-roll'));
+      final actionRect = size.width >= 900 ? tester.getRect(turnAction) : null;
       if (size.width >= 900) {
         final instructions = tester
             .getRect(find.text('Shape your realm'))
             .expandToInclude(
               tester.getRect(find.text('Build, trade or play a card')),
             );
-        final done = tester.getRect(find.widgetWithText(FilledButton, 'Done'));
+        final done = tester.getRect(turnAction);
         final inventory = tester.getRect(
           find.byKey(const ValueKey('resource-tile-wood')),
         );
@@ -62,10 +65,10 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         await tester.pumpAndSettle();
       }
-      const labels = ['Road', 'Village', 'Upgrade', 'Fortify'];
+      const actionsIds = ['road', 'village', 'upgrade', 'fortify'];
       Map<String, Rect> actions() => {
-        for (final label in labels)
-          label: tester.getRect(find.widgetWithText(OutlinedButton, label)),
+        for (final id in actionsIds)
+          id: tester.getRect(find.byKey(ValueKey('build-$id'))),
       };
       final initial = actions();
       final players = original.players
@@ -83,6 +86,15 @@ void main() {
       ]) {
         await show(state, observing: state.active != 0);
         expect(actions(), initial);
+        if (actionRect != null) {
+          expect(tester.getRect(find.byKey(const ValueKey('realm-map'))), map);
+          expect(
+            tester.getRect(
+              state.phase == MatchPhase.roll ? turnRoll : turnAction,
+            ),
+            actionRect,
+          );
+        }
         expect(tester.takeException(), isNull);
       }
       if (size.width < 900) {

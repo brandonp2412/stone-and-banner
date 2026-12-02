@@ -18,6 +18,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'engine/ai_turn_coordinator.dart';
 import 'engine/turn_undo.dart';
 import 'engine/cards.dart';
+import 'engine/card_destruction.dart';
 import 'engine/heuristic_ai.dart';
 import 'engine/match.dart';
 import 'engine/world_seed.dart';
@@ -63,6 +64,7 @@ class StoneBannerApp extends StatefulWidget {
     super.key,
     this.worldSeedFactory = randomWorldSeed,
     this.randomizeTurnOrder = true,
+    this.aiDecisionForTest,
   });
 
   /// Production games get a fresh seed; tests may supply a fixed seed.
@@ -70,6 +72,8 @@ class StoneBannerApp extends StatefulWidget {
 
   /// Disable for deterministic widget fixtures; live games randomize seats.
   final bool randomizeTurnOrder;
+  @visibleForTesting
+  final AiDecision? aiDecisionForTest;
 
   @override
   State<StoneBannerApp> createState() => _StoneBannerAppState();
@@ -117,6 +121,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   // While skipping, incidental app rebuilds must also use the last published
   // snapshot rather than revealing an arbitrary intermediate computer move.
   MatchState? _skipDisplayState;
+  final _destructionPause = DestructionPause();
+  CardDestruction? _cardDestruction;
   // A computer answering a human's offer is not a computer turn.
   // Keep the normal presentation interval and visible trade feedback.
   bool get _skippingBots =>
@@ -230,6 +236,10 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   void _syncAi() {
     if (!aiActing || page != Page.board) _fastForwardingBots = false;
+    if (page != Page.board || _cardDestruction?.seed != match?.seed) {
+      _destructionPause.cancel();
+      _cardDestruction = null;
+    }
     if (!_skippingBots || page != Page.board) _skipDisplayState = null;
     if (mounted &&
         _canRun &&
@@ -237,6 +247,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         !_friends.roomActive &&
         !handoff &&
         aiError == null &&
+        !_destructionPause.active &&
         aiActing &&
         !_waitingOnLocalTrade(match!)) {
       if (_skippingBots) {
@@ -276,7 +287,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         expected.phase != MatchPhase.setupRoad &&
         next.phase != MatchPhase.setupVillage &&
         next.phase != MatchPhase.setupRoad;
+    final destruction = CardDestruction.between(expected, next);
     final hiddenIntermediate =
+        destruction == null &&
         _skippingBots &&
         aiSeats.contains(expected.active) &&
         aiSeats.contains(next.active) &&
@@ -297,6 +310,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
           !oneHumanMatch;
     }
 
+    if (destruction != null) _presentDestruction(destruction);
     if (hiddenIntermediate) {
       if (batchBotTurns) _skipDisplayState ??= expected;
       advance();
@@ -322,6 +336,16 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       });
     }
     return true;
+  }
+
+  void _presentDestruction(CardDestruction destruction) {
+    _skipDisplayState = null;
+    _cardDestruction = destruction;
+    _destructionPause.start(() {
+      if (!mounted) return;
+      setState(() => _cardDestruction = null);
+      _syncAi();
+    });
   }
 
   @override
@@ -391,6 +415,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   }
 
   String? savedReplay;
+  DateTime? _matchStartedAt;
+  DateTime? _matchFinishedAt;
   Future<void> _saveTail = Future<void>.value();
   Timer? _fastForwardSaveTimer;
   MatchState? _fastForwardCheckpoint;
@@ -425,8 +451,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       // Give each committed computer action room for its on-screen animation.
       delay: const Duration(milliseconds: 2400),
       humanOfferDelay: const Duration(milliseconds: 800),
-      decide: (state) =>
-          compute(_chooseComputerEvent, (state, matchBotDifficulty)),
+      decide:
+          widget.aiDecisionForTest ??
+          (state) => compute(_chooseComputerEvent, (state, matchBotDifficulty)),
       onError: _onLocalAiFailure,
     );
     for (final name in names) {
@@ -476,6 +503,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   @override
   void dispose() {
+    _destructionPause.cancel();
     _pauseAi();
     _friends.dispose();
     _aiRecoveryTimer?.cancel();
@@ -586,6 +614,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         page = Page.board;
         handoff = !soloHumanVsAi;
       });
+      _matchStartedAt = DateTime.now().toUtc();
+      _matchFinishedAt = null;
       _save(s);
       _syncAi();
     } on StateError catch (e) {
@@ -625,6 +655,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         page = Page.board;
         handoff = !oneHumanMatch;
       });
+      _matchStartedAt = DateTime.now().toUtc();
+      _matchFinishedAt = null;
       _save(next);
       _syncAi();
     } on StateError catch (error) {
@@ -739,6 +771,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     try {
       final next = MatchEngine.apply(previous, event);
       _turnUndo.record(previous, next, event);
+      final destruction = CardDestruction.between(previous, next);
+      if (destruction != null) _presentDestruction(destruction);
       final oldOwner = previous.actingSeat;
       final nextOwner = next.actingSeat;
       setState(() {
@@ -803,6 +837,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         page = Page.board;
         handoff = true;
       });
+      _matchStartedAt = null;
+      _matchFinishedAt = null;
       _save(loaded);
     } on Object {
       // A code may contain private hands. Never echo it in a visible error.
@@ -1037,7 +1073,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                             computerSeats: aiSeats,
                             visibleSeat: oneHumanMatch ? 0 : current.actingSeat,
                             observing: aiActing,
-                            fastForwardingBots: _skippingBots,
+                            fastForwardingBots:
+                                _skippingBots && !_destructionPause.active,
+                            cardDestruction: _cardDestruction,
                             autoSkipBots: autoSkipBots,
                             onAutoSkipBotsChanged: _setAutoSkipBots,
                             onFastForward: aiActing && !autoSkipBots

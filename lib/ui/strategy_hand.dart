@@ -28,6 +28,7 @@ class StrategyHand extends StatelessWidget {
     required this.onEvent,
     this.onlineOptions,
     this.allowActions = true,
+    this.onBlocked,
     this.onOpenRealm,
     this.onChooseOnMap,
     this.selectedMapHandIndex,
@@ -37,6 +38,7 @@ class StrategyHand extends StatelessWidget {
   final ValueChanged<MatchEvent> onEvent;
   final Map? onlineOptions;
   final bool allowActions;
+  final void Function(BuildContext context, String message)? onBlocked;
 
   bool get _canAct =>
       allowActions &&
@@ -311,37 +313,42 @@ class StrategyHand extends StatelessWidget {
                       identifier: 'card-discard',
                       child: TextButton.icon(
                         key: ValueKey('card-discard'),
-                        onPressed: !_canAct
-                            ? null
-                            : () async {
-                                final confirmed = await showDialog<bool>(
-                                  context: sheetContext,
-                                  builder: (dialogContext) => CompactAlertDialog(
-                                    title: const Text('Discard this card?'),
-                                    content: Text(
-                                      '${card.name} will leave your hand without using its effect.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        key: ValueKey('card-keep'),
-                                        onPressed: () =>
-                                            Navigator.pop(dialogContext, false),
-                                        child: const Text('Keep card'),
-                                      ),
-                                      FilledButton(
-                                        key: ValueKey('card-confirm-discard'),
-                                        onPressed: () =>
-                                            Navigator.pop(dialogContext, true),
-                                        child: const Text('Discard'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                                if (confirmed == true && sheetContext.mounted) {
-                                  Navigator.pop(sheetContext);
-                                  onEvent(DiscardStrategyCard(handIndex));
-                                }
-                              },
+                        onPressed: () async {
+                          if (!_canAct) {
+                            onBlocked?.call(
+                              sheetContext,
+                              'You can discard cards during your action phase.',
+                            );
+                            return;
+                          }
+                          final confirmed = await showDialog<bool>(
+                            context: sheetContext,
+                            builder: (dialogContext) => CompactAlertDialog(
+                              title: const Text('Discard this card?'),
+                              content: Text(
+                                '${card.name} will leave your hand without using its effect.',
+                              ),
+                              actions: [
+                                TextButton(
+                                  key: ValueKey('card-keep'),
+                                  onPressed: () =>
+                                      Navigator.pop(dialogContext, false),
+                                  child: const Text('Keep card'),
+                                ),
+                                FilledButton(
+                                  key: ValueKey('card-confirm-discard'),
+                                  onPressed: () =>
+                                      Navigator.pop(dialogContext, true),
+                                  child: const Text('Discard'),
+                                ),
+                              ],
+                            ),
+                          );
+                          if (confirmed == true && sheetContext.mounted) {
+                            Navigator.pop(sheetContext);
+                            onEvent(DiscardStrategyCard(handIndex));
+                          }
+                        },
                         icon: const Icon(Icons.delete_outline),
                         label: const Text('Discard this card'),
                       ),
@@ -351,13 +358,20 @@ class StrategyHand extends StatelessWidget {
                         identifier: 'card-play',
                         child: FilledButton.icon(
                           key: ValueKey('card-play'),
-                          onPressed: selectedOption == null
-                              ? null
-                              : () {
-                                  final confirmed = selectedOption!;
-                                  Navigator.pop(sheetContext);
-                                  onEvent(confirmed);
-                                },
+                          onPressed: () {
+                            final confirmed = selectedOption;
+                            if (confirmed == null || !_canAct) {
+                              onBlocked?.call(
+                                sheetContext,
+                                options.isEmpty
+                                    ? 'This card has no legal play right now.'
+                                    : 'Choose a card target first.',
+                              );
+                              return;
+                            }
+                            Navigator.pop(sheetContext);
+                            onEvent(confirmed);
+                          },
                           icon: const Icon(Icons.check),
                           label: const Text('Play selected card'),
                         ),

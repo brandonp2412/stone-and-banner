@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,30 +20,76 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final state = tableWithSupplies();
     var settings = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MatchView(
-          state: state,
+    var leaveRequests = 0;
+    final reactions = <String>[];
+    Widget app(MatchState current) => MaterialApp(
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(disableAnimations: true),
+        child: child!,
+      ),
+      home: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (_, _) => leaveRequests++,
+        child: MatchView(
+          state: current,
+          online: true,
           onEvent: (_) {},
+          onLeaveRoom: () => leaveRequests++,
+          onEmote: reactions.add,
           onSettings: () async {
             settings++;
           },
         ),
       ),
     );
+    await tester.pumpWidget(app(state));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('own-player-tile')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('match-menu-settings')));
     await tester.pumpAndSettle();
     expect(settings, 1);
-    // Navigating from profile options now dismisses the bottom sheet.
-    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byKey(const ValueKey('match-menu-settings')), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('match-leave-room-menu')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('match-menu-settings')), findsNothing);
+
+    tester.view.physicalSize = const Size(960, 900);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('match-react')));
     await tester.pumpAndSettle();
+    final wave = find.byKey(const ValueKey('emote-👋'));
+    await tester.tap(wave);
+    await tester.pumpAndSettle();
+    expect(reactions, ['👋']);
+    expect(leaveRequests, 0);
+    expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
+    expect(find.byKey(const ValueKey('emote-👋')), findsNothing);
+    tester.view.physicalSize = const Size(1920, 900);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('match-react')), findsNothing);
+    expect(find.byKey(const ValueKey('emote-👋')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('emote-👋')));
     await tester.pumpAndSettle();
-    expect(find.text(state.players[0].id), findsWidgets);
+    expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
+    expect(reactions, ['👋', '👋']);
+    await tester.pumpWidget(app(state.copyWith(phase: MatchPhase.finished)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('match-react')), findsNothing);
+    expect(wave.hitTestable(), findsOneWidget);
+    tester.view.physicalSize = const Size(960, 900);
+    await tester.pumpAndSettle();
+    final react = find.byKey(const ValueKey('match-react'));
+    await tester.tap(react);
+    await tester.pumpAndSettle();
+    await tester.tap(wave);
+    await tester.pumpAndSettle();
+    expect(reactions, ['👋', '👋', '👋']);
+    expect(react.hitTestable(), findsOneWidget);
+    expect(leaveRequests, 0);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

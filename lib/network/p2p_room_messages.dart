@@ -354,6 +354,9 @@ extension _P2pRoomMessages on P2pRoom {
     final before = _lastEmoteState;
     final after = _room!.state;
     _lastEmoteState = after;
+    if (before != null && after != null && generation == _room!.generation) {
+      _pauseForDestruction(before, after);
+    }
     if (before != null &&
         after != null &&
         before.seed == after.seed &&

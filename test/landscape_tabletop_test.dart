@@ -197,7 +197,12 @@ void main() {
     expect(find.byTooltip('wood: 7'), findsOneWidget);
     expect(find.byTooltip('wood: 0'), findsNothing);
     expect(find.text('Computer turn'), findsNothing);
-    expect(find.text('Done'), findsNothing);
+    final done = find.byKey(const ValueKey('turn-actions'));
+    expect(done.hitTestable(), findsOneWidget);
+    await tester.tap(done);
+    await tester.tap(done);
+    await tester.pump();
+    expect(find.text("It's not your turn."), findsOneWidget);
     expect(find.text('Waiting for Ada…'), findsNothing);
     expect(tester.takeException(), isNull);
   });

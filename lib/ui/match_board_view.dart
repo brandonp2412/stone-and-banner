@@ -442,7 +442,25 @@ extension _MatchBoardView on _MatchViewState {
                                                 ),
                                               ),
                                             ),
-                                          if (!widget.fastForwardingBots)
+                                          if (_destruction case final loss?)
+                                            IgnorePointer(
+                                              child: RepaintBoundary(
+                                                child: CustomPaint(
+                                                  key: const ValueKey(
+                                                    'card-destruction-effect',
+                                                  ),
+                                                  painter: _DestructionPainter(
+                                                    s,
+                                                    loss,
+                                                    _destructionMotion,
+                                                  ),
+                                                  child:
+                                                      const SizedBox.expand(),
+                                                ),
+                                              ),
+                                            ),
+                                          if (!widget.fastForwardingBots &&
+                                              _destruction == null)
                                             BoardEventEffects(
                                               key: const ValueKey(
                                                 'board-event-effects',

@@ -55,10 +55,10 @@ void main() {
           expect(widths, desktopWidths, reason: 'Card widths change at $width');
           final inRow = raid.top < first.bottom;
           final expected =
-              widths.fold<double>(0, (a, b) => a + b) + 236 <= width;
+              widths.fold<double>(0, (a, b) => a + b) + 248 <= width;
           expect(inRow, expected, reason: '$count players at $width');
           if (inRow) {
-            expect(raid.left, closeTo(8, 1));
+            expect(raid.left, closeTo(11, 1));
             expect(raid.right, lessThan(first.left));
             expect(players.last.right, lessThanOrEqualTo(width - 42));
             for (final player in players) {

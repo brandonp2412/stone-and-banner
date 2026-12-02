@@ -94,7 +94,7 @@ void main() {
     await tester.tap(fastForward);
     await tester.pump();
     expect(find.text('Fast-forwarding…'), findsOneWidget);
-    expect(tester.widget<FilledButton>(fastForward).onPressed, isNull);
+    await tester.tap(fastForward);
     await finishAi(tester);
     expect(fastForward, findsNothing);
     // Drain the presentation timer that fast-forward bypassed.

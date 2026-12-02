@@ -22,11 +22,24 @@ extension _MatchTrade on _MatchViewState {
     int? initialTarget,
     bool fromTray = false,
   }) async {
-    if ((counter == null && !_canOpenTrade) ||
-        s.phase != MatchPhase.actions ||
-        s.tactical != null) {
-      return;
+    if (widget.archivedReplay || _tradeComposerOpen) return;
+    String? blockedTrade() {
+      if (counter != null) {
+        return s.offers.any((offer) => offer.id == counter.id) &&
+                _canReplyToIncoming(counter)
+            ? null
+            : 'This offer is no longer available.';
+      }
+      if (!_canOpenTrade || s.pendingDiscards.isNotEmpty) {
+        return _turnBlockReason ?? _phaseActionHint;
+      }
+      if (kind == _TradeKind.player &&
+          s.offers.any((o) => o.proposer == viewerSeat)) {
+        return 'You already have an offer awaiting a reply.';
+      }
+      return null;
     }
+
     _updateView(() => _tradeComposerOpen = true);
     final mobileTrade = MediaQuery.sizeOf(context).width < 900;
     final event = await showDialog<MatchEvent>(
@@ -54,7 +67,12 @@ extension _MatchTrade on _MatchViewState {
                 ),
               },
               child: _TradeComposer(
-                state: counter == null ? s : s.copyWith(active: viewerSeat),
+                state: s.active == viewerSeat
+                    ? s
+                    : s.copyWith(active: viewerSeat),
+                blockReason: blockedTrade,
+                onBlocked: (from, message) =>
+                    _blockedAction(message, from: from),
                 kind: kind,
                 counter: counter,
                 initialGive: initialGive,
@@ -72,14 +90,7 @@ extension _MatchTrade on _MatchViewState {
       _updateView(() => _tradeComposerOpen = false);
       _scheduleIncomingTrade();
     }
-    if (mounted &&
-        event != null &&
-        (!widget.observing || counter != null) &&
-        (s.active == viewerSeat || counter != null) &&
-        s.phase == MatchPhase.actions &&
-        s.tactical == null) {
-      send(event);
-    }
+    if (mounted && event != null && blockedTrade() == null) send(event);
   }
 
   bool _canReplyToIncoming(TradeProposal offer) =>
@@ -157,6 +168,8 @@ extension _MatchTrade on _MatchViewState {
                     ),
                     TradeMarket(
                       state: s,
+                      onBlocked: (from, message) =>
+                          _blockedAction(message, from: from),
                       viewerSeat: viewerSeat,
                       computerSeats: widget.computerSeats,
                       onlyIncomingOfferId: incoming.id,
@@ -206,6 +219,8 @@ class _TradeComposer extends StatefulWidget {
   const _TradeComposer({
     required this.state,
     required this.kind,
+    required this.blockReason,
+    required this.onBlocked,
     this.counter,
     this.initialGive,
     this.initialTarget,
@@ -213,6 +228,8 @@ class _TradeComposer extends StatefulWidget {
   });
   final MatchState state;
   final _TradeKind kind;
+  final String? Function() blockReason;
+  final void Function(BuildContext, String) onBlocked;
   final TradeProposal? counter;
   final Resource? initialGive;
   final int? initialTarget;
@@ -512,9 +529,9 @@ class _TradeComposerState extends State<_TradeComposer> {
                       key: const ValueKey('bank-bundles-minus'),
                       tooltip: 'Fewer exchanges',
                       visualDensity: VisualDensity.compact,
-                      onPressed: bankTimes > 1
-                          ? () => setState(() => bankTimes--)
-                          : null,
+                      onPressed: () {
+                        if (bankTimes > 1) setState(() => bankTimes--);
+                      },
                       icon: const Icon(Icons.remove_circle_outline, size: 20),
                     ),
                     Text(
@@ -525,12 +542,18 @@ class _TradeComposerState extends State<_TradeComposer> {
                       key: const ValueKey('bank-bundles-plus'),
                       tooltip: 'More exchanges',
                       visualDensity: VisualDensity.compact,
-                      onPressed:
-                          bankTimes < 99 &&
-                              available >= rate * (bankTimes + 1) &&
-                              bankAvailable >= receipt * (bankTimes + 1)
-                          ? () => setState(() => bankTimes++)
-                          : null,
+                      onPressed: () {
+                        if (bankTimes < 99 &&
+                            available >= rate * (bankTimes + 1) &&
+                            bankAvailable >= receipt * (bankTimes + 1)) {
+                          setState(() => bankTimes++);
+                        } else {
+                          widget.onBlocked(
+                            context,
+                            'No more exchanges are available for these goods.',
+                          );
+                        }
+                      },
                       icon: const Icon(Icons.add_circle_outline, size: 20),
                     ),
                   ],
@@ -733,9 +756,9 @@ class _TradeComposerState extends State<_TradeComposer> {
                     IconButton(
                       key: const ValueKey('bank-bundles-minus'),
                       tooltip: 'Fewer exchanges',
-                      onPressed: bankTimes > 1
-                          ? () => setState(() => bankTimes--)
-                          : null,
+                      onPressed: () {
+                        if (bankTimes > 1) setState(() => bankTimes--);
+                      },
                       icon: const Icon(Icons.remove_circle_outline),
                     ),
                     Text(
@@ -745,12 +768,18 @@ class _TradeComposerState extends State<_TradeComposer> {
                     IconButton(
                       key: const ValueKey('bank-bundles-plus'),
                       tooltip: 'More exchanges',
-                      onPressed:
-                          bankTimes < 99 &&
-                              available >= rate * (bankTimes + 1) &&
-                              bankAvailable >= receipt * (bankTimes + 1)
-                          ? () => setState(() => bankTimes++)
-                          : null,
+                      onPressed: () {
+                        if (bankTimes < 99 &&
+                            available >= rate * (bankTimes + 1) &&
+                            bankAvailable >= receipt * (bankTimes + 1)) {
+                          setState(() => bankTimes++);
+                        } else {
+                          widget.onBlocked(
+                            context,
+                            'No more exchanges are available for these goods.',
+                          );
+                        }
+                      },
                       icon: const Icon(Icons.add_circle_outline),
                     ),
                   ],
@@ -785,7 +814,6 @@ class _TradeComposerState extends State<_TradeComposer> {
                 gives: bank ? {give: required} : gives,
                 wants: bank ? {take: receipt * bankTimes} : wants,
                 bank: bank,
-                bankStock: s.bank,
                 rates: {
                   for (final good in Resource.values)
                     good: MatchEngine.tradeRate(s, s.active, good),
@@ -810,8 +838,14 @@ class _TradeComposerState extends State<_TradeComposer> {
                   final count = (next[good] ?? 0) + delta;
                   if (count <= 0) {
                     next.remove(good);
-                  } else {
+                  } else if (count <= 99) {
                     next[good] = count;
+                  } else {
+                    widget.onBlocked(
+                      context,
+                      'You can select up to 99 of each good.',
+                    );
+                    return;
                   }
                   updateBundle(next, giving);
                 },
@@ -891,31 +925,35 @@ class _TradeComposerState extends State<_TradeComposer> {
                     identifier: 'trade-submit',
                     child: FilledButton(
                       key: ValueKey('trade-submit'),
-                      onPressed: switch (true) {
-                        _ when valid =>
-                          () =>
-                              Navigator.of(context)
-                                  .pop<MatchEvent>(switch (true) {
-                                    _ when bank => BankExchange(
-                                      give,
-                                      take,
-                                      times: bankTimes,
-                                    ),
-                                    _ => ProposeTrade(
-                                      target,
-                                      give,
-                                      giveCount,
-                                      take,
-                                      takeCount,
-                                      counterOf: widget.counter?.id,
-                                      counterActor: widget.counter?.target == -1
-                                          ? s.active
-                                          : null,
-                                      giveBundle: gives,
-                                      wantBundle: wants,
-                                    ),
-                                  }),
-                        _ => null,
+                      onPressed: () {
+                        final reason = widget.blockReason();
+                        if (reason != null || !valid) {
+                          widget.onBlocked(
+                            context,
+                            reason ??
+                                (bank
+                                    ? 'Choose different goods that you and the bank can afford.'
+                                    : 'Choose different goods to give and receive, and check your supply.'),
+                          );
+                          return;
+                        }
+                        Navigator.of(context).pop<MatchEvent>(
+                          bank
+                              ? BankExchange(give, take, times: bankTimes)
+                              : ProposeTrade(
+                                  target,
+                                  give,
+                                  giveCount,
+                                  take,
+                                  takeCount,
+                                  counterOf: widget.counter?.id,
+                                  counterActor: widget.counter?.target == -1
+                                      ? s.active
+                                      : null,
+                                  giveBundle: gives,
+                                  wantBundle: wants,
+                                ),
+                        );
                       },
                       child: Text(switch (true) {
                         _ when bank => 'Exchange',

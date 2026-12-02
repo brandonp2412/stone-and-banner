@@ -179,7 +179,13 @@ void main() {
     );
     await tester.pumpAndSettle();
     final confirm = find.byKey(const ValueKey('discard-confirm'));
-    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.tap(confirm);
+    await tester.pump();
+    expect(events, isEmpty);
+    expect(find.text('Choose exactly 4 resources to discard.'), findsNothing);
+    await tester.tap(confirm);
+    await tester.pump();
+    expect(find.text('Choose exactly 4 resources to discard.'), findsOneWidget);
     for (var i = 0; i < 4; i++) {
       await tester.tap(
         find.byKey(const ValueKey('transfer-DISCARD-add-wheat')),

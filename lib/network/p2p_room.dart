@@ -9,6 +9,7 @@ import '../engine/ai_turn_coordinator.dart';
 import '../engine/heuristic_ai.dart';
 
 import '../engine/match.dart';
+import '../engine/card_destruction.dart';
 import '../engine/emotes.dart';
 import '../engine/bot_emotes.dart';
 import 'p2p_links.dart';
@@ -155,6 +156,8 @@ class P2pRoom extends ChangeNotifier {
   int? _botTradeGraceOfferId;
   int? _botTradeGraceExpiredId;
   bool _fastForwardingBots = false;
+  final _destructionPause = DestructionPause();
+  bool get presentingDestruction => _destructionPause.active;
   bool autoSkipBots = false;
   bool get skippingBots =>
       _fastForwardingBots ||
@@ -978,6 +981,7 @@ class P2pRoom extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _destructionPause.cancel();
     _botEmoteReply?.cancel();
     _ai.pause();
     _clock?.cancel();

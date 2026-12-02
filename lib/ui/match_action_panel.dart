@@ -31,7 +31,6 @@ extension _MatchActionPanel on _MatchViewState {
     IconData icon,
     String name,
     String cost,
-    bool enabled,
   ) => Padding(
     padding: const EdgeInsets.only(bottom: 6),
     child: Tooltip(
@@ -44,10 +43,6 @@ extension _MatchActionPanel on _MatchViewState {
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             minimumSize: const Size.fromHeight(52),
             alignment: Alignment.centerLeft,
-            disabledForegroundColor:
-                Theme.of(context).brightness == Brightness.light
-                ? gameColor(context, const Color(0xffabbfc2))
-                : null,
             backgroundColor: choice == action
                 ? gameColor(context, const Color(0xff354e4b))
                 : gameColor(context, const Color(0xff20343c)),
@@ -60,13 +55,14 @@ extension _MatchActionPanel on _MatchViewState {
               borderRadius: BorderRadius.circular(10),
             ),
           ),
-          onPressed:
-              (enabled || choice == action) &&
-                  phaseAllowsChoice &&
-                  !widget.observing &&
-                  s.tactical == null
-              ? () => _toggleAction(action)
-              : null,
+          onPressed: () {
+            final reason = _turnBlockReason;
+            if (reason != null || !phaseAllowsChoice) {
+              _blockedAction(reason ?? _phaseActionHint);
+              return;
+            }
+            _toggleAction(action);
+          },
           child: Row(
             children: [
               switch (action) {
@@ -247,21 +243,18 @@ extension _MatchActionPanel on _MatchViewState {
                         MatchEngine.roadLimit
                     ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
                     : '${_costLabel(MatchEngine.effectiveRoadCost(s))} · ${MatchEngine.roadLimit - s.roads.values.where((seat) => seat == viewerSeat).length} roads left',
-                MatchEngine.legalEdges(s).isNotEmpty,
               ),
               _buildAction(
                 _Move.village,
                 Icons.holiday_village,
                 'Village',
                 _costLabel(MatchEngine.villageCost),
-                MatchEngine.legalVertices(s).isNotEmpty,
               ),
               _buildAction(
                 _Move.upgrade,
                 Icons.location_city,
                 'Upgrade',
                 _upgradeCostLabel(),
-                MatchEngine.legalUpgrades(s).isNotEmpty,
               ),
 
               _buildAction(
@@ -269,7 +262,6 @@ extension _MatchActionPanel on _MatchViewState {
                 Icons.shield_outlined,
                 'Fortify',
                 _costLabel(MatchEngine.fortCost),
-                s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
               ),
               _buildAction(
                 _Move.recruit,
@@ -280,35 +272,24 @@ extension _MatchActionPanel on _MatchViewState {
                       ? {Resource.wool: 1}
                       : MatchEngine.recruitCost,
                 ),
-                List.generate(
-                  s.topology.vertices.length,
-                  (v) => v,
-                ).any((v) => MatchEngine.legalRecruit(s, v)),
               ),
               _buildAction(
                 _Move.activate,
                 Icons.bolt,
                 'Activate Guard',
                 _costLabel(MatchEngine.activateCost),
-                s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
               ),
               _buildAction(
                 _Move.promote,
                 Icons.upgrade,
                 'Upgrade Guard',
                 'Sentinel → Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden → Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
-                s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
               ),
               _buildAction(
                 _Move.guardMove,
                 Icons.open_with,
                 'Move Guard',
                 'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
-                s.guards.keys.any(
-                  (v) =>
-                      s.guards[v]!.owner == s.active &&
-                      MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
-                ),
               ),
             ],
           ),
@@ -354,6 +335,7 @@ extension _MatchActionPanel on _MatchViewState {
     if (tab == 1) {
       return [
         TradeMarket(
+          onBlocked: (from, message) => _blockedAction(message, from: from),
           state: s,
           computerSeats: widget.computerSeats,
           hiddenIncomingOfferId: _incomingTradeOpen
@@ -376,6 +358,8 @@ extension _MatchActionPanel on _MatchViewState {
           allowActions: !widget.observing && s.active == viewerSeat,
           state: s.active == viewerSeat ? s : s.copyWith(active: viewerSeat),
           onEvent: send,
+          onBlocked: (sheetContext, message) =>
+              _blockedAction(_turnBlockReason ?? message, from: sheetContext),
           onChooseOnMap: _chooseCardTarget,
           selectedMapHandIndex: _choosingCardTarget
               ? _mapCardOptions.first.handIndex
@@ -581,11 +565,22 @@ extension _MatchActionPanel on _MatchViewState {
                     key: ValueKey('develop-${track.name}'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: accent,
-                      side: BorderSide(color: canDevelop ? accent : edge),
+                      side: BorderSide(color: accent),
                     ),
-                    onPressed: canDevelop
-                        ? () => send(DevelopTown(track))
-                        : null,
+                    onPressed: () {
+                      if (canDevelop) {
+                        send(DevelopTown(track));
+                      } else {
+                        _blockedAction(
+                          _turnBlockReason ??
+                              (!phaseAllowsChoice
+                                  ? _phaseActionHint
+                                  : complete
+                                  ? 'This development is at max level.'
+                                  : 'You need a town and enough goods to develop.'),
+                        );
+                      }
+                    },
                     child: Text(
                       complete ? 'Max level' : 'Develop ${track.name}',
                       textAlign: TextAlign.center,
@@ -601,8 +596,7 @@ extension _MatchActionPanel on _MatchViewState {
   }
 
   VoidCallback? get _turnActionCallback => switch (true) {
-    _ when widget.observing || (widget.online && s.actingSeat != viewerSeat) =>
-      null,
+    _ when _turnBlockReason != null => null,
     _ => switch (s.phase) {
       MatchPhase.roll => () {
         final (a, b) = widget.online ? (0, 0) : MatchEngine.expectedDice(s);
@@ -632,7 +626,7 @@ extension _MatchActionPanel on _MatchViewState {
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.bottomCenter,
         fit: StackFit.passthrough,
-        children: [...previous, if (current != null) current],
+        children: [...previous, ?current],
       ),
       transitionBuilder: (child, animation) {
         final fade = FadeTransition(opacity: animation, child: child);
@@ -690,7 +684,6 @@ extension _MatchActionPanel on _MatchViewState {
         children: [undoButton, turnButton],
       );
     }
-    if (s.phase != MatchPhase.actions) return turnButton;
     return Row(
       children: [
         Expanded(child: undoButton),
@@ -699,12 +692,10 @@ extension _MatchActionPanel on _MatchViewState {
     );
   }
 
-  Widget _turnButton({bool compact = false}) => switch (true) {
-    _
-        when s.phase == MatchPhase.setupVillage ||
-            s.phase == MatchPhase.setupRoad ||
-            s.phase == MatchPhase.bandit =>
-      const SizedBox.shrink(),
+  Widget _turnButton({bool compact = false}) => switch (s.phase) {
+    MatchPhase.finished ||
+    MatchPhase.setupVillage ||
+    MatchPhase.setupRoad => const SizedBox.shrink(),
     _ => Tooltip(
       message: switch (true) {
         _ when s.phase == MatchPhase.roll => 'Roll',
@@ -723,59 +714,35 @@ extension _MatchActionPanel on _MatchViewState {
             textStyle: compact
                 ? Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13)
                 : null,
-            disabledBackgroundColor: gameColor(
-              context,
-              const Color(0xff425963),
-              light: const Color(0xffeee9df),
-            ),
-            disabledForegroundColor: gameColor(
-              context,
-              const Color(0xfff4eee2),
-              light: const Color(0xff405458),
-            ),
             backgroundColor: gameColor(context, const Color(0xffe5c183)),
             foregroundColor: gameColor(context, const Color(0xff28271e)),
           ),
-          onPressed: _turnActionCallback,
-          icon: Icon(switch (true) {
-            _ when s.phase == MatchPhase.roll => Icons.casino_outlined,
-            _ => switch (true) {
-              _ when s.phase == MatchPhase.invasion => Icons.shield_outlined,
-              _ =>
-                s.phase == MatchPhase.setupVillage ||
-                        s.phase == MatchPhase.setupRoad ||
-                        s.phase == MatchPhase.bandit
-                    ? Icons.format_list_numbered
-                    : Icons.check_circle_outline,
-            },
+          onPressed: () {
+            final action = _turnActionCallback;
+            if (action != null) {
+              action();
+            } else {
+              _blockedAction(_turnBlockReason ?? _phaseActionHint);
+            }
+          },
+          icon: Icon(switch (s.phase) {
+            MatchPhase.roll => Icons.casino_outlined,
+            MatchPhase.invasion => Icons.shield_outlined,
+            MatchPhase.actions => Icons.check_circle_outline,
+            _ => Icons.place_outlined,
           }),
           label: Text(
-            switch (true) {
-              _ when s.phase == MatchPhase.roll => 'Roll',
-              _ => switch (true) {
-                _ when s.phase == MatchPhase.invasion =>
-                  compact ? 'Resolve' : 'Resolve Invasion',
-                _ => switch (true) {
-                  _ when s.phase == MatchPhase.actions => 'Done',
-                  _ => switch (true) {
-                    _ when s.phase == MatchPhase.setupVillage =>
-                      compact ? 'Site' : 'Choose site',
-                    _ => switch (true) {
-                      _ when s.phase == MatchPhase.setupRoad =>
-                        compact ? 'Road' : 'Choose road',
-                      _ => switch (true) {
-                        _ when s.phase == MatchPhase.bandit =>
-                          compact ? 'Bandit' : 'Move Bandit',
-                        _ =>
-                          s.phase == MatchPhase.finished
-                              ? 'Done'
-                              : 'Choose on map',
-                      },
-                    },
-                  },
-                },
-              },
+            switch (s.phase) {
+              MatchPhase.roll => 'Roll',
+              MatchPhase.invasion => compact ? 'Resolve' : 'Resolve Invasion',
+              MatchPhase.actions => 'Done',
+              MatchPhase.setupVillage => compact ? 'Site' : 'Choose site',
+              MatchPhase.setupRoad => compact ? 'Road' : 'Choose road',
+              MatchPhase.bandit => compact ? 'Bandit' : 'Move Bandit',
+              MatchPhase.finished => 'Done',
             },
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'NotoSans',
               color: gameColor(context, const Color(0xff172b33)),

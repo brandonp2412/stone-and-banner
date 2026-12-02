@@ -30,13 +30,17 @@ void main() {
     await tester.tap(ore);
     await tester.pumpAndSettle();
     expect(selection, {Resource.wood: 1, Resource.ore: 1});
-    expect(tester.widget<ActionChip>(wood).onPressed, isNull);
+    await tester.tap(wood);
+    await tester.pump();
+    expect(selection, {Resource.wood: 1, Resource.ore: 1});
     await tester.tap(
       find.byKey(const ValueKey('transfer-DISCARD-remove-wood')),
     );
     await tester.pumpAndSettle();
     expect(selection, {Resource.ore: 1});
-    expect(tester.widget<ActionChip>(wood).onPressed, isNotNull);
+    await tester.tap(wood);
+    await tester.pump();
+    expect(selection, {Resource.wood: 1, Resource.ore: 1});
     expect(tester.takeException(), isNull);
   });
 }

@@ -1,5 +1,8 @@
 part of 'match_screen.dart';
 
+const _emoteControlWidth = 48.0;
+const _desktopRaidMargin = 3.0;
+
 extension _MatchPlayerControls on _MatchViewState {
   bool get _showingFinale =>
       !widget.archivedReplay &&
@@ -36,21 +39,20 @@ extension _MatchPlayerControls on _MatchViewState {
 
   Widget _fastForwardButton() => FilledButton.icon(
     key: const ValueKey('fast-forward-bots'),
-    onPressed: _skipBotDice || widget.fastForwardingBots
-        ? null
-        : () {
-            _updateView(() {
-              _skipBotDice = true;
-              _rollingDice = null;
-            });
-            widget.onFastForward?.call();
-            _scheduleIncomingTrade();
-          },
+    onPressed: () {
+      if (_skipBotDice || widget.fastForwardingBots) {
+        _blockedAction('Bots are already fast-forwarding.');
+        return;
+      }
+      _updateView(() {
+        _skipBotDice = true;
+        _rollingDice = null;
+      });
+      widget.onFastForward?.call();
+      _scheduleIncomingTrade();
+    },
     style: FilledButton.styleFrom(
       minimumSize: const Size(0, 42),
-      disabledForegroundColor: Theme.of(context).brightness == Brightness.light
-          ? Theme.of(context).colorScheme.onSurfaceVariant
-          : null,
       padding: const EdgeInsets.symmetric(horizontal: 10),
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13),
     ),
@@ -135,7 +137,43 @@ extension _MatchPlayerControls on _MatchViewState {
       ),
   ];
 
-  Widget _emoteButton({bool finale = false}) => Semantics(
+  void _sendEmote(String emoji) {
+    if (widget.online && widget.onEmote != null) {
+      widget.onEmote!(emoji);
+    } else {
+      _updateView(() {
+        _emote = emoji;
+        _emoteSerial++;
+      });
+    }
+  }
+
+  Widget _emoteControl(String emoji, VoidCallback activate) => Semantics(
+    identifier: 'emote-$emoji',
+    label: switch (emoji) {
+      '👉⌚' => 'Hurry up',
+      '😂' => 'Laughing with tears',
+      _ => emoji,
+    },
+    child: IconButton(
+      key: ValueKey('emote-$emoji'),
+      onPressed: activate,
+      icon: GameEmoteIcon(emoji, size: 24),
+    ),
+  );
+
+  Widget _emoteStrip() => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final emoji in gameEmotes)
+        SizedBox(
+          width: _emoteControlWidth,
+          child: _emoteControl(emoji, () => _sendEmote(emoji)),
+        ),
+    ],
+  );
+
+  Widget _emoteButton() => Semantics(
     identifier: 'match-react',
     label: 'React',
     child: PopupMenuButton<String>(
@@ -143,42 +181,25 @@ extension _MatchPlayerControls on _MatchViewState {
       tooltip: '',
       constraints: const BoxConstraints.tightFor(width: 112),
       menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      icon: finale
-          ? const Icon(Icons.sentiment_satisfied_alt, size: 24)
-          : const Text('🙂', style: TextStyle(fontSize: 22)),
-      onSelected: (emoji) {
-        if (widget.online && widget.onEmote != null) {
-          widget.onEmote!(emoji);
-        } else {
-          _updateView(() {
-            _emote = emoji;
-            _emoteSerial++;
-          });
-        }
-      },
-      itemBuilder: (context) {
+      icon: const GameEmoteIcon('😄', size: 22),
+      onSelected: _sendEmote,
+      itemBuilder: (_) {
         final emojis = gameEmotes.toList();
         return [
           for (var i = 0; i < emojis.length; i += 2)
             PopupMenuItem<String>(
+              enabled: false,
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                 children: [
                   for (final emoji in emojis.skip(i).take(2))
                     Expanded(
-                      child: Semantics(
-                        identifier: 'emote-$emoji',
-                        label: switch (emoji) {
-                          '👉⌚' => 'Hurry up',
-                          '😂' => 'Laughing with tears',
-                          _ => emoji,
-                        },
-                        child: IconButton(
-                          key: ValueKey('emote-$emoji'),
-                          onPressed: () => Navigator.of(context).pop(emoji),
-                          icon: GameEmoteIcon(emoji, size: 24),
-                        ),
+                      child: Builder(
+                        builder: (menuContext) => _emoteControl(emoji, () {
+                          if (ModalRoute.of(menuContext)?.isCurrent == true) {
+                            Navigator.of(menuContext).pop(emoji);
+                          }
+                        }),
                       ),
                     ),
                 ],
@@ -240,6 +261,7 @@ extension _MatchPlayerControls on _MatchViewState {
     double availableHeight, {
     required List<double>? desktopWidths,
     required bool raidInPlayerBar,
+    required double reactionWidth,
   }) => LayoutBuilder(
     builder: (context, bounds) {
       final winner = MatchEngine.winner(s);
@@ -330,14 +352,9 @@ extension _MatchPlayerControls on _MatchViewState {
                 },
                 child: InkWell(
                   key: ValueKey('player-tile-$i'),
-                  onTap: switch (true) {
-                    _ when i == viewerSeat => _openPlayerOptions,
-                    _ =>
-                      _canOpenTrade
-                          ? () =>
-                                _openTrade(_TradeKind.player, initialTarget: i)
-                          : null,
-                  },
+                  onTap: i == viewerSeat
+                      ? _openPlayerOptions
+                      : () => _openTrade(_TradeKind.player, initialTarget: i),
                   child: Container(
                     width: desktopWidths?[i] ?? width,
                     margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -503,17 +520,24 @@ extension _MatchPlayerControls on _MatchViewState {
         // the left-pinned HUD overlap the first player.
         final leadingGap = math.max(
           6.0,
-          (bounds.maxWidth - 8 - 42 - tilesWidth) / 2 - _raidHudMaxWidth,
+          (bounds.maxWidth - 8 - reactionWidth - tilesWidth) / 2 -
+              _raidHudMaxWidth -
+              2 * _desktopRaidMargin,
         );
         return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 3, 42, 3),
+          padding: EdgeInsets.fromLTRB(8, 3, reactionWidth, 3),
           child: Row(
             children: [
               SizedBox(
-                width: _raidHudMaxWidth,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _raidDefenseHud(mobileFullscreen: false),
+                width: _raidHudMaxWidth + 2 * _desktopRaidMargin,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: _desktopRaidMargin,
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: _raidDefenseHud(mobileFullscreen: false),
+                  ),
                 ),
               ),
               SizedBox(width: leadingGap),
@@ -524,7 +548,7 @@ extension _MatchPlayerControls on _MatchViewState {
       }
       return Container(
         height: twoRows ? twoRowHeight : height,
-        padding: EdgeInsets.fromLTRB(8, 3, portrait ? 0 : 42, 3),
+        padding: EdgeInsets.fromLTRB(8, 3, portrait ? 0 : reactionWidth, 3),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: twoRows
@@ -543,7 +567,8 @@ extension _MatchPlayerControls on _MatchViewState {
   );
 
   void _openPlayerOptions() {
-    if (isCompactLandscape(context)) {
+    if (isCompactLandscape(context) ||
+        MediaQuery.sizeOf(context).width >= 900) {
       showDialog<void>(
         context: context,
         builder: (dialogContext) => Dialog(
@@ -561,10 +586,14 @@ extension _MatchPlayerControls on _MatchViewState {
                   height: 40,
                   child: Row(
                     children: [
-                      IconButton(
-                        tooltip: 'Return to board',
-                        onPressed: () => Navigator.pop(dialogContext),
-                        icon: const Icon(Icons.arrow_back),
+                      Semantics(
+                        identifier: 'match-options-close',
+                        child: IconButton(
+                          key: const ValueKey('match-options-close'),
+                          tooltip: 'Return to board',
+                          onPressed: () => Navigator.pop(dialogContext),
+                          icon: const Icon(Icons.arrow_back),
+                        ),
                       ),
                       Text(
                         'Match options',
@@ -687,9 +716,7 @@ extension _MatchPlayerControls on _MatchViewState {
                     )
                   : Visibility(
                       visible:
-                          s.tactical == null &&
-                          !widget.observing &&
-                          s.phase != MatchPhase.finished,
+                          s.tactical == null && s.phase != MatchPhase.finished,
                       maintainSize: true,
                       maintainAnimation: true,
                       maintainState: true,

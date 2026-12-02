@@ -55,6 +55,8 @@ extension _AppLocalStorage on _StoneBannerAppState {
         }
       }
       var replay = prefs.getString(_StoneBannerAppState._savedMatchKey);
+      DateTime? restoredStartedAt;
+      DateTime? restoredFinishedAt;
       var restoredAiSeats = <int>{};
       var restoredDifficulty = BotDifficulty.hard;
       final session = prefs.getString(_StoneBannerAppState._savedSessionKey);
@@ -70,6 +72,14 @@ extension _AppLocalStorage on _StoneBannerAppState {
             replay = encoded;
             restoredDifficulty = BotDifficulty.parse(data['botDifficulty']);
             restoredAiSeats = ids.cast<int>().toSet();
+            final startedAt = data['startedAt'];
+            final finishedAt = data['finishedAt'];
+            restoredStartedAt = startedAt is String
+                ? DateTime.tryParse(startedAt)
+                : null;
+            restoredFinishedAt = finishedAt is String
+                ? DateTime.tryParse(finishedAt)
+                : null;
           }
         } on Object {
           // Legacy replay remains available if this metadata was damaged.
@@ -78,6 +88,8 @@ extension _AppLocalStorage on _StoneBannerAppState {
       if (mounted && match == null) {
         _updateView(() {
           savedReplay = replay;
+          _matchStartedAt = restoredStartedAt;
+          _matchFinishedAt = restoredFinishedAt;
           savedAiSeats = restoredAiSeats;
           savedBotDifficulty = restoredDifficulty;
         });
@@ -129,7 +141,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
     }
     // Fast-forward can commit several moves between display frames.
     // Checkpoint a burst once, then save immediately when control returns.
-    if (batch) {
+    if (batch && state.phase != MatchPhase.finished) {
       _fastForwardCheckpoint = state;
       _fastForwardSaveTimer ??= Timer(
         const Duration(milliseconds: 150),
@@ -144,6 +156,10 @@ extension _AppLocalStorage on _StoneBannerAppState {
   }
 
   void _writeSave(MatchState state) {
+    _matchFinishedAt = state.phase == MatchPhase.finished
+        ? _matchFinishedAt ?? DateTime.now().toUtc()
+        : null;
+    final duration = _elapsedMatchDuration();
     final debugEvents = _debugEventsToSave.toList();
     _debugEventsToSave.clear();
     final replay = MatchEngine.exportReplay(state);
@@ -154,6 +170,10 @@ extension _AppLocalStorage on _StoneBannerAppState {
     final archivedBotDifficulty = matchBotDifficulty;
     final session = jsonEncode({
       'version': 2,
+      if (_matchStartedAt case final startedAt?)
+        'startedAt': startedAt.toIso8601String(),
+      if (_matchFinishedAt case final finishedAt?)
+        'finishedAt': finishedAt.toIso8601String(),
       'replay': replay,
       'computerSeats': (aiSeats.toList()..sort()),
       'botDifficulty': matchBotDifficulty.name,
@@ -180,6 +200,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
             prefs,
             state,
             replay: replay,
+            duration: duration,
             computerSeats: archivedComputerSeats,
             botDifficulty: archivedComputerSeats.isEmpty
                 ? null
@@ -194,8 +215,18 @@ extension _AppLocalStorage on _StoneBannerAppState {
     });
   }
 
+  Duration? _elapsedMatchDuration() {
+    final startedAt = _matchStartedAt;
+    if (startedAt == null) return null;
+    final duration = (_matchFinishedAt ?? DateTime.now().toUtc()).difference(
+      startedAt,
+    );
+    return duration.isNegative ? null : duration;
+  }
+
   // Preserve replaced matches before their autosaves are overwritten.
   void _archiveReplacedMatch() {
+    final duration = _elapsedMatchDuration();
     final prior = match;
     final replay = savedReplay;
     final archivedComputerSeats = {...(prior == null ? savedAiSeats : aiSeats)};
@@ -210,6 +241,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
           await MatchArchive.save(
             prefs,
             prior,
+            duration: duration,
             computerSeats: archivedComputerSeats,
             botDifficulty: archivedComputerSeats.isEmpty
                 ? null
@@ -220,6 +252,7 @@ extension _AppLocalStorage on _StoneBannerAppState {
             prefs,
             MatchEngine.importReplay(replay),
             replay: replay,
+            duration: duration,
             computerSeats: archivedComputerSeats,
             botDifficulty: archivedComputerSeats.isEmpty
                 ? null

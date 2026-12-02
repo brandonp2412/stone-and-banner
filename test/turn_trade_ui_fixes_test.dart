@@ -232,6 +232,16 @@ void main() {
           ),
         ),
       );
+      final reactionImage = tester.element(
+        find.descendant(
+          of: find.byKey(const ValueKey('match-react')),
+          matching: find.byType(Image),
+        ),
+      );
+      await tester.runAsync(
+        () =>
+            precacheImage((reactionImage.widget as Image).image, reactionImage),
+      );
       await tester.pumpAndSettle();
       refresh(
         () => s = base.copyWith(

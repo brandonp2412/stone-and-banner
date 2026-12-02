@@ -415,39 +415,55 @@ class _ProductionPainter extends CustomPainter {
         final tokenRadius = radius * (.30 + .045 * pulse);
         final face = Rect.fromCircle(center: c, radius: tokenRadius);
         canvas.drawCircle(
-          c + Offset(0, tokenRadius * .12),
+          c + Offset(tokenRadius * .06, tokenRadius * .17),
           tokenRadius,
-          Paint()..color = const Color(0x801c170f),
-        );
-        canvas.drawCircle(
-          c,
-          tokenRadius,
-          Paint()..color = const Color(0xff695034),
-        );
-        canvas.drawCircle(
-          c,
-          tokenRadius * .92,
           Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
+            ..color = const Color(0x881c170f)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, tokenRadius * .12),
+        );
+        canvas.drawCircle(
+          c,
+          tokenRadius,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xffccae79), Color(0xff62482d)],
+            ).createShader(face),
+        );
+        canvas.drawCircle(
+          c,
+          tokenRadius * .89,
+          Paint()
+            ..shader = RadialGradient(
+              center: const Alignment(-.38, -.52),
+              radius: 1.1,
+              stops: const [0, .55, 1],
               colors: [
-                const Color(0xfffff8e7),
+                const Color(0xfffff9e9),
                 Color.lerp(
-                  const Color(0xffddc49c),
-                  const Color(0xffffe297),
+                  const Color(0xfff0dfb7),
+                  const Color(0xffffedb0),
+                  pulse,
+                )!,
+                Color.lerp(
+                  const Color(0xffccaa71),
+                  const Color(0xffecc267),
                   pulse,
                 )!,
               ],
             ).createShader(face),
         );
-        canvas.drawCircle(
-          c,
-          tokenRadius * .81,
+        canvas.drawArc(
+          Rect.fromCircle(center: c, radius: tokenRadius * .86),
+          math.pi * 1.02,
+          math.pi * .71,
+          false,
           Paint()
-            ..color = const Color(0x40795a34)
+            ..color = const Color(0xaafff4d8)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = tokenRadius * .045,
+            ..strokeCap = StrokeCap.round
+            ..strokeWidth = tokenRadius * .04,
         );
 
         final ink = number == 6 || number == 8

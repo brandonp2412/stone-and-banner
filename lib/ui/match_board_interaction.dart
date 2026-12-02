@@ -51,7 +51,11 @@ extension _MatchBoardInteraction on _MatchViewState {
         }
       }
     }
-    if (matches.isEmpty || !mounted) return;
+    if (!mounted) return;
+    if (matches.isEmpty) {
+      _blockedAction('Choose a highlighted target for this card.');
+      return;
+    }
     PlayStrategyCard? selected;
     if (matches.length == 1) {
       final option = matches.single;
@@ -188,7 +192,16 @@ extension _MatchBoardInteraction on _MatchViewState {
           ),
           FilledButton(
             key: ValueKey('road-choose-location'),
-            onPressed: available ? () => Navigator.pop(context, true) : null,
+            onPressed: () {
+              if (available) {
+                Navigator.pop(context, true);
+              } else {
+                _blockedAction(
+                  'No connected road sites are available for this build.',
+                  from: context,
+                );
+              }
+            },
             child: const Text('Choose location'),
           ),
         ],
@@ -210,8 +223,11 @@ extension _MatchBoardInteraction on _MatchViewState {
       }
       final anchor = geometry.vertex(s.topology.vertices[entry.key]);
       final bounds = _siteSpriteBounds(geometry, anchor, entry.value);
-      if (!bounds.inflate(math.max(10, geometry.radius * .18)).contains(point))
+      if (!bounds
+          .inflate(math.max(10, geometry.radius * .18))
+          .contains(point)) {
         continue;
+      }
       final d = (point - bounds.center).distance;
       if (d < distance) {
         distance = d;
@@ -226,8 +242,9 @@ extension _MatchBoardInteraction on _MatchViewState {
     var distance = double.infinity;
     for (final entry in s.sites.entries) {
       if (entry.value.owner != viewerSeat ||
-          entry.value.structure != Structure.village)
+          entry.value.structure != Structure.village) {
         continue;
+      }
       final anchor = geometry.vertex(s.topology.vertices[entry.key]);
       final bounds = _siteSpriteBounds(geometry, anchor, entry.value);
       final d = (point - anchor).distance;
@@ -320,9 +337,16 @@ extension _MatchBoardInteraction on _MatchViewState {
                 icon: Icons.location_city,
                 cost: MatchEngine.capitalCost,
                 primary: true,
-                onPressed: MatchEngine.legalUpgrade(s, vertex)
-                    ? () => Navigator.pop(context, UpgradeSite(vertex))
-                    : null,
+                onPressed: () {
+                  if (MatchEngine.legalUpgrade(s, vertex)) {
+                    Navigator.pop(context, UpgradeSite(vertex));
+                  } else {
+                    _blockedAction(
+                      'You need enough goods to upgrade this town.',
+                      from: context,
+                    );
+                  }
+                },
               ),
               const SizedBox(height: 8),
               _junctionBuildChoice(
@@ -331,9 +355,18 @@ extension _MatchBoardInteraction on _MatchViewState {
                 icon: Icons.shield_outlined,
                 cost: fortified ? const {} : MatchEngine.fortCost,
                 primary: false,
-                onPressed: MatchEngine.legalFort(s, vertex)
-                    ? () => Navigator.pop(context, FortifyTown(vertex))
-                    : null,
+                onPressed: () {
+                  if (MatchEngine.legalFort(s, vertex)) {
+                    Navigator.pop(context, FortifyTown(vertex));
+                  } else {
+                    _blockedAction(
+                      s.fortified.contains(vertex)
+                          ? 'This town is already fortified.'
+                          : 'You need enough goods to fortify this town.',
+                      from: context,
+                    );
+                  }
+                },
               ),
             ],
           ),
@@ -475,6 +508,11 @@ extension _MatchBoardInteraction on _MatchViewState {
   }
 
   Future<void> tapBoard(Offset tap, Size size) async {
+    final reason = _turnBlockReason;
+    if (reason != null && (move != _Move.inspect || _choosingCardTarget)) {
+      _blockedAction(reason);
+      return;
+    }
     if (s.pendingDiscards.isNotEmpty) return;
     if (_choosingCardTarget) {
       await _tapCardTarget(tap, size);
@@ -496,15 +534,19 @@ extension _MatchBoardInteraction on _MatchViewState {
       }
       if (best != null && distance <= math.max(30, g.radius * .5)) {
         send(move == _Move.village ? PlaceVillage(best) : UpgradeSite(best));
+      } else {
+        _blockedAction(
+          legal.isEmpty
+              ? 'No legal sites are available for this build.'
+              : 'Choose a highlighted site.',
+        );
       }
     } else if (move == _Move.road) {
       final best = _roadNear(tap, g, MatchEngine.legalEdges(s));
       if (best != null) {
-        if (s.phase == MatchPhase.setupRoad) {
-          send(PlaceRoad(best)); // Starting roads are free.
-        } else {
-          send(PlaceRoad(best));
-        }
+        send(PlaceRoad(best));
+      } else {
+        _blockedAction('Choose a connected road site you can afford.');
       }
     } else if ({
       _Move.fortify,
@@ -552,7 +594,14 @@ extension _MatchBoardInteraction on _MatchViewState {
           best = v;
         }
       }
-      if (best == null || distance > math.max(22, g.radius * .45)) return;
+      if (best == null || distance > math.max(22, g.radius * .45)) {
+        _blockedAction(
+          legal.isEmpty
+              ? 'No legal targets are available for this action.'
+              : 'Choose a highlighted target.',
+        );
+        return;
+      }
       switch (move) {
         case _Move.fortify:
           send(FortifyTown(best));
@@ -587,7 +636,10 @@ extension _MatchBoardInteraction on _MatchViewState {
           best = i;
         }
       }
-      if (best == -1 || distance >= g.radius) return;
+      if (best == -1 || distance >= g.radius) {
+        _blockedAction('Choose a tile to rob first.');
+        return;
+      }
       final victims = widget.online
           ? ((widget.onlineView?["victims"] as Map?)?["$best"] as List?)
                     ?.cast<int>() ??
@@ -676,12 +728,17 @@ extension _MatchBoardInteraction on _MatchViewState {
                 ),
                 FilledButton(
                   key: ValueKey('guard-confirm-upgrade'),
-                  onPressed: MatchEngine.legalPromote(s, vertex)
-                      ? () {
-                          Navigator.pop(dialogContext);
-                          send(PromoteGuard(vertex));
-                        }
-                      : null,
+                  onPressed: () {
+                    if (MatchEngine.legalPromote(s, vertex)) {
+                      Navigator.pop(dialogContext);
+                      send(PromoteGuard(vertex));
+                    } else {
+                      _blockedAction(
+                        'This guard cannot be promoted right now.',
+                        from: dialogContext,
+                      );
+                    }
+                  },
                   child: const Text('Upgrade Guard'),
                 ),
                 if (_canMoveGuard(vertex))
@@ -715,10 +772,12 @@ extension _MatchBoardInteraction on _MatchViewState {
           return;
         }
         final village = _ownedVillageAt(tap, g);
-        if (village != null && !MatchEngine.legalUpgrades(s).contains(village))
+        if (village != null &&
+            !MatchEngine.legalUpgrades(s).contains(village)) {
           return;
+        }
         for (final vertex in {
-          if (village != null) village,
+          ?village,
           ...MatchEngine.legalVertices(s),
           ...MatchEngine.legalUpgrades(s),
           for (var v = 0; v < s.topology.vertices.length; v++)
@@ -829,25 +888,17 @@ extension _MatchBoardInteraction on _MatchViewState {
     required IconData icon,
     required Map<Resource, int> cost,
     required bool primary,
-    required VoidCallback? onPressed,
+    required VoidCallback onPressed,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final enabled = onPressed != null;
-    final accent = enabled
-        ? scheme.primary
-        : scheme.onSurface.withValues(alpha: .38);
     final style = OutlinedButton.styleFrom(
       foregroundColor: scheme.onSurface,
-      backgroundColor: primary && enabled
+      backgroundColor: primary
           ? scheme.primary.withValues(alpha: .055)
           : Colors.transparent,
-      disabledForegroundColor: scheme.onSurface.withValues(alpha: .38),
       side: BorderSide(
-        color: switch (true) {
-          _ when !enabled => scheme.outline.withValues(alpha: .32),
-          _ => primary ? scheme.primary : scheme.outline.withValues(alpha: .7),
-        },
-        width: primary && enabled ? 1.4 : 1,
+        color: primary ? scheme.primary : scheme.outline.withValues(alpha: .7),
+        width: primary ? 1.4 : 1,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -855,7 +906,7 @@ extension _MatchBoardInteraction on _MatchViewState {
     );
     final content = Row(
       children: [
-        Icon(icon, size: 24, color: accent),
+        Icon(icon, size: 24, color: scheme.primary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -885,9 +936,7 @@ extension _MatchBoardInteraction on _MatchViewState {
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w400,
-                            color: enabled
-                                ? scheme.onSurfaceVariant
-                                : scheme.onSurface.withValues(alpha: .38),
+                            color: scheme.onSurfaceVariant,
                           ),
                           semanticsLabel:
                               '${entry.value} ${entry.key.displayName}',
@@ -900,7 +949,11 @@ extension _MatchBoardInteraction on _MatchViewState {
           ),
         ),
         const SizedBox(width: 8),
-        Icon(Icons.chevron_right, size: 20, color: primary ? accent : null),
+        Icon(
+          Icons.chevron_right,
+          size: 20,
+          color: primary ? scheme.primary : null,
+        ),
       ],
     );
     return OutlinedButton(

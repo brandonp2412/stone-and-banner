@@ -43,9 +43,7 @@ extension _MatchResourceTray on _MatchViewState {
         Tooltip(
           message: '${r.displayName}: ${inventoryOwner.stores[r] ?? 0}',
           child: GestureDetector(
-            onTap: s.phase == MatchPhase.actions && !widget.observing
-                ? () => _resourceTrade(r)
-                : null,
+            onTap: widget.archivedReplay ? null : () => _resourceTrade(r),
             child: ResourceRewardPulse(
               key: ValueKey('resource-tile-${r.name}'),
               deferAnimation: deferAnimation,

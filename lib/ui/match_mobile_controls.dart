@@ -103,56 +103,6 @@ extension _MatchMobileControls on _MatchViewState {
         ],
       );
     }
-    if (widget.observing) {
-      return Column(
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Positioned.fill(child: _map(mobileFullscreen: true)),
-                if (widget.online && (_waitingFeedback?.isNotEmpty ?? false))
-                  Positioned(
-                    right: 12,
-                    bottom: 16,
-                    child: IgnorePointer(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: gameColor(context, const Color(0xe014242b)),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          _waitingFeedback!,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: gameColor(context, const Color(0xffdce8e9)),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                Positioned(
-                  bottom: 8,
-                  left: 12,
-                  right: 12,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _mobileActionsButton(),
-                      if (_canFastForward) _fastForwardButton(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      );
-    }
-
     return Column(
       children: [
         Expanded(
@@ -160,16 +110,49 @@ extension _MatchMobileControls on _MatchViewState {
             builder: (context, bounds) => Stack(
               children: [
                 Positioned.fill(child: _map(mobileFullscreen: true)),
+                if (widget.observing && widget.online)
+                  if (_waitingFeedback case final String feedback
+                      when feedback.isNotEmpty)
+                    Positioned(
+                      right: 12,
+                      bottom: 60,
+                      child: IgnorePointer(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 7,
+                          ),
+                          decoration: BoxDecoration(
+                            color: gameColor(context, const Color(0xe014242b)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            feedback,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: gameColor(
+                                context,
+                                const Color(0xffdce8e9),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 Positioned(
                   left: 10,
                   right: 10,
                   bottom: 8,
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                    crossAxisAlignment: widget.observing && _canFastForward
+                        ? CrossAxisAlignment.center
+                        : CrossAxisAlignment.end,
                     children: [
                       _mobileActionsButton(),
-                      if (s.phase != MatchPhase.finished)
+                      if (widget.observing && _canFastForward)
+                        _fastForwardButton()
+                      else if (s.phase != MatchPhase.finished)
                         SizedBox(
                           width: math.min(130, bounds.maxWidth * .26),
                           child: _turnButtons(compact: true),

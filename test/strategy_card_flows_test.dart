@@ -82,30 +82,31 @@ void main() {
         };
         if (targetLabel != null) expect(find.text(targetLabel), findsOneWidget);
         final confirm = find.byKey(const ValueKey('card-play'));
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
         expect(accepted, isEmpty);
-        // Exchanges and raids first choose a resource or rival, then a target.
-        for (
-          var step = 0;
-          step < 2 && tester.widget<FilledButton>(confirm).onPressed == null;
-          step++
-        ) {
-          final choices = find.descendant(
-            of: find.byType(Dialog),
-            matching: find.byType(ListTile),
-          );
-          expect(choices, findsWidgets);
-          await Scrollable.ensureVisible(
-            tester.element(choices.first),
-            alignment: .1,
-            alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
-          );
+        final group = switch (card.power) {
+          CardPower.seizeGood => 'player-${option.target}',
+          CardPower.swap ||
+          CardPower.portSwap ||
+          CardPower.leverageSwap => 'give-${option.give!.name}',
+          _ => null,
+        };
+        if (group != null) {
+          final groupTile = find.byKey(ValueKey('card-group-$group'));
+          await tester.ensureVisible(groupTile);
+          await tester.tap(groupTile);
           await tester.pumpAndSettle();
-          tester.widget<ListTile>(choices.first).onTap!();
-          await tester.pumpAndSettle();
-          expect(tester.takeException(), isNull);
         }
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+        final target = find.byKey(
+          ValueKey(
+            'card-option-${option.vertex ?? '-'}-${option.tile ?? '-'}-'
+            '${option.target ?? '-'}-${option.give?.name ?? '-'}-${option.receive?.name ?? '-'}',
+          ),
+        );
+        await tester.ensureVisible(target);
+        await tester.tap(target);
+        await tester.pumpAndSettle();
         expect(confirm.hitTestable(), findsOneWidget);
         await tester.tap(confirm);
         await tester.pumpAndSettle();

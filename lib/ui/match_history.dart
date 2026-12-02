@@ -242,10 +242,22 @@ class _HistoryCard extends StatelessWidget {
   final DateTime? date;
   final VoidCallback onReview;
 
+  String _formatDuration(Duration duration) {
+    final hours = duration.inHours;
+    final minutes = duration.inMinutes.remainder(60);
+    final seconds = duration.inSeconds.remainder(60);
+    return [
+      if (hours > 0) '${hours}h',
+      if (hours > 0 || minutes > 0) '${minutes}m',
+      '${seconds}s',
+    ].join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final duration = entry.duration;
     final time = date == null
         ? ''
         : MaterialLocalizations.of(context).formatTimeOfDay(
@@ -326,7 +338,11 @@ class _HistoryCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Round ${entry.round} · ${entry.eventCount} ${entry.eventCount == 1 ? 'action' : 'actions'}',
+                        [
+                          'Round ${entry.round}',
+                          '${entry.eventCount} ${entry.eventCount == 1 ? 'action' : 'actions'}',
+                          if (duration != null) _formatDuration(duration),
+                        ].join(' · '),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
