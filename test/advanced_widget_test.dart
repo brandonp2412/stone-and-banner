@@ -31,7 +31,9 @@ MatchState readyBoard() {
 }
 
 void main() {
-  testWidgets('build stays tappable before rolling', (tester) async {
+  testWidgets('build stays visible and disabled before rolling', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -52,13 +54,13 @@ void main() {
     expect(find.text('Road'), findsOneWidget);
     await show(ready.copyWith(phase: MatchPhase.roll));
     expect(find.text('Road'), findsOneWidget);
-    final road = find.byKey(const ValueKey('build-road'));
-    await tester.tap(road);
-    await tester.pump();
-    expect(find.text('Roll the dice first.'), findsNothing);
-    await tester.tap(road);
-    await tester.pump();
-    expect(find.text('Roll the dice first.'), findsOneWidget);
+    final road = tester.widget<OutlinedButton>(
+      find.ancestor(
+        of: find.text('Road'),
+        matching: find.byType(OutlinedButton),
+      ),
+    );
+    expect(road.onPressed, isNull);
     expect(find.text('Your turn begins'), findsNothing);
     expect(
       find.textContaining('Production goes to every eligible'),

@@ -15,11 +15,12 @@ class TradePicker extends StatelessWidget {
     required this.wants,
     required this.onChange,
     this.bank = false,
+    this.bankStock = const {},
     this.rates = const {},
     this.receipts = const {},
   });
 
-  final Map<Resource, int> holdings, gives, wants, rates, receipts;
+  final Map<Resource, int> holdings, gives, wants, bankStock, rates, receipts;
   final bool bank;
   final void Function(Resource good, bool giving, int delta) onChange;
 
@@ -34,6 +35,14 @@ class TradePicker extends StatelessWidget {
         _ when bank => (giving ? rates[good] : receipts[good]) ?? 1,
         _ => 1,
       };
+      final cap = switch (true) {
+        _ when giving => holdings[good] ?? 0,
+        _ => bank ? bankStock[good] ?? 0 : 99,
+      };
+      final opposite = (giving ? wants : gives)[good] ?? 0;
+      final enabled = bank
+          ? cap >= step && opposite == 0
+          : count < cap && opposite == 0;
       final color = giving ? gold : mint;
       final label = giving ? 'Give' : 'Get';
       return Container(
@@ -75,13 +84,14 @@ class TradePicker extends StatelessWidget {
               child: Semantics(
                 label: '$label ${good.displayName}, $count selected',
                 button: true,
+                enabled: enabled,
                 identifier: 'trade-${giving ? 'give' : 'get'}-${good.name}',
                 child: InkWell(
                   key: ValueKey(
                     'trade-${giving ? 'give' : 'get'}-${good.name}',
                   ),
                   borderRadius: BorderRadius.circular(10),
-                  onTap: () => onChange(good, giving, 1),
+                  onTap: enabled ? () => onChange(good, giving, 1) : null,
                   child: Center(
                     child: Text(
                       switch (true) {
@@ -89,7 +99,13 @@ class TradePicker extends StatelessWidget {
                         _ => bank ? '$step' : '+',
                       },
                       style: TextStyle(
-                        color: color,
+                        color: enabled || count > 0
+                            ? color
+                            : gameColor(
+                                context,
+                                const Color(0xff63737a),
+                                light: const Color(0xff405458),
+                              ),
                         fontWeight: FontWeight.w800,
                         fontSize: 16,
                       ),

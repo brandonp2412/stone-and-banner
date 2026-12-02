@@ -212,10 +212,12 @@ void main() {
         await tester.pump();
       }
     }
-    await tester.tap(find.byKey(const ValueKey('trade-submit')));
-    await tester.pump();
-    expect(updated.offers, isEmpty);
-    expect(find.byKey(const ValueKey('trade-submit')), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Send offer'))
+          .onPressed,
+      isNull,
+    );
     await tester.tap(find.byKey(const ValueKey('trade-give-wood')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('trade-get-wool')));

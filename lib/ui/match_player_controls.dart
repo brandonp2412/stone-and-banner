@@ -39,18 +39,16 @@ extension _MatchPlayerControls on _MatchViewState {
 
   Widget _fastForwardButton() => FilledButton.icon(
     key: const ValueKey('fast-forward-bots'),
-    onPressed: () {
-      if (_skipBotDice || widget.fastForwardingBots) {
-        _blockedAction('Bots are already fast-forwarding.');
-        return;
-      }
-      _updateView(() {
-        _skipBotDice = true;
-        _rollingDice = null;
-      });
-      widget.onFastForward?.call();
-      _scheduleIncomingTrade();
-    },
+    onPressed: _skipBotDice || widget.fastForwardingBots
+        ? null
+        : () {
+            _updateView(() {
+              _skipBotDice = true;
+              _rollingDice = null;
+            });
+            widget.onFastForward?.call();
+            _scheduleIncomingTrade();
+          },
     style: FilledButton.styleFrom(
       minimumSize: const Size(0, 42),
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -160,6 +158,11 @@ extension _MatchPlayerControls on _MatchViewState {
       onPressed: activate,
       icon: GameEmoteIcon(emoji, size: 24),
     ),
+  );
+
+  Widget _emoteAnchorTarget(double width) => CompositedTransformTarget(
+    link: _emoteAnchor,
+    child: SizedBox(width: width, height: _emoteControlWidth),
   );
 
   Widget _emoteStrip() => Row(
@@ -352,9 +355,16 @@ extension _MatchPlayerControls on _MatchViewState {
                 },
                 child: InkWell(
                   key: ValueKey('player-tile-$i'),
-                  onTap: i == viewerSeat
-                      ? _openPlayerOptions
-                      : () => _openTrade(_TradeKind.player, initialTarget: i),
+                  onTap: switch (true) {
+                    _ when i == viewerSeat => _openPlayerOptions,
+                    _
+                        when _canOpenTrade &&
+                            !s.offers.any(
+                              (offer) => offer.proposer == viewerSeat,
+                            ) =>
+                      () => _openTrade(_TradeKind.player, initialTarget: i),
+                    _ => null,
+                  },
                   child: Container(
                     width: desktopWidths?[i] ?? width,
                     margin: const EdgeInsets.symmetric(horizontal: 3),

@@ -8,7 +8,7 @@ import 'landscape_tabletop_test.dart' show tableWithSupplies;
 void main() {
   for (final mobile in [false, true]) {
     testWidgets(
-      'waiting lets players browse actions on ${mobile ? "mobile" : "desktop"}',
+      'waiting keeps disabled actions on ${mobile ? "mobile" : "desktop"}',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = mobile
@@ -37,14 +37,10 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Player trade'), findsOneWidget);
         final offerButton = find.byKey(const ValueKey('create-player-offer'));
+        expect(tester.widget<FilledButton>(offerButton).onPressed, isNull);
         await tester.tap(offerButton);
         await tester.pumpAndSettle();
-        final submit = find.byKey(const ValueKey('trade-submit'));
-        await tester.ensureVisible(submit);
-        await tester.tap(submit);
-        expect(events, isEmpty);
-        tester.state<NavigatorState>(find.byType(Navigator)).pop();
-        await tester.pumpAndSettle();
+        expect(find.byType(Dialog), findsNothing);
         expect(events, isEmpty);
         await tester.pumpWidget(view(false));
         await tester.pumpAndSettle();

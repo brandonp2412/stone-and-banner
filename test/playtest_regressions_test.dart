@@ -54,7 +54,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('affordable village without a legal site can be selected', (
+  testWidgets('affordable village without a legal site is disabled', (
     tester,
   ) async {
     final state = tableWithSupplies().copyWith(roads: <int, int>{});
@@ -62,11 +62,15 @@ void main() {
     await display(tester, const Size(844, 390), state);
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
-    final village = find.byKey(const ValueKey('build-village'));
-    await tester.ensureVisible(village);
-    await tester.tap(village);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
+    expect(find.byTooltip('Extend a road first'), findsNothing);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Village'),
+          )
+          .onPressed,
+      isNull,
+    );
     expect(tester.takeException(), isNull);
   });
 

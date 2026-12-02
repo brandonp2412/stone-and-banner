@@ -39,7 +39,6 @@ import 'focus_hint.dart';
 import 'gameplay_hint.dart';
 import 'match_activity.dart';
 import 'emote_icon.dart';
-import 'game_notice.dart';
 import 'match_end_modal.dart';
 import 'board_event_effects.dart';
 import 'dice_roll.dart';
@@ -140,6 +139,7 @@ class MatchView extends StatefulWidget {
 class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   void _updateView(VoidCallback update) => setState(update);
 
+  final _emoteAnchor = LayerLink();
   final _resourceAnchors = {for (final r in Resource.values) r: LayerLink()};
   _Move choice = _Move.inspect;
   final _realmPreviewTiers = <(int, StrategyDeck), int>{};
@@ -615,8 +615,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                         const SizedBox(height: 12),
                         Text('$total / $required selected'),
                         ResourceTransfer(
-                          onBlocked: (message) =>
-                              _blockedAction(message, from: dialogContext),
                           title: 'DISCARD',
                           selected: selected,
                           holdings: hand,
@@ -648,16 +646,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   ),
                   FilledButton(
                     key: const ValueKey('discard-confirm'),
-                    onPressed: () {
-                      if (total == required) {
-                        Navigator.pop(dialogContext, selected);
-                      } else {
-                        _blockedAction(
-                          'Choose exactly $required resources to discard.',
-                          from: dialogContext,
-                        );
-                      }
-                    },
+                    onPressed: total == required
+                        ? () => Navigator.pop(dialogContext, selected)
+                        : null,
                     child: Text('Discard $required resources'),
                   ),
                 ],
@@ -679,11 +670,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     });
   }
 
-  final _blockedNotice = BlockedActionNotice();
-
-  void _blockedAction(String message, {BuildContext? from}) =>
-      _blockedNotice.showOnRepeat(from ?? context, message);
-
   String? get _turnBlockReason => switch (true) {
     _ when s.phase == MatchPhase.finished => 'This match has ended.',
     _ when widget.multiplayerPaused => 'The match is paused.',
@@ -699,16 +685,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     _ => null,
   };
 
-  String get _phaseActionHint => switch (s.phase) {
-    MatchPhase.bandit => 'Choose a tile to rob first.',
-    MatchPhase.roll => 'Roll the dice first.',
-    MatchPhase.setupVillage => 'Choose a site on the map first.',
-    MatchPhase.setupRoad => 'Choose a road on the map first.',
-    MatchPhase.invasion => 'Resolve the invasion first.',
-    MatchPhase.finished => 'This match has ended.',
-    MatchPhase.actions => 'Choose a valid target on the map.',
-  };
-
   void send(MatchEvent event) {
     final isTradeResponse =
         event is RespondTrade ||
@@ -716,10 +692,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if ((s.pendingDiscards.isNotEmpty && event is! DiscardResources) ||
         (widget.observing && !(widget.tradeReplyAllowed && isTradeResponse)) ||
         (widget.online && s.actingSeat != viewerSeat && !isTradeResponse)) {
-      _blockedAction(_turnBlockReason ?? "It's not your turn.");
       return;
     }
-    _blockedNotice.clear();
     widget.onEvent(event);
     _cancelActionSelection();
   }
@@ -796,7 +770,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    _blockedNotice.clear();
     _destructionMotion.dispose();
     if (s.phase != MatchPhase.finished) P2pTransport.trackActiveMatch(false);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleMainActionKey);
@@ -1290,6 +1263,19 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     final phase = s.phase;
     final gameplayHint = _activeGameplayHint;
     final mobile = MediaQuery.sizeOf(context).width < 900;
+    final portraitEmote =
+        mobile &&
+        MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width &&
+        MediaQuery.sizeOf(context).width < 600;
+    final emoteOnMap =
+        portraitEmote &&
+        _mobilePage == null &&
+        (s.tactical == null || widget.observing || _reviewingFinishedMatch);
+    final showEmote =
+        !widget.archivedReplay &&
+        (_showingFinale ||
+            !mobile ||
+            (_mobilePage == null && (!portraitEmote || emoteOnMap)));
     final desktopWidths = mobile ? null : _desktopPlayerWidths(context);
     final playerWidth =
         desktopWidths?.fold<double>(0, (sum, width) => sum + width + 6) ?? 0;
@@ -1326,10 +1312,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                               raidInPlayerBar: raidInPlayerBar,
                               reactionWidth: reactionWidth,
                             ),
-                            if (!mobile &&
-                                !_showingFinale &&
-                                !widget.archivedReplay)
-                              inlineEmotes ? _emoteStrip() : _emoteButton(),
+                            if (!mobile && showEmote)
+                              _emoteAnchorTarget(reactionWidth),
                           ],
                         ),
                       Expanded(
@@ -1552,18 +1536,12 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   label: Text('Discard · ${_discardSecondsLeft}s'),
                 ),
               ),
-            if (!_showingFinale &&
-                !widget.archivedReplay &&
-                mobile &&
-                _mobilePage == null &&
-                !(MediaQuery.sizeOf(context).height >
-                        MediaQuery.sizeOf(context).width &&
-                    MediaQuery.sizeOf(context).width < 600))
+            if (showEmote && mobile && !emoteOnMap)
               Positioned(
                 // The React control must never cover the mobile tabs.
                 top: MediaQuery.paddingOf(context).top + 2,
                 right: 1,
-                child: _emoteButton(),
+                child: _emoteAnchorTarget(reactionWidth),
               ),
             if (_choosingCardTarget)
               Positioned(
@@ -1606,11 +1584,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   fit: StackFit.expand,
                   children: [
                     _finishOverlay(),
-                    Positioned(
-                      top: MediaQuery.paddingOf(context).top + 8,
-                      right: MediaQuery.paddingOf(context).right + 8,
-                      child: inlineEmotes ? _emoteStrip() : _emoteButton(),
-                    ),
                     Positioned.fill(
                       child: MatchActivity(
                         emotesOnly: true,
@@ -1624,6 +1597,17 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                       ),
                     ),
                   ],
+                ),
+              ),
+            if (showEmote && (gameplayHint == null || _showingFinale))
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: CompositedTransformFollower(
+                    link: _emoteAnchor,
+                    showWhenUnlinked: false,
+                    child: inlineEmotes ? _emoteStrip() : _emoteButton(),
+                  ),
                 ),
               ),
           ],
@@ -1674,7 +1658,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   String _upgradeCostLabel() {
     final rebuilding = s.sites.entries.any(
       (entry) =>
-          entry.value.owner == s.active &&
+          entry.value.owner == viewerSeat &&
           entry.value.structure == Structure.village &&
           s.reaverScars.contains(entry.key),
     );

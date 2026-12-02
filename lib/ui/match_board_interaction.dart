@@ -53,7 +53,6 @@ extension _MatchBoardInteraction on _MatchViewState {
     }
     if (!mounted) return;
     if (matches.isEmpty) {
-      _blockedAction('Choose a highlighted target for this card.');
       return;
     }
     PlayStrategyCard? selected;
@@ -192,16 +191,7 @@ extension _MatchBoardInteraction on _MatchViewState {
           ),
           FilledButton(
             key: ValueKey('road-choose-location'),
-            onPressed: () {
-              if (available) {
-                Navigator.pop(context, true);
-              } else {
-                _blockedAction(
-                  'No connected road sites are available for this build.',
-                  from: context,
-                );
-              }
-            },
+            onPressed: available ? () => Navigator.pop(context, true) : null,
             child: const Text('Choose location'),
           ),
         ],
@@ -337,16 +327,11 @@ extension _MatchBoardInteraction on _MatchViewState {
                 icon: Icons.location_city,
                 cost: MatchEngine.capitalCost,
                 primary: true,
-                onPressed: () {
-                  if (MatchEngine.legalUpgrade(s, vertex)) {
-                    Navigator.pop(context, UpgradeSite(vertex));
-                  } else {
-                    _blockedAction(
-                      'You need enough goods to upgrade this town.',
-                      from: context,
-                    );
-                  }
-                },
+                onPressed:
+                    MatchEngine.legalUpgrade(s, vertex) &&
+                        _turnBlockReason == null
+                    ? () => Navigator.pop(context, UpgradeSite(vertex))
+                    : null,
               ),
               const SizedBox(height: 8),
               _junctionBuildChoice(
@@ -355,18 +340,10 @@ extension _MatchBoardInteraction on _MatchViewState {
                 icon: Icons.shield_outlined,
                 cost: fortified ? const {} : MatchEngine.fortCost,
                 primary: false,
-                onPressed: () {
-                  if (MatchEngine.legalFort(s, vertex)) {
-                    Navigator.pop(context, FortifyTown(vertex));
-                  } else {
-                    _blockedAction(
-                      s.fortified.contains(vertex)
-                          ? 'This town is already fortified.'
-                          : 'You need enough goods to fortify this town.',
-                      from: context,
-                    );
-                  }
-                },
+                onPressed:
+                    MatchEngine.legalFort(s, vertex) && _turnBlockReason == null
+                    ? () => Navigator.pop(context, FortifyTown(vertex))
+                    : null,
               ),
             ],
           ),
@@ -510,7 +487,6 @@ extension _MatchBoardInteraction on _MatchViewState {
   Future<void> tapBoard(Offset tap, Size size) async {
     final reason = _turnBlockReason;
     if (reason != null && (move != _Move.inspect || _choosingCardTarget)) {
-      _blockedAction(reason);
       return;
     }
     if (s.pendingDiscards.isNotEmpty) return;
@@ -534,19 +510,11 @@ extension _MatchBoardInteraction on _MatchViewState {
       }
       if (best != null && distance <= math.max(30, g.radius * .5)) {
         send(move == _Move.village ? PlaceVillage(best) : UpgradeSite(best));
-      } else {
-        _blockedAction(
-          legal.isEmpty
-              ? 'No legal sites are available for this build.'
-              : 'Choose a highlighted site.',
-        );
       }
     } else if (move == _Move.road) {
       final best = _roadNear(tap, g, MatchEngine.legalEdges(s));
       if (best != null) {
         send(PlaceRoad(best));
-      } else {
-        _blockedAction('Choose a connected road site you can afford.');
       }
     } else if ({
       _Move.fortify,
@@ -595,11 +563,6 @@ extension _MatchBoardInteraction on _MatchViewState {
         }
       }
       if (best == null || distance > math.max(22, g.radius * .45)) {
-        _blockedAction(
-          legal.isEmpty
-              ? 'No legal targets are available for this action.'
-              : 'Choose a highlighted target.',
-        );
         return;
       }
       switch (move) {
@@ -637,7 +600,6 @@ extension _MatchBoardInteraction on _MatchViewState {
         }
       }
       if (best == -1 || distance >= g.radius) {
-        _blockedAction('Choose a tile to rob first.');
         return;
       }
       final victims = widget.online
@@ -728,17 +690,14 @@ extension _MatchBoardInteraction on _MatchViewState {
                 ),
                 FilledButton(
                   key: ValueKey('guard-confirm-upgrade'),
-                  onPressed: () {
-                    if (MatchEngine.legalPromote(s, vertex)) {
-                      Navigator.pop(dialogContext);
-                      send(PromoteGuard(vertex));
-                    } else {
-                      _blockedAction(
-                        'This guard cannot be promoted right now.',
-                        from: dialogContext,
-                      );
-                    }
-                  },
+                  onPressed:
+                      MatchEngine.legalPromote(s, vertex) &&
+                          _turnBlockReason == null
+                      ? () {
+                          Navigator.pop(dialogContext);
+                          send(PromoteGuard(vertex));
+                        }
+                      : null,
                   child: const Text('Upgrade Guard'),
                 ),
                 if (_canMoveGuard(vertex))
@@ -888,16 +847,18 @@ extension _MatchBoardInteraction on _MatchViewState {
     required IconData icon,
     required Map<Resource, int> cost,
     required bool primary,
-    required VoidCallback onPressed,
+    required VoidCallback? onPressed,
   }) {
     final scheme = Theme.of(context).colorScheme;
     final style = OutlinedButton.styleFrom(
       foregroundColor: scheme.onSurface,
-      backgroundColor: primary
+      backgroundColor: primary && onPressed != null
           ? scheme.primary.withValues(alpha: .055)
           : Colors.transparent,
       side: BorderSide(
-        color: primary ? scheme.primary : scheme.outline.withValues(alpha: .7),
+        color: primary && onPressed != null
+            ? scheme.primary
+            : scheme.outline.withValues(alpha: .7),
         width: primary ? 1.4 : 1,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -960,7 +921,7 @@ extension _MatchBoardInteraction on _MatchViewState {
       key: key,
       onPressed: onPressed,
       style: style,
-      child: content,
+      child: Opacity(opacity: onPressed == null ? .55 : 1, child: content),
     );
   }
 

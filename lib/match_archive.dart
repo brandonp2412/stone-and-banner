@@ -61,8 +61,9 @@ class ArchivedMatch {
     json['finished'] as bool,
     json['winner'] as String?,
     duration: switch (json['durationMs']) {
-      final int milliseconds when milliseconds >= 0 =>
-        Duration(milliseconds: milliseconds),
+      final int milliseconds when milliseconds >= 0 => Duration(
+        milliseconds: milliseconds,
+      ),
       _ => null,
     },
     computerSeats: (json['computerSeats'] as List?)?.cast<int>().toSet(),

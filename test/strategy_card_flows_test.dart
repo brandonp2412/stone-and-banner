@@ -82,8 +82,7 @@ void main() {
         };
         if (targetLabel != null) expect(find.text(targetLabel), findsOneWidget);
         final confirm = find.byKey(const ValueKey('card-play'));
-        await tester.tap(confirm);
-        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
         expect(accepted, isEmpty);
         final group = switch (card.power) {
           CardPower.seizeGood => 'player-${option.target}',
@@ -107,7 +106,7 @@ void main() {
         await tester.ensureVisible(target);
         await tester.tap(target);
         await tester.pumpAndSettle();
-        expect(confirm.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
         await tester.tap(confirm);
         await tester.pumpAndSettle();
         expect(accepted.single, isA<PlayStrategyCard>());

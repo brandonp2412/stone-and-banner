@@ -1,0 +1,3 @@
+- Restored disabled controls for unavailable building, resource discards, trades, card plays and turn actions.
+- Keep the Build tab layout stable during setup and keep Guard upgrades visible.
+- Keep emote controls in the same position when viewing match results.

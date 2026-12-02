@@ -126,6 +126,84 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  for (final size in [
+    const Size(393, 852),
+    const Size(393, 650),
+    const Size(844, 390),
+    const Size(960, 900),
+    const Size(1920, 900),
+  ]) {
+    testWidgets('emote anchor stays fixed through results at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final state = tableWithSupplies();
+      final sent = <String>[];
+      Widget match(MatchState state) => RepaintBoundary(
+        key: const ValueKey('capture'),
+        child: app(
+          MatchView(
+            state: state,
+            online: true,
+            viewingSeat: 0,
+            onEvent: (_) {},
+            onEmote: sent.add,
+          ),
+        ),
+      );
+      await tester.runAsync(loadTabletopArt);
+      await tester.pumpWidget(match(state));
+      await tester.pump(const Duration(milliseconds: 1200));
+      final react = find.byKey(
+        ValueKey(size.width == 1920 ? 'emote-👋' : 'match-react'),
+      );
+      expect(react.hitTestable(), findsOneWidget);
+      final initial = tester.getRect(react);
+      if (Platform.environment['STONE_CAPTURE'] == '1') {
+        await capture(
+          tester,
+          '/tmp/stone-anchor-${size.width.toInt()}-${size.height.toInt()}-board.png',
+        );
+      }
+      await tester.pumpWidget(
+        match(state.copyWith(phase: MatchPhase.finished)),
+      );
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(find.byType(MatchEndModal), findsOneWidget);
+      expect(react.hitTestable(), findsOneWidget);
+      expect(tester.getRect(react), initial);
+      if (Platform.environment['STONE_CAPTURE'] == '1') {
+        await capture(
+          tester,
+          '/tmp/stone-anchor-${size.width.toInt()}-${size.height.toInt()}-results.png',
+        );
+      }
+      await tester.tap(react);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      if (size.width != 1920) {
+        final wave = find.byKey(const ValueKey('emote-👋'));
+        await tester.ensureVisible(wave);
+        await tester.tap(wave);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+      expect(sent, ['👋']);
+      await tester.tap(find.byKey(const ValueKey('match-finale-review')));
+      await tester.pumpAndSettle();
+      expect(react.hitTestable(), findsOneWidget);
+      expect(tester.getRect(react), initial);
+      await tester.tap(find.byKey(const ValueKey('reopen-match-finale')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1200));
+      expect(tester.getRect(react), initial);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
   testWidgets('reactions appear above the results screen', (tester) async {
     tester.view.physicalSize = const Size(393, 852);
     tester.view.devicePixelRatio = 1;

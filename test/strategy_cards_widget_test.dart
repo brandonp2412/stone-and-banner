@@ -65,13 +65,21 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('hand-card-forecast-0')));
         await tester.pumpAndSettle();
         expect(find.text('No legal play right now.'), findsNothing);
-        await tester.tap(find.byKey(const ValueKey('card-play')));
-        await tester.tap(find.byKey(const ValueKey('card-discard')));
-        await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('card-play')), findsOneWidget);
         expect(
-          find.byKey(const ValueKey('card-confirm-discard')),
-          findsNothing,
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Play selected card'),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(
+          tester
+              .widget<TextButton>(
+                find.widgetWithText(TextButton, 'Discard this card'),
+              )
+              .onPressed,
+          isNull,
         );
         expect(events, isEmpty);
         expect(tester.takeException(), isNull);
@@ -200,9 +208,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No legal play right now.'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('card-play')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('card-play')), findsOneWidget);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, 'Play selected card'),
+          )
+          .onPressed,
+      isNull,
+    );
     await tester.tap(find.byKey(const ValueKey('card-discard')));
     await tester.pumpAndSettle();
     expect(find.text('Discard this card?'), findsOneWidget);

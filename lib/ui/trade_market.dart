@@ -19,7 +19,6 @@ class TradeMarket extends StatelessWidget {
     required this.onEvent,
     required this.viewerSeat,
     this.allowOffers = true,
-    this.onBlocked,
     this.allowCounters = true,
     this.privateOpponentHands = false,
     this.computerSeats = const <int>{},
@@ -29,7 +28,6 @@ class TradeMarket extends StatelessWidget {
 
   final MatchState state;
   final bool allowOffers;
-  final void Function(BuildContext, String)? onBlocked;
   final bool allowCounters;
 
   /// Rivals are redacted in online views; only the host may check their stock.
@@ -55,6 +53,7 @@ class TradeMarket extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCurrentPlayerTurn =
         state.tactical == null &&
+        state.pendingDiscards.isEmpty &&
         state.phase == MatchPhase.actions &&
         state.active == viewerSeat;
     final ownTurn = allowOffers && isCurrentPlayerTurn;
@@ -96,7 +95,7 @@ class TradeMarket extends StatelessWidget {
                   identifier: 'create-player-offer',
                   child: FilledButton(
                     key: const ValueKey('create-player-offer'),
-                    onPressed: onOffer,
+                    onPressed: ownTurn && !hasOutgoing ? onOffer : null,
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(44),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -120,7 +119,7 @@ class TradeMarket extends StatelessWidget {
                   identifier: 'create-bank-trade',
                   child: OutlinedButton(
                     key: ValueKey('create-bank-trade'),
-                    onPressed: onBank,
+                    onPressed: ownTurn ? onBank : null,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(44),
                       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -402,50 +401,25 @@ class TradeMarket extends StatelessWidget {
                 children: [
                   OutlinedButton(
                     key: ValueKey('decline-offer-${offer.id}'),
-                    onPressed: () {
-                      if (enabled) {
-                        onEvent(
-                          RespondTrade(viewerSeat, false, offerId: offer.id),
-                        );
-                      } else {
-                        onBlocked?.call(
-                          context,
-                          'This offer is no longer available.',
-                        );
-                      }
-                    },
+                    onPressed: enabled
+                        ? () => onEvent(
+                            RespondTrade(viewerSeat, false, offerId: offer.id),
+                          )
+                        : null,
                     child: Text('Decline'),
                   ),
                   OutlinedButton(
                     key: ValueKey('counter-offer-${offer.id}'),
-                    onPressed: () {
-                      if (counterAvailable) {
-                        onCounter(offer);
-                      } else {
-                        onBlocked?.call(
-                          context,
-                          'You cannot counter this offer right now.',
-                        );
-                      }
-                    },
+                    onPressed: counterAvailable ? () => onCounter(offer) : null,
                     child: Text('Counter'),
                   ),
                   FilledButton(
                     key: ValueKey('accept-offer-${offer.id}'),
-                    onPressed: () {
-                      if (canAccept) {
-                        onEvent(
-                          RespondTrade(viewerSeat, true, offerId: offer.id),
-                        );
-                      } else {
-                        onBlocked?.call(
-                          context,
-                          enabled
-                              ? 'There are not enough goods to complete this trade.'
-                              : 'This offer is no longer available.',
-                        );
-                      }
-                    },
+                    onPressed: canAccept
+                        ? () => onEvent(
+                            RespondTrade(viewerSeat, true, offerId: offer.id),
+                          )
+                        : null,
                     child: Text('Accept'),
                   ),
                 ],
@@ -462,16 +436,9 @@ class TradeMarket extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
                   key: ValueKey('withdraw-offer-${offer.id}'),
-                  onPressed: () {
-                    if (enabled) {
-                      onEvent(WithdrawTrade(offer.id));
-                    } else {
-                      onBlocked?.call(
-                        context,
-                        'You cannot withdraw this offer right now.',
-                      );
-                    }
-                  },
+                  onPressed: enabled
+                      ? () => onEvent(WithdrawTrade(offer.id))
+                      : null,
                   icon: const Icon(Icons.undo, size: 17),
                   label: Text('Withdraw'),
                 ),

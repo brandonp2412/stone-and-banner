@@ -15,7 +15,6 @@ class ResourceTransfer extends StatelessWidget {
     required this.onChanged,
     this.holdings,
     this.limit,
-    this.onBlocked,
     this.accent = const Color(0xffe5c183),
   });
 
@@ -25,7 +24,6 @@ class ResourceTransfer extends StatelessWidget {
   final int? limit;
   final Color accent;
   final ValueChanged<Map<Resource, int>> onChanged;
-  final ValueChanged<String>? onBlocked;
 
   @override
   Widget build(BuildContext context) {
@@ -41,38 +39,34 @@ class ResourceTransfer extends StatelessWidget {
       onChanged(next);
     }
 
-    Widget chip(Resource good, int count, bool remove, bool enabled) {
-      final id = 'transfer-$title-${remove ? 'remove' : 'add'}-${good.name}';
-      return Semantics(
-        identifier: id,
-        child: ActionChip(
-          key: ValueKey(id),
-          avatar: ResourceIcon(good, size: 24),
-          label: Text('${good.displayName} ×$count'),
-          tooltip: '${remove ? 'Return' : 'Add'} one ${good.displayName}',
-          onPressed: () {
-            if (enabled) {
-              change(good, remove ? -1 : 1);
-            } else {
-              onBlocked?.call(
-                limit != null && total >= limit!
-                    ? 'Return a selected good before adding another.'
-                    : 'You have no more ${good.displayName} to add.',
-              );
-            }
-          },
-          backgroundColor: remove
-              ? gameColor(context, accent).withValues(alpha: .2)
-              : gameColor(context, const Color(0xff2b4249)),
-          side: BorderSide(
-            color: remove
-                ? gameColor(context, accent)
-                : gameColor(context, const Color(0xff38535b)),
+    Widget chip(Resource good, int count, bool remove, bool enabled) =>
+        Semantics(
+          identifier:
+              'transfer-$title-${remove ? 'remove' : 'add'}-${good.name}',
+          child: ActionChip(
+            key: ValueKey(
+              'transfer-$title-${remove ? 'remove' : 'add'}-${good.name}',
+            ),
+            avatar: Opacity(
+              opacity: enabled ? 1 : .4,
+              child: ResourceIcon(good, size: 24),
+            ),
+            label: Text('${good.displayName} ×$count'),
+            tooltip: '${remove ? 'Return' : 'Add'} one ${good.displayName}',
+            onPressed: switch (true) {
+              _ when enabled => () => change(good, remove ? -1 : 1),
+              _ => null,
+            },
+            backgroundColor: remove
+                ? gameColor(context, accent).withValues(alpha: .2)
+                : gameColor(context, const Color(0xff2b4249)),
+            side: BorderSide(
+              color: remove
+                  ? gameColor(context, accent)
+                  : gameColor(context, const Color(0xff38535b)),
+            ),
           ),
-        ),
-      );
-    }
-
+        );
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(

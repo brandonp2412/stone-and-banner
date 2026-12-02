@@ -45,14 +45,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      if (phase != MatchPhase.actions) {
-        await tester.tap(find.byKey(const ValueKey('card-discard')));
-        await tester.pump();
-        expect(
-          find.byKey(const ValueKey('card-confirm-discard')),
-          findsNothing,
-        );
-      }
+      final discard = tester.widget<TextButton>(
+        find.widgetWithText(TextButton, 'Discard this card'),
+      );
+      expect(discard.onPressed != null, phase == MatchPhase.actions);
       expect(
         resourceLabel('Collect 1 wood'),
         phase == MatchPhase.actions ? findsOneWidget : findsNothing,
@@ -104,12 +100,15 @@ void main() {
     );
     expect(find.text('Town Developments'), findsNothing);
     expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
-    final develop = find.byKey(const ValueKey('develop-innovation'));
-    await tester.ensureVisible(develop);
-    await tester.tap(develop);
-    await tester.tap(develop);
-    await tester.pump();
-    expect(find.text("It's not your turn."), findsOneWidget);
+    expect(
+      tester
+          .widget<OutlinedButton>(
+            find.widgetWithText(OutlinedButton, 'Develop innovation'),
+          )
+          .onPressed,
+      isNull,
+      reason: 'Viewing the realm cannot grant off-turn development actions',
+    );
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });

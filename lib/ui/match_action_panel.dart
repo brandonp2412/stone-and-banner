@@ -1,133 +1,123 @@
 part of 'match_screen.dart';
 
 extension _MatchActionPanel on _MatchViewState {
-  Widget _heading(String title, String subtitle) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w700,
-            color: gameColor(context, const Color(0xffefd6a3)),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          subtitle,
-          style: TextStyle(
-            fontSize: 12,
-            color: gameColor(context, const Color(0xffabbfc2)),
-          ),
-        ),
-      ],
-    ),
-  );
-
   Widget _buildAction(
     _Move action,
     IconData icon,
     String name,
     String cost,
-  ) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Tooltip(
-      message: '$name · $cost',
-      child: Semantics(
-        identifier: 'build-${action.name}',
-        child: OutlinedButton(
-          key: ValueKey('build-${action.name}'),
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            minimumSize: const Size.fromHeight(52),
-            alignment: Alignment.centerLeft,
-            backgroundColor: choice == action
-                ? gameColor(context, const Color(0xff354e4b))
-                : gameColor(context, const Color(0xff20343c)),
-            side: BorderSide(
-              color: choice == action
-                  ? gameColor(context, const Color(0xffe5c183))
-                  : gameColor(context, const Color(0xff40565b)),
+    bool available,
+  ) {
+    final enabled =
+        (available || choice == action) &&
+        phaseAllowsChoice &&
+        _turnBlockReason == null;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Tooltip(
+        message: '$name · $cost',
+        child: Semantics(
+          identifier: 'build-${action.name}',
+          child: OutlinedButton(
+            key: ValueKey('build-${action.name}'),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              minimumSize: const Size.fromHeight(52),
+              alignment: Alignment.centerLeft,
+              disabledForegroundColor: gameColor(
+                context,
+                const Color(0xffdce8e9),
+              ),
+              disabledBackgroundColor: gameColor(
+                context,
+                const Color(0xff192a30),
+                light: const Color(0xfff6f3ed),
+              ),
+              backgroundColor: choice == action
+                  ? gameColor(context, const Color(0xff354e4b))
+                  : gameColor(context, const Color(0xff20343c)),
+              side: BorderSide(
+                color: choice == action
+                    ? gameColor(context, const Color(0xffe5c183))
+                    : gameColor(context, const Color(0xff40565b)),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-            ),
-          ),
-          onPressed: () {
-            final reason = _turnBlockReason;
-            if (reason != null || !phaseAllowsChoice) {
-              _blockedAction(reason ?? _phaseActionHint);
-              return;
-            }
-            _toggleAction(action);
-          },
-          child: Row(
-            children: [
-              switch (action) {
-                _Move.road => _tabletopIcon('road', 24),
-                _Move.village => _tabletopIcon('village', 24),
-                _Move.upgrade => _tabletopIcon('town', 24),
-                _Move.fortify => _tabletopIcon('defense', 24),
-                _ => Icon(icon, size: 24),
-              },
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(name, style: TextStyle(fontWeight: FontWeight.w700)),
-                    // Measure every changing cost at this width and text scale.
-                    // Discounts and rebuilding must not move subsequent actions.
-                    Stack(
+            onPressed: enabled ? () => _toggleAction(action) : null,
+            child: Opacity(
+              opacity: enabled ? 1 : .7,
+              child: Row(
+                children: [
+                  switch (action) {
+                    _Move.road => _tabletopIcon('road', 24),
+                    _Move.village => _tabletopIcon('village', 24),
+                    _Move.upgrade => _tabletopIcon('town', 24),
+                    _Move.fortify => _tabletopIcon('defense', 24),
+                    _ => Icon(icon, size: 24),
+                  },
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        for (final label in {
-                          cost,
-                          if (action == _Move.road)
-                            _costLabel(MatchEngine.roadCost),
-                          if (action == _Move.recruit)
-                            _costLabel(MatchEngine.recruitCost),
-                          if (action == _Move.upgrade)
-                            'Town: ${_costLabel(MatchEngine.townCost)}\n'
-                                'Capital: ${_costLabel(MatchEngine.capitalCost)}\n'
-                                'Rebuild: ${_costLabel(MatchEngine.rebuildCost)}',
-                        })
-                          Visibility(
-                            visible: label == cost,
-                            maintainSize: true,
-                            maintainAnimation: true,
-                            maintainState: true,
-                            child: ResourceLabel(
-                              label,
-                              adaptive: true,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: gameColor(
-                                  context,
-                                  const Color(0xffabbfc2),
+                        Text(
+                          name,
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        // Measure every changing cost at this width and text scale.
+                        // Discounts and rebuilding must not move subsequent actions.
+                        Stack(
+                          children: [
+                            for (final label in {
+                              cost,
+                              if (action == _Move.road)
+                                _costLabel(MatchEngine.roadCost),
+                              if (action == _Move.recruit)
+                                _costLabel(MatchEngine.recruitCost),
+                              if (action == _Move.upgrade)
+                                'Town: ${_costLabel(MatchEngine.townCost)}\n'
+                                    'Capital: ${_costLabel(MatchEngine.capitalCost)}\n'
+                                    'Rebuild: ${_costLabel(MatchEngine.rebuildCost)}',
+                            })
+                              Visibility(
+                                visible: label == cost,
+                                maintainSize: true,
+                                maintainAnimation: true,
+                                maintainState: true,
+                                child: ResourceLabel(
+                                  label,
+                                  adaptive: true,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: gameColor(
+                                      context,
+                                      const Color(0xffabbfc2),
+                                    ),
+                                  ),
                                 ),
                               ),
-                            ),
-                          ),
+                          ],
+                        ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  Visibility(
+                    visible: choice == action,
+                    maintainSize: true,
+                    maintainAnimation: true,
+                    maintainState: true,
+                    child: const Icon(Icons.check_circle_outline, size: 20),
+                  ),
+                ],
               ),
-              Visibility(
-                visible: choice == action,
-                maintainSize: true,
-                maintainAnimation: true,
-                maintainState: true,
-                child: const Icon(Icons.check_circle_outline, size: 20),
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _backToBoardAction() => Padding(
     padding: const EdgeInsets.only(top: 12),
@@ -196,104 +186,81 @@ extension _MatchActionPanel on _MatchViewState {
     if (widget.observing) phase = MatchPhase.actions;
     if (tab == 0) {
       return [
-        if (phase != MatchPhase.actions && phase != MatchPhase.roll)
-          _heading(_instruction, switch (true) {
-            _ when phase == MatchPhase.actions =>
-              'Choose a piece, then tap the map.',
-            _ =>
-              phase == MatchPhase.setupVillage || phase == MatchPhase.setupRoad
-                  ? 'Place your starting pieces to begin.'
-                  : _hint,
-          }),
-        if (phase == MatchPhase.setupVillage ||
-            phase == MatchPhase.setupRoad) ...[
-          _tabletopIcon(switch (true) {
-            _ when phase == MatchPhase.setupRoad => 'road',
-            _ => s.setupStep < s.players.length ? 'village' : 'town',
-          }, 48),
-
-          const SizedBox(height: 12),
-          Text(switch (true) {
-            _ when phase == MatchPhase.setupVillage =>
-              (s.setupStep < s.players.length
-                  ? 'Village · free'
-                  : 'Town · free'),
-            _ => 'Road · free',
-          }, textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Text(
-            phase == MatchPhase.setupRoad
-                ? 'Tap an edge beside your new settlement.'
-                : 'Tap a glowing mark on the map.',
-            style: TextStyle(
-              fontSize: 12,
-              color: gameColor(context, const Color(0xffabbfc2)),
+        AdaptiveActionGrid(
+          children: [
+            _buildAction(
+              _Move.road,
+              Icons.route,
+              'Road',
+              s.roads.values.where((seat) => seat == viewerSeat).length >=
+                      MatchEngine.roadLimit
+                  ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
+                  : '${_costLabel(MatchEngine.effectiveRoadCost(s.copyWith(active: viewerSeat)))} · ${MatchEngine.roadLimit - s.roads.values.where((seat) => seat == viewerSeat).length} roads left',
+              MatchEngine.legalEdges(s).isNotEmpty,
             ),
-          ),
-        ],
-        if (phase != MatchPhase.setupVillage &&
-            phase != MatchPhase.setupRoad) ...[
-          AdaptiveActionGrid(
-            children: [
-              _buildAction(
-                _Move.road,
-                Icons.route,
-                'Road',
-                s.roads.values.where((seat) => seat == viewerSeat).length >=
-                        MatchEngine.roadLimit
-                    ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
-                    : '${_costLabel(MatchEngine.effectiveRoadCost(s))} · ${MatchEngine.roadLimit - s.roads.values.where((seat) => seat == viewerSeat).length} roads left',
-              ),
-              _buildAction(
-                _Move.village,
-                Icons.holiday_village,
-                'Village',
-                _costLabel(MatchEngine.villageCost),
-              ),
-              _buildAction(
-                _Move.upgrade,
-                Icons.location_city,
-                'Upgrade',
-                _upgradeCostLabel(),
-              ),
+            _buildAction(
+              _Move.village,
+              Icons.holiday_village,
+              'Village',
+              _costLabel(MatchEngine.villageCost),
+              MatchEngine.legalVertices(s).isNotEmpty,
+            ),
+            _buildAction(
+              _Move.upgrade,
+              Icons.location_city,
+              'Upgrade',
+              _upgradeCostLabel(),
+              MatchEngine.legalUpgrades(s).isNotEmpty,
+            ),
 
-              _buildAction(
-                _Move.fortify,
-                Icons.shield_outlined,
-                'Fortify',
-                _costLabel(MatchEngine.fortCost),
+            _buildAction(
+              _Move.fortify,
+              Icons.shield_outlined,
+              'Fortify',
+              _costLabel(MatchEngine.fortCost),
+              s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
+            ),
+            _buildAction(
+              _Move.recruit,
+              Icons.person_add_alt,
+              'Recruit Guard',
+              _costLabel(
+                s.players[viewerSeat].level(StrategyDeck.governance) >= 4
+                    ? {Resource.wool: 1}
+                    : MatchEngine.recruitCost,
               ),
-              _buildAction(
-                _Move.recruit,
-                Icons.person_add_alt,
-                'Recruit Guard',
-                _costLabel(
-                  s.current.level(StrategyDeck.governance) >= 4
-                      ? {Resource.wool: 1}
-                      : MatchEngine.recruitCost,
-                ),
+              List.generate(
+                s.topology.vertices.length,
+                (v) => v,
+              ).any((v) => MatchEngine.legalRecruit(s, v)),
+            ),
+            _buildAction(
+              _Move.activate,
+              Icons.bolt,
+              'Activate Guard',
+              _costLabel(MatchEngine.activateCost),
+              s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
+            ),
+            _buildAction(
+              _Move.promote,
+              Icons.upgrade,
+              'Upgrade Guard',
+              'Sentinel → Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden → Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
+              s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
+            ),
+            _buildAction(
+              _Move.guardMove,
+              Icons.open_with,
+              'Move Guard',
+              'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
+              s.guards.keys.any(
+                (v) =>
+                    s.guards[v]!.owner == s.active &&
+                    MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
               ),
-              _buildAction(
-                _Move.activate,
-                Icons.bolt,
-                'Activate Guard',
-                _costLabel(MatchEngine.activateCost),
-              ),
-              _buildAction(
-                _Move.promote,
-                Icons.upgrade,
-                'Upgrade Guard',
-                'Sentinel → Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden → Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
-              ),
-              _buildAction(
-                _Move.guardMove,
-                Icons.open_with,
-                'Move Guard',
-                'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
-              ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
         if (phase == MatchPhase.invasion)
           Card(
             child: Padding(
@@ -335,13 +302,12 @@ extension _MatchActionPanel on _MatchViewState {
     if (tab == 1) {
       return [
         TradeMarket(
-          onBlocked: (from, message) => _blockedAction(message, from: from),
           state: s,
           computerSeats: widget.computerSeats,
           hiddenIncomingOfferId: _incomingTradeOpen
               ? _incomingDialogOfferId
               : null,
-          allowOffers: !widget.observing,
+          allowOffers: _canOpenTrade,
           allowCounters: !widget.observing || widget.tradeReplyAllowed,
           privateOpponentHands: widget.online,
           onBank: exchange,
@@ -355,11 +321,9 @@ extension _MatchActionPanel on _MatchViewState {
     if (tab == 2) {
       return [
         StrategyHand(
-          allowActions: !widget.observing && s.active == viewerSeat,
+          allowActions: _turnBlockReason == null && s.active == viewerSeat,
           state: s.active == viewerSeat ? s : s.copyWith(active: viewerSeat),
           onEvent: send,
-          onBlocked: (sheetContext, message) =>
-              _blockedAction(_turnBlockReason ?? message, from: sheetContext),
           onChooseOnMap: _chooseCardTarget,
           selectedMapHandIndex: _choosingCardTarget
               ? _mapCardOptions.first.handIndex
@@ -644,22 +608,12 @@ extension _MatchActionPanel on _MatchViewState {
                   borderRadius: BorderRadius.circular(8),
                 ),
               ),
-              onPressed: () {
-                if (canDevelop) {
-                  _updateView(() => _realmPreviewTiers.remove(previewKey));
-                  send(DevelopTown(track));
-                } else {
-                  _blockedAction(
-                    _turnBlockReason ??
-                        (switch (true) {
-                          _ when !phaseAllowsChoice => _phaseActionHint,
-                          _ when complete =>
-                            'This development is at max level.',
-                          _ => 'You need a town and enough goods to develop.',
-                        }),
-                  );
-                }
-              },
+              onPressed: canDevelop && _turnBlockReason == null
+                  ? () {
+                      _updateView(() => _realmPreviewTiers.remove(previewKey));
+                      send(DevelopTown(track));
+                    }
+                  : null,
               child: Text(
                 complete ? 'Max level' : 'Develop ${track.name}',
                 textAlign: TextAlign.center,
@@ -790,17 +744,20 @@ extension _MatchActionPanel on _MatchViewState {
             textStyle: compact
                 ? Theme.of(context).textTheme.labelLarge?.copyWith(fontSize: 13)
                 : null,
+            disabledBackgroundColor: gameColor(
+              context,
+              const Color(0xff425963),
+              light: const Color(0xffeee9df),
+            ),
+            disabledForegroundColor: gameColor(
+              context,
+              const Color(0xfff4eee2),
+              light: const Color(0xff405458),
+            ),
             backgroundColor: gameColor(context, const Color(0xffe5c183)),
             foregroundColor: gameColor(context, const Color(0xff28271e)),
           ),
-          onPressed: () {
-            final action = _turnActionCallback;
-            if (action != null) {
-              action();
-            } else {
-              _blockedAction(_turnBlockReason ?? _phaseActionHint);
-            }
-          },
+          onPressed: _turnActionCallback,
           icon: Icon(switch (s.phase) {
             MatchPhase.roll => Icons.casino_outlined,
             MatchPhase.invasion => Icons.shield_outlined,

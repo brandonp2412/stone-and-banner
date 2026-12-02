@@ -179,13 +179,15 @@ void main() {
     );
     await tester.pumpAndSettle();
     final confirm = find.byKey(const ValueKey('discard-confirm'));
-    await tester.tap(confirm);
-    await tester.pump();
-    expect(events, isEmpty);
-    expect(find.text('Choose exactly 4 resources to discard.'), findsNothing);
-    await tester.tap(confirm);
-    await tester.pump();
-    expect(find.text('Choose exactly 4 resources to discard.'), findsOneWidget);
+    expect(
+      tester
+          .widget<ActionChip>(
+            find.byKey(const ValueKey('transfer-DISCARD-add-coin')),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     for (var i = 0; i < 4; i++) {
       await tester.tap(
         find.byKey(const ValueKey('transfer-DISCARD-add-wheat')),
@@ -193,6 +195,17 @@ void main() {
       await tester.pump();
     }
     expect(find.text('4 / 4 selected'), findsOneWidget);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
+    for (final good in Resource.values) {
+      expect(
+        tester
+            .widget<ActionChip>(
+              find.byKey(ValueKey('transfer-DISCARD-add-${good.name}')),
+            )
+            .onPressed,
+        isNull,
+      );
+    }
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect((events.single as DiscardResources).goods, {Resource.wheat: 4});

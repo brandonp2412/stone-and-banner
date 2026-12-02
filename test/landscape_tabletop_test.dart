@@ -199,10 +199,8 @@ void main() {
     expect(find.text('Computer turn'), findsNothing);
     final done = find.byKey(const ValueKey('turn-actions'));
     expect(done.hitTestable(), findsOneWidget);
-    await tester.tap(done);
-    await tester.tap(done);
-    await tester.pump();
-    expect(find.text("It's not your turn."), findsOneWidget);
+    expect(tester.widget<FilledButton>(done).onPressed, isNull);
+    expect(find.text("It's not your turn."), findsNothing);
     expect(find.text('Waiting for Ada…'), findsNothing);
     expect(tester.takeException(), isNull);
   });

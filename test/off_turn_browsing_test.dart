@@ -52,20 +52,7 @@ void main() {
       expect(find.textContaining('Waiting for Ben'), findsNothing);
       final create = find.byKey(const ValueKey('create-player-offer'));
       expect(create, findsOneWidget);
-      await tester.tap(create);
-      await tester.pumpAndSettle();
-      final submit = find.byKey(const ValueKey('trade-submit'));
-      await tester.ensureVisible(submit);
-      await tester.tap(submit);
-      await tester.pump();
-      expect(find.text("It's not your turn."), findsNothing);
-      await tester.tap(submit);
-      await tester.pump();
-      expect(find.text("It's not your turn."), findsOneWidget);
-      expect(events, isEmpty);
-      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      navigator.pop();
-      await tester.pumpAndSettle();
+      expect(tester.widget<FilledButton>(create).onPressed, isNull);
 
       await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
       await tester.pumpAndSettle();
@@ -75,15 +62,24 @@ void main() {
       expect(find.text('Your realm'), findsNothing);
       expect(find.text('Town Developments'), findsNothing);
       expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
-      final develop = find.byKey(const ValueKey('develop-innovation'));
-      await tester.ensureVisible(develop);
-      await tester.tap(develop);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Develop innovation'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<OutlinedButton>(
+              find.widgetWithText(OutlinedButton, 'Develop innovation'),
+            )
+            .onPressed,
+        isNull,
+      );
 
       await tester.tap(find.byKey(const ValueKey('match-tab-build')));
       await tester.pumpAndSettle();
-      final road = find.byKey(const ValueKey('build-road'));
-      await tester.ensureVisible(road);
-      await tester.tap(road);
+      final road = find.widgetWithText(OutlinedButton, 'Road');
+      expect(road, findsOneWidget);
+      expect(tester.widget<OutlinedButton>(road).onPressed, isNull);
       expect(events, isEmpty);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
