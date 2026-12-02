@@ -12,6 +12,7 @@ import 'package:stone_and_banner/ui/app_update_settings.dart';
 void main() {
   const channel = MethodChannel('stone_and_banner/updates');
   const button = ValueKey<String>('settings-update-now');
+  const launcher = MethodChannel('plugins.flutter.io/url_launcher');
   final binding = TestWidgetsFlutterBinding.ensureInitialized();
   final messenger = binding.defaultBinaryMessenger;
   setUp(() {
@@ -25,9 +26,47 @@ void main() {
   });
   tearDown(() {
     messenger.setMockMethodCallHandler(channel, null);
+    messenger.setMockMethodCallHandler(launcher, null);
   });
 
   for (final compact in [false, true]) {
+    testWidgets(
+      'version and source open the correct external URLs ($compact)',
+      (tester) async {
+        final opened = <String>[];
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => {'supported': false},
+        );
+        messenger.setMockMethodCallHandler(launcher, (call) async {
+          expect(call.method, 'launch');
+          expect(call.arguments['useWebView'], isFalse);
+          opened.add(call.arguments['url'] as String);
+          return true;
+        });
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: AppUpdateSettings(compact: compact)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final version = find.byKey(const ValueKey('settings-app-version'));
+        final source = find.byKey(const ValueKey('settings-source-code'));
+        expect(
+          tester.getTopLeft(source).dy,
+          greaterThan(tester.getTopLeft(version).dy),
+        );
+        await tester.tap(version);
+        await tester.pumpAndSettle();
+        await tester.tap(source);
+        await tester.pumpAndSettle();
+        expect(opened, [
+          'https://github.com/brandonp2412/stone-and-banner/releases',
+          'https://github.com/brandonp2412/stone-and-banner',
+        ]);
+      },
+    );
+
     testWidgets('manual update works with automatic updates off ($compact)', (
       tester,
     ) async {

@@ -5,6 +5,7 @@ import 'game_notice.dart';
 
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class AppUpdateSettings extends StatefulWidget {
   const AppUpdateSettings({super.key, required this.compact});
@@ -92,6 +93,25 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
     }
   }
 
+  static final _sourceUrl = Uri.parse(
+    'https://github.com/brandonp2412/stone-and-banner',
+  );
+  static final _releasesUrl = _sourceUrl.replace(
+    path: '${_sourceUrl.path}/releases',
+  );
+
+  Future<void> _openLink(Uri url) async {
+    try {
+      if (await launchUrl(url, mode: LaunchMode.externalApplication)) return;
+    } on PlatformException {
+      // Show the same feedback when no browser can open the link.
+    }
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(GameNotice.snackBar(context, 'Could not open link.'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final padding = widget.compact
@@ -132,11 +152,22 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
         FutureBuilder<PackageInfo>(
           future: _packageInfo,
           builder: (context, snapshot) => ListTile(
+            key: const ValueKey<String>('settings-app-version'),
             dense: widget.compact,
             contentPadding: padding,
             title: const Text('App version'),
             subtitle: Text(snapshot.data?.version ?? '—'),
+            trailing: const Icon(Icons.open_in_new, size: 20),
+            onTap: () => _openLink(_releasesUrl),
           ),
+        ),
+        ListTile(
+          key: const ValueKey<String>('settings-source-code'),
+          dense: widget.compact,
+          contentPadding: padding,
+          title: const Text('Source code'),
+          trailing: const Icon(Icons.open_in_new, size: 20),
+          onTap: () => _openLink(_sourceUrl),
         ),
       ],
     );
