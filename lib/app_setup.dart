@@ -37,6 +37,7 @@ extension _AppSetup on _StoneBannerAppState {
             identifier: 'setup-hot-seat',
             child: ChoiceChip(
               key: ValueKey('setup-hot-seat'),
+              showCheckmark: false,
               avatar: const Icon(Icons.people_outline),
               label: const SizedBox(
                 width: double.infinity,
@@ -50,6 +51,7 @@ extension _AppSetup on _StoneBannerAppState {
             identifier: 'setup-bots',
             child: ChoiceChip(
               key: ValueKey('setup-bots'),
+              showCheckmark: false,
               avatar: const Icon(Icons.smart_toy_outlined),
               label: const SizedBox(
                 width: double.infinity,

@@ -10,6 +10,45 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  for (final size in [const Size(393, 852), const Size(844, 390)]) {
+    testWidgets('mode icons stay visible without overlapping at $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const StoneBannerApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-new-match')));
+      await tester.pumpAndSettle();
+
+      for (final selected in ['setup-hot-seat', 'setup-bots']) {
+        await tester.tap(find.byKey(ValueKey(selected)));
+        await tester.pumpAndSettle();
+        for (final (id, icon) in [
+          ('setup-hot-seat', Icons.people_outline),
+          ('setup-bots', Icons.smart_toy_outlined),
+        ]) {
+          final finder = find.byKey(ValueKey(id));
+          final chip = tester.widget<ChoiceChip>(finder);
+          expect(chip.selected, id == selected);
+          expect(chip.showCheckmark, isFalse);
+          final avatar = find.descendant(
+            of: finder,
+            matching: find.byIcon(icon),
+          );
+          expect(avatar, findsOneWidget);
+          expect(
+            tester.getRect(finder).contains(tester.getCenter(avatar)),
+            isTrue,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('three seats allow exactly one AI and preserve hot-seat', (
     tester,
   ) async {
