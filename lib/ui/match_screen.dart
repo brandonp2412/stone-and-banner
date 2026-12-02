@@ -142,6 +142,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   final _resourceAnchors = {for (final r in Resource.values) r: LayerLink()};
   _Move choice = _Move.inspect;
+  final _realmPreviewTiers = <(int, StrategyDeck), int>{};
   StrategyCard? _mapCard;
   List<PlayStrategyCard> _mapCardOptions = const [];
   bool get _choosingCardTarget =>

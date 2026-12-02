@@ -1,0 +1,4 @@
+- Redesigned Realm with three development paths and tappable tiers that preview every upgrade benefit.
+- Destruction and capture animations interrupt bot skipping, then skipping resumes.
+- Match history now records match duration.
+- Improved feedback for unavailable actions, trade controls and desktop reactions.

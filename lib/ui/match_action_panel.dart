@@ -377,11 +377,43 @@ extension _MatchActionPanel on _MatchViewState {
     return [
       Semantics(
         identifier: 'realm-developments',
-        child: AdaptiveActionGrid(
+        child: LayoutBuilder(
           key: const ValueKey('realm-developments'),
-          children: [
-            for (final track in StrategyDeck.values) _developmentCard(track),
-          ],
+          builder: (context, constraints) {
+            final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+            final wide = constraints.maxWidth >= 720 * scale;
+            final branches = [
+              for (final track in StrategyDeck.values) _developmentCard(track),
+            ];
+            return DecoratedBox(
+              decoration: BoxDecoration(
+                color: gameColor(context, const Color(0xff182a31)),
+                border: Border.all(
+                  color: gameColor(context, const Color(0xff40565b)),
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        for (var i = 0; i < branches.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 1),
+                          Expanded(child: branches[i]),
+                        ],
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < branches.length; i++) ...[
+                          if (i > 0) const Divider(height: 1),
+                          branches[i],
+                        ],
+                      ],
+                    ),
+            );
+          },
         ),
       ),
     ];
@@ -390,6 +422,10 @@ extension _MatchActionPanel on _MatchViewState {
   Widget _developmentCard(StrategyDeck track) {
     final level = s.players[viewerSeat].level(track);
     final complete = level == track.tiers.length;
+    final nextTier = complete ? level : level + 1;
+    final previewKey = (viewerSeat, track);
+    final previewTier = _realmPreviewTiers[previewKey] ?? nextTier;
+    final previewing = previewTier != nextTier;
     final terrain = terrainLabel(track.sourceLand);
     final rolls = MatchEngine.developmentHexes(
       s,
@@ -403,191 +439,231 @@ extension _MatchActionPanel on _MatchViewState {
     };
     final surface = gameColor(context, const Color(0xff182a31));
     final muted = gameColor(context, const Color(0xffadc4c6));
+    final ink = gameColor(context, const Color(0xffdce8e9));
     final edge = Color.alphaBlend(accent.withValues(alpha: .35), surface);
     final canDevelop =
         !widget.observing &&
         s.active == viewerSeat &&
         MatchEngine.canDevelop(s, track);
+    final title = track.name[0].toUpperCase() + track.name.substring(1);
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 0,
-      color: surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: edge),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Stack(
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: Color.alphaBlend(
-                      accent.withValues(alpha: .12),
-                      surface,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: _tabletopRevision,
+                    builder: (context, revision, child) => RawImage(
+                      image: _tabletopArt[track.sourceLand.name],
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.medium,
                     ),
                   ),
                 ),
-              ),
-              Positioned.fill(
-                left: 80,
-                child: ValueListenableBuilder<int>(
-                  valueListenable: _tabletopRevision,
-                  builder: (context, revision, child) => RawImage(
-                    image: _tabletopArt[track.sourceLand.name],
-                    fit: BoxFit.cover,
-                    opacity: const AlwaysStoppedAnimation(.8),
-                    filterQuality: FilterQuality.medium,
-                  ),
-                ),
-              ),
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [surface, surface.withValues(alpha: .32)],
-                      stops: const [.24, 1],
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [surface, surface.withValues(alpha: .72)],
+                      ),
                     ),
-                    border: Border(bottom: BorderSide(color: edge)),
                   ),
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: surface,
-                            border: Border.all(color: edge),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: ExcludeSemantics(
-                            child: ResourceIcon(track.commodity, size: 20),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            track.name[0].toUpperCase() +
-                                track.name.substring(1),
-                            style: TextStyle(
-                              color: accent,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          '$level/${track.tiers.length}',
-                          semanticsLabel:
-                              'Level $level of ${track.tiers.length}',
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: ResourceIcon(track.commodity, size: 23),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          title,
                           style: TextStyle(
                             color: accent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
-                      ],
+                      ),
+                      Text(
+                        '$level/${track.tiers.length}',
+                        semanticsLabel: 'Level $level of ${track.tiers.length}',
+                        style: TextStyle(
+                          color: ink,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              for (var tier = 1; tier <= track.tiers.length; tier++) ...[
+                if (tier > 1)
+                  Expanded(
+                    child: Container(
+                      height: 1,
+                      color: tier <= level ? accent : edge,
                     ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        for (var tier = 0; tier < track.tiers.length; tier++)
-                          Expanded(
-                            child: Container(
-                              height: 4,
-                              margin: EdgeInsets.only(left: tier == 0 ? 0 : 4),
-                              decoration: BoxDecoration(
-                                color: tier < level ? accent : surface,
-                                border: Border.all(
-                                  color: tier < level ? accent : edge,
-                                ),
-                                borderRadius: BorderRadius.circular(2),
+                  ),
+                Semantics(
+                  identifier: 'realm-tier-${track.name}-$tier',
+                  button: true,
+                  selected: previewTier == tier,
+                  label:
+                      'Tier $tier: ${track.tiers[tier - 1]}'
+                      '${tier <= level ? ', unlocked' : ''}',
+                  child: Tooltip(
+                    message: track.tiers[tier - 1],
+                    child: InkWell(
+                      key: ValueKey('realm-tier-${track.name}-$tier'),
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => _updateView(() {
+                        if (previewTier == tier || tier == nextTier) {
+                          _realmPreviewTiers.remove(previewKey);
+                        } else {
+                          _realmPreviewTiers[previewKey] = tier;
+                        }
+                      }),
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Center(
+                          child: Container(
+                            width: 25,
+                            height: 25,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: tier <= level ? accent : surface,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: switch (true) {
+                                  _ when previewTier == tier && tier <= level =>
+                                    ink,
+                                  _ when previewTier == tier => accent,
+                                  _ => edge,
+                                },
+                                width: previewTier == tier ? 2 : 1,
                               ),
                             ),
+                            child: ExcludeSemantics(
+                              child: tier <= level
+                                  ? Icon(Icons.check, size: 15, color: surface)
+                                  : Text(
+                                      '$tier',
+                                      style: TextStyle(
+                                        color: switch (previewTier == tier) {
+                                          true => accent,
+                                          false => muted,
+                                        },
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                            ),
                           ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  complete ? 'Complete' : 'Next: ${track.tiers[level]}',
-                  style: TextStyle(
-                    color: gameColor(context, const Color(0xffdce8e9)),
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  _developmentEffect(s, track, complete ? level : level + 1),
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  rolls.isEmpty
-                      ? 'Requires your Town or Capital on a $terrain hex'
-                      : '$terrain hexes · ${rolls.join(', ')}',
-                  style: TextStyle(fontSize: 12, color: muted),
-                ),
-                if (!complete) ...[
-                  const SizedBox(height: 8),
-                  ResourceLabel(
-                    'Cost: ${_costLabel(MatchEngine.developmentCost(s, track, level + 1))}',
-                    adaptive: true,
-                    style: TextStyle(
-                      color: gameColor(context, const Color(0xffdce8e9)),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 5),
-                Semantics(
-                  identifier: 'develop-${track.name}',
-                  child: OutlinedButton(
-                    key: ValueKey('develop-${track.name}'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent),
-                    ),
-                    onPressed: () {
-                      if (canDevelop) {
-                        send(DevelopTown(track));
-                      } else {
-                        _blockedAction(
-                          _turnBlockReason ??
-                              (!phaseAllowsChoice
-                                  ? _phaseActionHint
-                                  : complete
-                                  ? 'This development is at max level.'
-                                  : 'You need a town and enough goods to develop.'),
-                        );
-                      }
-                    },
-                    child: Text(
-                      complete ? 'Max level' : 'Develop ${track.name}',
-                      textAlign: TextAlign.center,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            switch (true) {
+              _ when previewing =>
+                'Tier $previewTier · ${track.tiers[previewTier - 1]}',
+              _ when complete => 'Complete',
+              _ => track.tiers[level],
+            },
+            style: TextStyle(
+              color: ink,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            _developmentEffect(s, track, previewTier),
+            style: TextStyle(fontSize: 12, height: 1.3, color: ink),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            rolls.isEmpty
+                ? 'Town or Capital needed · $terrain'
+                : '$terrain hexes · ${rolls.join(', ')}',
+            style: TextStyle(fontSize: 12, color: muted),
+          ),
+          if (!complete) ...[
+            const SizedBox(height: 4),
+            if (previewing)
+              Text(
+                'Next upgrade: ${track.tiers[level]}',
+                style: TextStyle(fontSize: 12, color: muted),
+              ),
+            ResourceLabel(
+              'Cost: ${_costLabel(MatchEngine.developmentCost(s, track, level + 1))}',
+              adaptive: true,
+              style: TextStyle(
+                color: ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          const SizedBox(height: 6),
+          Semantics(
+            identifier: 'develop-${track.name}',
+            child: OutlinedButton(
+              key: ValueKey('develop-${track.name}'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: canDevelop ? surface : muted,
+                backgroundColor: canDevelop ? accent : null,
+                side: BorderSide(color: canDevelop ? accent : edge),
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                minimumSize: const Size.fromHeight(40),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              onPressed: () {
+                if (canDevelop) {
+                  _updateView(() => _realmPreviewTiers.remove(previewKey));
+                  send(DevelopTown(track));
+                } else {
+                  _blockedAction(
+                    _turnBlockReason ??
+                        (switch (true) {
+                          _ when !phaseAllowsChoice => _phaseActionHint,
+                          _ when complete =>
+                            'This development is at max level.',
+                          _ => 'You need a town and enough goods to develop.',
+                        }),
+                  );
+                }
+              },
+              child: Text(
+                complete ? 'Max level' : 'Develop ${track.name}',
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ],
