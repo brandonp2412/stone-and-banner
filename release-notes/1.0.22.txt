@@ -1,0 +1,3 @@
+- Restore one-link multiplayer invitations in every app build.
+- Hide manual pairing unless the invitation service is unavailable.
+- Show response-link errors and improve connection diagnostics.

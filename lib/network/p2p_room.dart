@@ -42,6 +42,7 @@ class P2pRoom extends ChangeNotifier {
     Duration botMoveDelay = const Duration(milliseconds: 2400),
     this._humanTradeGrace = const Duration(seconds: 12),
     this.shuffleTurns = false,
+    this.enableSignalling = P2pSignalling.enabled,
     this.onCheckpoint,
     @visibleForTesting AiDecision? botDecisionForTest,
   }) {
@@ -78,6 +79,7 @@ class P2pRoom extends ChangeNotifier {
   late final AiTurnCoordinator _ai;
   final Duration _humanTradeGrace;
   final bool shuffleTurns;
+  final bool enableSignalling;
   final void Function(String)? onCheckpoint;
   String? _checkpointRevision;
 
@@ -328,19 +330,24 @@ class P2pRoom extends ChangeNotifier {
       'status': {
         'roomCreated': roomId != null,
         'connected': connected,
+        'allPlayersConnected': connected && !connectedPlayers.contains(false),
+        'matchPaused': paused,
         'preparing': preparing,
         'started': started,
         'waitingForResponse':
             isHost && _invited.any((id) => !_answered.contains(id)),
         'guestAnswerGenerated': answerLink != null,
         'hasSeatCredential': _guestToken != null,
-        'hasRecoveryRoomKey': _guestRoomKey != null,
+        'hasRecoveryRoomKey': isHost
+            ? _signallingKey != null
+            : _guestRoomKey != null,
         'activePeerConnections': ids.length,
         'successfulPeerChannels': _open.length,
         'seatsConnected': connectedPlayers.where((value) => value).length,
       },
       'uiError': _redact(uiError),
       'signalling': {
+        'enabled': enableSignalling,
         'hasInviteLink': roomLink != null,
         'hostOnline': isHost && _signalling != null,
         'reconnecting':
@@ -469,7 +476,8 @@ class P2pRoom extends ChangeNotifier {
     _refreshHost();
     // The normal path uses one reusable room link. If the free Worker is
     // unreachable, existing manual SDP offers remain available as fallback.
-    if (P2pSignalling.enabled) unawaited(_activateOneLink());
+    _recordDiagnostic('host signalling enabled: $enableSignalling');
+    if (enableSignalling) unawaited(_activateOneLink());
     notifyListeners();
   }
 
@@ -479,7 +487,7 @@ class P2pRoom extends ChangeNotifier {
         isHost &&
         _signalling == null &&
         !signallingPreparing &&
-        P2pSignalling.enabled) {
+        enableSignalling) {
       _signallingRetry?.cancel();
       unawaited(_activateOneLink());
     }

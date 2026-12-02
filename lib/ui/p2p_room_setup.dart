@@ -368,7 +368,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
 
   /// The old offer/response workflow remains available when signalling is
   /// offline. Hide it during normal one-link hosting.
-  Widget _manualPairing() => Column(
+  Widget _manualPairing({StateSetter? updateDialog}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       FilledButton.tonalIcon(
@@ -400,7 +400,12 @@ extension _P2pRoomSetup on _P2pRoomPageState {
         label: const Text('Replace expired or unused invitations'),
       ),
       const SizedBox(height: 8),
-      const Text('Paste your friend’s response link below.'),
+      const Text('Paste your friend’s response to the most recent invitation.'),
+      if (parseError case final String error)
+        Text(
+          error,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
       const SizedBox(height: 8),
       TextField(
         controller: answerField,
@@ -420,13 +425,25 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                   applying = true;
                   parseError = null;
                 });
+                updateDialog?.call(() {});
                 try {
                   await room.acceptAnswer(answerField.text);
                   answerField.clear();
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      GameNotice.snackBar(
+                        context,
+                        'Response accepted. Connecting…',
+                      ),
+                    );
+                  }
                 } on Object catch (e) {
                   parseError = '$e';
                 } finally {
-                  if (mounted) _updateView(() => applying = false);
+                  if (mounted) {
+                    _updateView(() => applying = false);
+                    updateDialog?.call(() {});
+                  }
                 }
               },
         child: Text(applying ? 'Connecting…' : 'Apply response link'),

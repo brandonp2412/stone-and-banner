@@ -17,6 +17,8 @@ void main() {
     expect(report['protocol'], 'WebRTC');
     expect(report['peers'], isEmpty);
     expect((report['status'] as Map)['roomCreated'], true);
+    expect((report['signalling'] as Map)['enabled'], false);
+    expect((report['status'] as Map)['matchPaused'], false);
     expect(result, contains('host lobby created'));
     expect(result, contains('[IPv4 redacted]'));
     expect(result, isNot(contains('192.168.1.10')));

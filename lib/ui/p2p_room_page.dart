@@ -20,6 +20,7 @@ import '../engine/match.dart';
 import '../network/p2p_links.dart';
 import '../network/friends.dart';
 import '../network/p2p_room.dart';
+import '../network/p2p_signalling.dart';
 import '../network/room_host.dart';
 import '../network/p2p_transport.dart';
 import 'match_screen.dart';
@@ -34,9 +35,11 @@ class P2pRoomPage extends StatefulWidget {
     this.onExitToHome,
     this.friends,
     this.initialRoomKey,
+    this.enableSignalling = P2pSignalling.enabled,
   });
   final FriendsController? friends;
   final String? initialRoomKey;
+  final bool enableSignalling;
 
   final VoidCallback? onExitToHome;
 
@@ -233,6 +236,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     room = P2pRoom(
       shuffleTurns: true,
+      enableSignalling: widget.enableSignalling,
       onCheckpoint: (checkpoint) => unawaited(_saveHostedMatch(checkpoint)),
     )..addListener(_refresh);
     final friends = widget.friends;
@@ -533,7 +537,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
           child: SingleChildScrollView(
             child: ListenableBuilder(
               listenable: room,
-              builder: (_, _) => _manualPairing(),
+              builder: (_, _) => StatefulBuilder(
+                builder: (dialogContext, updateDialog) => _manualPairing(
+                  updateDialog: (update) {
+                    if (dialogContext.mounted) updateDialog(update);
+                  },
+                ),
+              ),
             ),
           ),
         ),
@@ -742,8 +752,21 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                                   ),
                                 if (room.isHost && room.roomLink == null)
                                   TextButton(
+                                    onPressed: room.enableSignalling
+                                        ? room.ensureInvitesConnected
+                                        : _showManualRecovery,
+                                    child: Text(
+                                      room.enableSignalling
+                                          ? 'Retry room invitation'
+                                          : 'Manual reconnection',
+                                    ),
+                                  ),
+                                if (room.isHost &&
+                                    room.roomLink == null &&
+                                    room.signallingError != null)
+                                  TextButton(
                                     onPressed: _showManualRecovery,
-                                    child: const Text('Reconnect a player'),
+                                    child: const Text('Advanced fallback'),
                                   ),
                                 if (room.canReconnectGuest)
                                   TextButton(

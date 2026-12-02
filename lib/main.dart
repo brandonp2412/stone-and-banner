@@ -367,8 +367,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     _pauseAi();
     _navigatorKey.currentState?.push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            P2pRoomPage(friends: _friends, initialRoomKey: invite.roomKey),
+        builder: (_) => P2pRoomPage(
+          enableSignalling: true,
+          friends: _friends,
+          initialRoomKey: invite.roomKey,
+        ),
       ),
     );
   }
@@ -726,8 +729,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         page != Page.board ||
         handoff ||
         aiActing ||
-        aiSeats.contains(current.actingSeat))
+        aiSeats.contains(current.actingSeat)) {
       return;
+    }
     final previous = _turnUndo.take(current);
     if (previous == null) return;
     setState(() => match = previous);
@@ -913,6 +917,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       home: switch (true) {
         _ when kIsWeb && !_dismissedInitialP2pLink && _hasInitialP2pLink =>
           P2pRoomPage(
+            enableSignalling: true,
             friends: _friends,
             onExitToHome: () => setState(() => _dismissedInitialP2pLink = true),
           ),
@@ -1003,6 +1008,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                                 await Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => P2pRoomPage(
+                                      enableSignalling: true,
                                       friends: _friends,
                                       initialRoomKey: recoveryRoomKey,
                                     ),
@@ -1023,7 +1029,10 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                         ),
                         onLan: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => P2pRoomPage(friends: _friends),
+                            builder: (_) => P2pRoomPage(
+                              enableSignalling: true,
+                              friends: _friends,
+                            ),
                           ),
                         ),
                       ),

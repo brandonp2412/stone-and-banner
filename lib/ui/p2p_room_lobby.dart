@@ -296,11 +296,10 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     if (room.isHost) ...[
       if (room.signallingError case final String error)
         Text(error, style: Theme.of(context).textTheme.bodySmall),
-      if (!room.signallingPreparing && room.roomLink == null)
-        _manualPairing()
-      else
+      if (room.roomLink == null &&
+          (!room.enableSignalling || room.signallingError != null))
         ExpansionTile(
-          title: const Text('Manual connection'),
+          title: const Text('Manual connection (advanced fallback)'),
           tilePadding: EdgeInsets.zero,
           children: [_manualPairing()],
         ),
