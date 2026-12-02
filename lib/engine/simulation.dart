@@ -120,7 +120,7 @@ class BalanceSimulation {
         if (site == null) continue;
         final valuePerPip =
             (site.structure.points) *
-            (1 + (MatchEngine.score(s, site.owner) / 15));
+            (1 + (MatchEngine.score(s, site.owner) / s.balance.renownTarget));
         value += site.owner == s.active ? -valuePerPip * 1.5 : valuePerPip;
       }
       if (t.productionNumber == null) value -= 12;

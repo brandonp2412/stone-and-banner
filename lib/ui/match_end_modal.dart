@@ -164,7 +164,7 @@ class _MatchEndModalState extends State<MatchEndModal>
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '$points / 15 Renown  ·  Round ${widget.state.round}',
+                    '$points / ${widget.state.balance.renownTarget} Renown  ·  Round ${widget.state.round}',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11,
@@ -217,7 +217,7 @@ class _MatchEndModalState extends State<MatchEndModal>
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              '${MatchEngine.score(widget.state, index)} / 15',
+                              '${MatchEngine.score(widget.state, index)} / ${widget.state.balance.renownTarget}',
                               style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w900,
@@ -569,7 +569,7 @@ class _MatchEndModalState extends State<MatchEndModal>
                                       ),
                                     ),
                                     Text(
-                                      '$points / 15 Renown  ·  Round ${widget.state.round}',
+                                      '$points / ${widget.state.balance.renownTarget} Renown  ·  Round ${widget.state.round}',
                                       style: TextStyle(
                                         fontSize: 10,
                                         color: gameColor(

@@ -123,7 +123,7 @@ abstract final class AiCardStrategy {
       );
       if (acceptance.isEmpty) continue;
       if (cautious &&
-          view.publicScores[offer.proposer] >= GameEngine.winningPoints - 2 &&
+          view.publicScores[offer.proposer] >= view.renownTarget - 2 &&
           view.publicScores[offer.proposer] > view.publicScores[view.seat]) {
         continue;
       }
@@ -146,7 +146,7 @@ abstract final class AiCardStrategy {
     final offer = offers.first;
     if (!offer.isCounter &&
         (!cautious ||
-            view.publicScores[offer.proposer] < GameEngine.winningPoints - 2 ||
+            view.publicScores[offer.proposer] < view.renownTarget - 2 ||
             view.publicScores[offer.proposer] <=
                 view.publicScores[view.seat])) {
       final counters = view.legalActions
@@ -378,7 +378,7 @@ abstract final class AiCardStrategy {
         !List.generate(view.publicScores.length, (i) => i).any(
           (seat) =>
               seat != view.seat &&
-              view.publicScores[seat] >= GameEngine.winningPoints - 2 &&
+              view.publicScores[seat] >= view.renownTarget - 2 &&
               view.publicScores[seat] > view.publicScores[view.seat] &&
               offer.gives.keys.any((g) => (view.publicGoals[seat][g] ?? 0) > 0),
         );

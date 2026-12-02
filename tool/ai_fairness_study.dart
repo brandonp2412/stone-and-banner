@@ -102,7 +102,7 @@ void main(List<String> args) {
           for (var seat = 0; seat < seats; seat++)
             MatchEngine.score(state, seat),
         ];
-        if (winner != null && scores[winner] < 15) {
+        if (winner != null && scores[winner] < state.balance.renownTarget) {
           throw StateError('Premature victory at seed=$seed');
         }
         records.add({

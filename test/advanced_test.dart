@@ -554,23 +554,23 @@ void main() {
       0,
       (sum, r) => sum + (s.players[0].stores[r] ?? 0),
     );
-    s = fund(s, 0, {Resource.wheat: 8 - total});
+    s = fund(s, 0, {Resource.wheat: 10 - total});
     final exposed = MatchEngine.roll(s);
     final protected = MatchEngine.roll(s.copyWith(fortified: {vertex}));
     int hand(MatchState state) => Resource.values.fold<int>(
       0,
       (sum, r) => sum + (state.players[0].stores[r] ?? 0),
     );
-    expect(hand(exposed), 8);
-    expect(exposed.pendingDiscards, {0: 4});
+    expect(hand(exposed), 10);
+    expect(exposed.pendingDiscards, {0: 5});
     expect(protected.pendingDiscards, isEmpty);
     final discarded = MatchEngine.apply(
       exposed,
       const HeuristicAi().choose(exposed)!,
     );
-    expect(hand(discarded), 4);
+    expect(hand(discarded), 5);
     conserved(discarded);
-    expect(hand(protected), 8);
+    expect(hand(protected), 10);
     expect(exposed.reaverPressure, 0);
     conserved(exposed);
     conserved(protected);

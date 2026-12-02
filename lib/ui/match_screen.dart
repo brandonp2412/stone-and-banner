@@ -1197,7 +1197,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             MatchPhase.roll => '',
             MatchPhase.bandit => 'Tap another hex, then choose a neighbour',
             MatchPhase.invasion => 'Review the fleet and your shared defence',
-            MatchPhase.finished => '15 Renown · a realm to remember',
+            MatchPhase.finished =>
+              '${s.balance.renownTarget} Renown · a realm to remember',
             MatchPhase.actions => switch (move) {
               _Move.road =>
                 '${_costLabel(MatchEngine.effectiveRoadCost(s))} · tap a connected edge',

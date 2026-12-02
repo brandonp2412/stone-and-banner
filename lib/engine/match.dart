@@ -153,7 +153,7 @@ class MatchEngine {
 
   static int? winner(MatchState s) {
     for (var i = 0; i < s.players.length; i++) {
-      if (score(s, i) >= GameEngine.winningPoints) return i;
+      if (score(s, i) >= s.balance.renownTarget) return i;
     }
     return null;
   }
@@ -1287,7 +1287,7 @@ class MatchEngine {
   static int handCapacity(MatchState s, int seat) {
     final p = s.players[seat];
     final forts = s.fortified.where((v) => s.sites[v]?.owner == seat).length;
-    return 7 +
+    return s.balance.baseHandCapacity +
         forts * 2 +
         (p.level(StrategyDeck.governance) >= 3 ? 2 : 0) +
         (p.level(StrategyDeck.commerce) >= 3 ? 2 : 0);
@@ -1297,6 +1297,10 @@ class MatchEngine {
       s.players[seat].stores.values.fold<int>(0, (a, b) => a + b);
 
   static int discardCountOnSeven(MatchState s, int seat) {
+    if (s.balance.discardConsecutiveSevenProtection &&
+        s.lastSevenDiscarders.contains(seat)) {
+      return 0;
+    }
     final total = resourceHandSize(s, seat);
     return total > handCapacity(s, seat) ? total ~/ 2 : 0;
   }
@@ -1370,21 +1374,12 @@ class MatchEngine {
   static MatchState _discardOnSeven(MatchState s) {
     final bank = Map<Resource, int>.of(s.bank);
     final players = List<PlayerState>.of(s.players);
+    final discards = discardsOnSeven(s);
     for (var i = 0; i < players.length; i++) {
+      if (!discards.containsKey(i)) continue;
       final p = players[i];
       final hand = Map<Resource, int>.of(p.stores);
-      final total = Resource.values.fold<int>(
-        0,
-        (sum, r) => sum + (hand[r] ?? 0),
-      );
-      final forts = s.fortified.where((v) => s.sites[v]?.owner == i).length;
-      final capacity =
-          7 +
-          forts * 2 +
-          (p.level(StrategyDeck.governance) >= 3 ? 2 : 0) +
-          (p.level(StrategyDeck.commerce) >= 3 ? 2 : 0);
-      if (total <= capacity) continue;
-      for (var count = total ~/ 2; count > 0; count--) {
+      for (var count = discards[i] ?? 0; count > 0; count--) {
         final goods = Resource.values.where((r) => (hand[r] ?? 0) > 0).toList()
           ..sort((a, b) {
             final amount = (hand[b] ?? 0).compareTo(hand[a] ?? 0);

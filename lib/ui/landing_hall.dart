@@ -94,7 +94,7 @@ class LandingHall extends StatelessWidget {
                 ),
                 SizedBox(height: compactLandscape ? 4 : 8),
                 Text(
-                  'Build, trade and defend your way to 15 Renown.',
+                  'Build, trade and defend your way to 17 Renown.',
                   style: TextStyle(
                     color: gameColor(context, const Color(0xffabbfc2)),
                     fontSize: 13,

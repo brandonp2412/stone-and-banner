@@ -203,6 +203,9 @@ abstract final class RoomProtocol {
           : const MatchBalance(),
       cardDeckVersion: data['cardDeckVersion'] as int? ?? 1,
       builders: (data['builders'] as List? ?? const []).cast<int>().toSet(),
+      lastSevenDiscarders: (data['lastSevenDiscarders'] as List? ?? const [])
+          .cast<int>()
+          .toSet(),
       board: board,
       topology: BoardTopology(board),
       players: players,

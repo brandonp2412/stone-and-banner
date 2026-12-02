@@ -240,7 +240,9 @@ void main() {
     final players = state.players.toList();
     players[state.active] = state.current.copyWith(
       charterPoints:
-          GameEngine.winningPoints - 1 - MatchEngine.score(state, state.active),
+          state.balance.renownTarget -
+          1 -
+          MatchEngine.score(state, state.active),
     );
     state = deal(
       state.copyWith(players: players, reaverPressure: state.raidInterval - 1),
@@ -265,7 +267,7 @@ void main() {
     final players = state.players.toList();
     players[proposer] = state.current.copyWith(
       charterPoints:
-          GameEngine.winningPoints - 1 - MatchEngine.score(state, proposer),
+          state.balance.renownTarget - 1 - MatchEngine.score(state, proposer),
     );
     state = state.copyWith(players: players);
     state = deal(state.copyWith(active: responder), {

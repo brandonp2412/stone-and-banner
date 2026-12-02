@@ -389,10 +389,10 @@ void _verifyScores(MatchState state) {
   }
   final winner = MatchEngine.winner(state);
   if (state.phase == MatchPhase.finished) {
-    if (winner == null || scores[winner] < 15) {
-      throw StateError('finished before 15: $scores');
+    if (winner == null || scores[winner] < state.balance.renownTarget) {
+      throw StateError('finished before victory target: $scores');
     }
   } else if (winner != null) {
-    throw StateError('score >= 15 without finished phase: $scores');
+    throw StateError('winning score without finished phase: $scores');
   }
 }

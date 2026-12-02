@@ -153,6 +153,8 @@ String _snapshot(MatchState s) => jsonEncode({
   'rollCount': s.rollCount,
   'bandit': s.banditTile,
   'builders': s.builders.toList()..sort(),
+  if (s.balance.discardConsecutiveSevenProtection)
+    'lastSevenDiscarders': s.lastSevenDiscarders.toList()..sort(),
   'holder': s.crownRoadHolder,
   'pressure': s.reaverPressure,
   'raidInterval': s.raidInterval,

@@ -514,9 +514,10 @@ class HeuristicAi {
         final points = state.sites[upgrade.vertex]!.structure == Structure.town
             ? 2
             : 1;
-        if (score + points >= GameEngine.winningPoints) return upgrade;
+        if (score + points >= state.balance.renownTarget) return upgrade;
       }
-      if (score + 1 >= GameEngine.winningPoints && legal.villages.isNotEmpty) {
+      if (score + 1 >= state.balance.renownTarget &&
+          legal.villages.isNotEmpty) {
         return legal.villages.first;
       }
     }

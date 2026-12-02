@@ -83,15 +83,15 @@ void main() {
     expect(MatchEngine.score(overtaken, 1), 2);
   });
 
-  test('fifteen points is the only victory threshold', () {
+  test('seventeen points is the new match victory threshold', () {
     final initial = MatchEngine.newGame(['A', 'B', 'C', 'D'], 819);
     // A synthetic score fixture checks winner threshold independently of AI
     // move selection. Full replay-based victories are sampled by the corpus.
     final players = initial.players.toList();
-    players[0] = players[0].copyWith(charterPoints: 14);
+    players[0] = players[0].copyWith(charterPoints: 16);
     final fourteen = initial.copyWith(players: players);
     expect(MatchEngine.winner(fourteen), isNull);
-    players[0] = players[0].copyWith(charterPoints: 15);
+    players[0] = players[0].copyWith(charterPoints: 17);
     final fifteen = initial.copyWith(players: players);
     expect(MatchEngine.winner(fifteen), 0);
   });

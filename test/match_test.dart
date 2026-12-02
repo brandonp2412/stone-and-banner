@@ -199,14 +199,15 @@ void main() {
     expect(MatchEngine.crownRoad(blocked, 0), lessThan(5));
   });
 
-  test('15 Renown wins with replacement structures', () {
+  test('17 Renown wins with replacement structures', () {
     final s = draft(52);
     final players = s.players.toList();
     players[0] = players[0].copyWith(
       buildings: List.filled(4, Structure.capital),
+      charterPoints: 1,
     );
     final winning = s.copyWith(players: players);
-    expect(MatchEngine.score(winning, 0), 16);
+    expect(MatchEngine.score(winning, 0), 17);
     expect(MatchEngine.winner(winning), 0);
   });
 

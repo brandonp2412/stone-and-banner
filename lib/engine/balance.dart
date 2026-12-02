@@ -13,6 +13,9 @@ class MatchBalance {
     this.raidBonusAfterFirst = 1,
     this.guardianHonourCap = 2,
     this.raidAidCap = 2,
+    this.discardConsecutiveSevenProtection = false,
+    this.baseHandCapacity = 7,
+    this.renownTarget = 15,
   }) : assert(catchupRate >= 2 && catchupRate <= 4),
        assert(reliefRolls >= 2 && reliefRolls <= 4),
        assert(stoneworksTier >= 2 && stoneworksTier <= 3),
@@ -22,7 +25,9 @@ class MatchBalance {
        assert(bazaarGoods >= 1 && bazaarGoods <= 2),
        assert(raidBonusAfterFirst >= 0 && raidBonusAfterFirst <= 2),
        assert(guardianHonourCap >= 0 && guardianHonourCap <= 5),
-       assert(raidAidCap >= 0 && raidAidCap <= 2);
+       assert(raidAidCap >= 0 && raidAidCap <= 2),
+       assert(baseHandCapacity >= 7 && baseHandCapacity <= 9),
+       assert(renownTarget >= 15 && renownTarget <= 17);
 
   final bool reworkedRealmRewards;
 
@@ -43,7 +48,17 @@ class MatchBalance {
   /// Shared emergency defence per raid. Zero preserves uncapped aid.
   final int raidAidCap;
 
-  static const baseline = MatchBalance(reworkedRealmRewards: true);
+  /// Players who discarded on the previous seven skip the next discard.
+  final bool discardConsecutiveSevenProtection;
+  final int baseHandCapacity, renownTarget;
+
+  static const previousBaseline = MatchBalance(reworkedRealmRewards: true);
+  static const baseline = MatchBalance(
+    reworkedRealmRewards: true,
+    discardConsecutiveSevenProtection: true,
+    baseHandCapacity: 8,
+    renownTarget: 17,
+  );
   static const legacy = MatchBalance(
     capstoneBasicBonus: 0,
     raidBonusAfterFirst: 0,
@@ -88,6 +103,10 @@ class MatchBalance {
     'raidBonusAfterFirst': raidBonusAfterFirst,
     'guardianHonourCap': guardianHonourCap,
     if (raidAidCap > 0) 'raidAidCap': raidAidCap,
+    if (discardConsecutiveSevenProtection)
+      'discardConsecutiveSevenProtection': 1,
+    if (baseHandCapacity != 7) 'baseHandCapacity': baseHandCapacity,
+    if (renownTarget != 15) 'renownTarget': renownTarget,
   };
 
   factory MatchBalance.fromJson(Map<String, dynamic>? json) {
@@ -114,6 +133,10 @@ class MatchBalance {
       raidBonusAfterFirst: read('raidBonusAfterFirst', 0, 0, 2),
       guardianHonourCap: read('guardianHonourCap', 0, 0, 5),
       raidAidCap: read('raidAidCap', 0, 0, 2),
+      discardConsecutiveSevenProtection:
+          read('discardConsecutiveSevenProtection', 0, 0, 1) == 1,
+      baseHandCapacity: read('baseHandCapacity', 7, 7, 9),
+      renownTarget: read('renownTarget', 15, 15, 17),
     );
   }
 }

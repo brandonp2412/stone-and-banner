@@ -277,11 +277,15 @@ MatchState _apply(
     if (value != 7) {
       s = MatchEngine._produce(s, value);
     } else {
+      final discards = MatchEngine.discardsOnSeven(s);
       s =
           (event.chooseDiscards
-                  ? s.copyWith(pendingDiscards: MatchEngine.discardsOnSeven(s))
+                  ? s.copyWith(pendingDiscards: discards)
                   : MatchEngine._discardOnSeven(s))
               .copyWith(
+                lastSevenDiscarders: s.balance.discardConsecutiveSevenProtection
+                    ? discards.keys.toSet()
+                    : const {},
                 reaverPressure:
                     s.reaverPressure + (s.raidInterval == 3 ? 1 : 0),
               );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/board.dart';
+import 'package:stone_and_banner/engine/balance.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/network/room_protocol.dart';
@@ -13,7 +14,11 @@ import 'advanced_test.dart' show draft, fund;
 import 'new_gameplay_widget_test.dart' show capture;
 
 MatchState seven() {
-  var state = draft(55).copyWith(phase: MatchPhase.roll);
+  var state = draft(
+    55,
+    3,
+    MatchBalance.previousBaseline,
+  ).copyWith(phase: MatchPhase.roll);
   final players = state.players.toList();
   for (var i = 0; i < players.length; i++) {
     players[i] = players[i].copyWith(

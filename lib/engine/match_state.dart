@@ -124,6 +124,7 @@ class MatchState {
     this.firstCapitalOwner,
     this.lastInvasion = '',
     Set<int> builders = const {},
+    Set<int> lastSevenDiscarders = const {},
     Set<int> catchupUsed = const {},
     Map<StrategyDeck, List<int>> drawPiles = const {},
     Map<StrategyDeck, List<int>> discardPiles = const {},
@@ -152,6 +153,7 @@ class MatchState {
        reliefUsed = Set.unmodifiable(reliefUsed),
        bank = Map.unmodifiable(bank),
        builders = Set.unmodifiable(builders),
+       lastSevenDiscarders = Set.unmodifiable(lastSevenDiscarders),
        catchupUsed = Set.unmodifiable(catchupUsed),
        drawPiles = Map.unmodifiable(
          drawPiles.map(
@@ -202,6 +204,7 @@ class MatchState {
 
   /// Players who have built something after the free setup placements.
   final Set<int> builders;
+  final Set<int> lastSevenDiscarders;
   final Set<int> catchupUsed;
   final Map<StrategyDeck, List<int>> drawPiles, discardPiles;
   final String lastCardEvent;
@@ -247,6 +250,7 @@ class MatchState {
     int? crownRoadHolder,
     bool clearRoadHolder = false,
     Set<int>? builders,
+    Set<int>? lastSevenDiscarders,
     Set<int>? catchupUsed,
     Map<StrategyDeck, List<int>>? drawPiles,
     Map<StrategyDeck, List<int>>? discardPiles,
@@ -298,6 +302,7 @@ class MatchState {
         ? null
         : crownRoadHolder ?? this.crownRoadHolder,
     builders: builders ?? this.builders,
+    lastSevenDiscarders: lastSevenDiscarders ?? this.lastSevenDiscarders,
     catchupUsed: catchupUsed ?? this.catchupUsed,
     drawPiles: drawPiles ?? this.drawPiles,
     discardPiles: discardPiles ?? this.discardPiles,

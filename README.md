@@ -1,6 +1,6 @@
 # Stone & Banner
 
-A turn-based strategy board game. Build, trade and defend your realm. First to 15 Renown wins.
+A turn-based strategy board game. Build, trade and defend your realm. First to 17 Renown wins.
 
 [Play online](https://brandonp2412.github.io/stone-and-banner/) | [Download for Android, Linux and Windows](https://github.com/brandonp2412/stone-and-banner/releases)
 

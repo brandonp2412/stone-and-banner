@@ -11,7 +11,8 @@ void main(List<String> args) {
   final selected = args.length > 3 ? args[3].split(',') : <String>[];
   final firstSeed = args.length > 4 ? int.parse(args[4]) : 1000;
   final variants = {
-    'original': MatchBalance.baseline,
+    'original': MatchBalance.previousBaseline,
+    'seven_discard_protection': MatchBalance.baseline,
     'trailing_2_to_1': MatchBalance.enhancedTrade,
     'relief_after_2_dry': MatchBalance.earlierRelief,
     'stoneworks_at_III': MatchBalance.slowerStoneworks,

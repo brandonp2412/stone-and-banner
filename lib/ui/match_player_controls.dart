@@ -250,7 +250,7 @@ extension _MatchPlayerControls on _MatchViewState {
           10 +
           2 +
           scaler.scale(20) * 1.4 +
-          textWidth(' /15', 10);
+          textWidth(' /${s.balance.renownTarget}', 10);
       return content.ceilToDouble().clamp(
         124.0 * scaler.scale(12) / 12,
         260.0 * scaler.scale(12) / 12,
@@ -341,7 +341,7 @@ extension _MatchPlayerControls on _MatchViewState {
                   ? 'own-player-tile'
                   : 'player-tile-$i',
               label:
-                  '${s.players[i].id}, ${MatchEngine.score(s, i)} of 15 Renown${switch (true) {
+                  '${s.players[i].id}, ${MatchEngine.score(s, i)} of ${s.balance.renownTarget} Renown${switch (true) {
                     _ when i == winner => ', winner',
                     _ => i == s.actingSeat && winner == null ? ', active player' : '',
                   }}',
@@ -501,7 +501,7 @@ extension _MatchPlayerControls on _MatchViewState {
                             ),
                             if (!portrait)
                               Text(
-                                ' /15',
+                                ' /${s.balance.renownTarget}',
                                 style: TextStyle(
                                   fontSize: 10,
                                   height: 1.2,

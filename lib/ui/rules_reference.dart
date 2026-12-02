@@ -48,7 +48,7 @@ final List<RuleSection> rulesReference = [
         title: 'How to score',
         text:
             'The match ends as soon as a player reaches '
-            '${GameEngine.winningPoints} Renown. A Village is worth 1, a Town '
+            '17 Renown in new matches (15 in older saves). A Village is worth 1, a Town '
             '2 and a Capital 4. Upgrading replaces the old building value. '
             'The first player to build a Capital also earns a permanent '
             'Charter Point worth 1 Renown. Guardian’s Honour earned from '
@@ -122,9 +122,10 @@ final List<RuleSection> rulesReference = [
             'A seven skips the harvest. Every player over their safe hand '
             'size must return half their goods to the bank, rounded down. '
             'Count both basic goods and commodities. The base safe size '
-            'is 7, plus 2 per fortified building, 2 at Commerce tier 3 and '
+            'is 8 in new matches (7 in older saves), plus 2 per fortified building, 2 at Commerce tier 3 and '
             '2 at Governance tier 3. The bonuses stack. Strategy Cards '
-            'have a separate hand limit.',
+            'have a separate hand limit. In new matches, if you discard on a '
+            'seven, you are exempt from discarding on the very next seven.',
       ),
       (
         title: 'Moving the Bandit and stealing',

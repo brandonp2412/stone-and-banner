@@ -12,10 +12,10 @@ import 'package:stone_and_banner/ui/resource_harvest.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
-  test('a sole active defender wins immediately when Honour reaches 15', () {
+  test('a sole active defender wins immediately when Honour reaches 17', () {
     final base = tableWithSupplies();
     final players = base.players.toList();
-    players[0] = players[0].copyWith(guardianHonour: 1, charterPoints: 10);
+    players[0] = players[0].copyWith(guardianHonour: 1, charterPoints: 12);
     final state = base.copyWith(
       phase: MatchPhase.invasion,
       invasionAid: 2,
@@ -26,9 +26,9 @@ void main() {
       },
       guards: {0: const GuardPiece(0, GuardRank.champion, true, -1)},
     );
-    expect(MatchEngine.score(state, 0), 14);
+    expect(MatchEngine.score(state, 0), 16);
     final after = MatchEngine.apply(state, const ResolveInvasion());
-    expect(MatchEngine.score(after, 0), 15);
+    expect(MatchEngine.score(after, 0), 17);
     expect(after.phase, MatchPhase.finished);
     expect(MatchEngine.winner(after), 0);
   });

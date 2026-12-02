@@ -23,6 +23,7 @@ class AiTurnView {
     required this.round,
     required this.eventOrdinal,
     required this.publicScores,
+    required this.renownTarget,
     required this.publicGoals,
     required this.publicProduction,
     required this.ownGoods,
@@ -36,6 +37,7 @@ class AiTurnView {
   final int seat, activeSeat, round, eventOrdinal, actionsSinceRoll;
   final MatchPhase phase;
   final List<int> publicScores;
+  final int renownTarget;
 
   /// Public build costs and resource access, never opponents' private hands.
   final List<Map<Resource, int>> publicGoals;
@@ -227,6 +229,7 @@ abstract final class AiActionAdapter {
     return AiTurnView._(
       state.seed,
       boardSeed: state.board.seed,
+      renownTarget: state.balance.renownTarget,
       seat: seat,
       phase: state.phase,
       activeSeat: state.active,

@@ -118,9 +118,9 @@ Future<void> selectMobileCategory(WidgetTester tester, String category) async {
 void main() {
   testWidgets('all four scores fit the compact standings', (tester) async {
     await display(tester, const Size(640, 320), tableWithSupplies());
-    expect(find.text(' /15'), findsNWidgets(4));
+    expect(find.text(' /17'), findsNWidgets(4));
     expect(
-      tester.getRect(find.text(' /15').last).right,
+      tester.getRect(find.text(' /17').last).right,
       lessThanOrEqualTo(640 - 42),
     );
     expect(tester.takeException(), isNull);
@@ -149,7 +149,11 @@ void main() {
   ) async {
     final before = tableWithSupplies();
     final players = before.players.toList();
-    players[before.active] = before.current.copyWith(guardianHonour: 13);
+    players[before.active] = before.current.copyWith(
+      guardianHonour:
+          before.balance.renownTarget -
+          MatchEngine.score(before, before.active),
+    );
     final state = before.copyWith(phase: MatchPhase.finished, players: players);
     final events = <MatchEvent>[];
     await display(tester, const Size(640, 320), state, onEvent: events.add);

@@ -12,7 +12,7 @@ MatchState finaleFixture() {
     'Rowan of the northern coast',
   ], 800).copyWith(phase: MatchPhase.finished);
   final players = state.players.toList();
-  players[0] = players[0].copyWith(guardianHonour: 15);
+  players[0] = players[0].copyWith(guardianHonour: state.balance.renownTarget);
   return state.copyWith(players: players);
 }
 

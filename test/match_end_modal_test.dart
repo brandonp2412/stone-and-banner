@@ -10,7 +10,10 @@ import 'landscape_tabletop_test.dart' show tableWithSupplies;
 MatchState finishedFor(int winner) {
   final initial = tableWithSupplies();
   final players = initial.players.toList();
-  players[winner] = players[winner].copyWith(guardianHonour: 13);
+  players[winner] = players[winner].copyWith(
+    guardianHonour:
+        initial.balance.renownTarget - MatchEngine.score(initial, winner),
+  );
   final state = initial.copyWith(players: players, phase: MatchPhase.finished);
   assert(MatchEngine.winner(state) == winner);
   return state;
