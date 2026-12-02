@@ -300,6 +300,30 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     }
   }
 
+  (String?, int)? _recentMatch;
+  final _recordedPlayers = <String>{};
+
+  void _recordRecentPlayers() {
+    final friends = widget.friends;
+    if (friends == null || !room.started) return;
+    final match = (room.roomId, room.generation);
+    if (_recentMatch != match) {
+      _recentMatch = match;
+      _recordedPlayers.clear();
+    }
+    final players = [
+      for (final player in room.playedWith)
+        if (_recordedPlayers.add(player.id)) player,
+    ];
+    if (players.isEmpty) return;
+    unawaited(
+      friends.recordRecentPlayers(players).catchError((Object error) {
+        _recordedPlayers.removeAll(players.map((player) => player.id));
+        debugPrint('Could not save recent players: $error');
+      }),
+    );
+  }
+
   void _refresh() {
     if (!mounted) return;
     final joined = _joinFeedback.update(
@@ -314,6 +338,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         if (mounted && !room.started) _joinFeedback.announce(joined);
       });
     }
+    _recordRecentPlayers();
     _syncBackgroundService();
     _syncBrowserBack();
     widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;

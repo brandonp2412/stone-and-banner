@@ -172,6 +172,20 @@ class P2pRoom extends ChangeNotifier {
   HostedRoom? _room;
   final Map<String, int> _peerSeats = {};
   final Map<int, String> friendIds = {};
+
+  /// Only connected human participants of a started match, never lobby-only
+  /// encounters or bots. IDs can arrive after the match has started.
+  List<FriendContact> get playedWith => [
+    if (started && connected && seat != null)
+      for (var i = 0; i < players.length; i++)
+        if (i != seat &&
+            !botSeats.contains(i) &&
+            i < connectedPlayers.length &&
+            connectedPlayers[i] &&
+            validFriendId(friendIds[i]))
+          FriendContact(friendIds[i]!, players[i]),
+  ];
+
   String? _friendId;
   String? get onlineRoomKey => _signalling != null ? _signallingKey : null;
 

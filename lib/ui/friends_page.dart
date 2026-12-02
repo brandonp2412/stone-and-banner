@@ -173,16 +173,24 @@ class _FriendsPageState extends State<FriendsPage> {
           builder: (context, _) {
             final contacts = friends.contacts;
             final knownIds = contacts.map((f) => f.id).toSet();
-            final suggestions = suggested.where(
-              (f) => !knownIds.contains(f.id),
-            );
+            final suggestions = suggested
+                .where((f) => !knownIds.contains(f.id))
+                .toList();
+            final suggestedIds = suggestions.map((f) => f.id).toSet();
+            final recent = friends.recentPlayers
+                .where(
+                  (f) =>
+                      !knownIds.contains(f.id) && !suggestedIds.contains(f.id),
+                )
+                .toList();
             return ListView(
+              key: const ValueKey('friends-list'),
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
                   hosting
                       ? 'Invite a friend directly to this lobby. They can accept in Stone & Banner.'
-                      : 'Add players from a multiplayer lobby to invite them again later.',
+                      : 'Add friends to invite them to future matches.',
                 ),
                 if (hosting && roomKey == null)
                   const Text('Waiting for the invitation service…'),
@@ -319,6 +327,32 @@ class _FriendsPageState extends State<FriendsPage> {
                       onPressed: () => friends.removeLegacy(name),
                     ),
                   ),
+                if (!hosting || recent.isNotEmpty) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    'Recently played with',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  if (recent.isEmpty)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: Text('No recent players.'),
+                    ),
+                  for (final player in recent)
+                    ListTile(
+                      leading: const Icon(Icons.history),
+                      title: Text(player.name),
+                      trailing: Semantics(
+                        identifier: 'friend-add-${player.id}',
+                        child: TextButton.icon(
+                          key: ValueKey('friend-add-${player.id}'),
+                          onPressed: () => friends.add(player),
+                          icon: const Icon(Icons.person_add_alt_1),
+                          label: const Text('Add friend'),
+                        ),
+                      ),
+                    ),
+                ],
               ],
             );
           },

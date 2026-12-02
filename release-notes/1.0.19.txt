@@ -1,0 +1,2 @@
+- Add recent multiplayer opponents as friends directly from the Friends screen. Recent players are remembered across app restarts.
+- Refresh the store and README screenshots.

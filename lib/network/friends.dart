@@ -45,6 +45,9 @@ class FriendsController extends ChangeNotifier {
   // public ID stored by other players, so rotating it breaks their invitations.
   static const _identityKey = 'friends_identity_v2';
   static const _contactsKey = 'friends_contacts_v2';
+  static const _recentKey = 'friends_recent_v1';
+  static const _recentLimit = 50;
+  final List<FriendContact> _recent = [];
   static const _legacyKey = 'multiplayer_friends_v1';
   final Map<String, FriendContact> _contacts = {};
   final Set<String> _legacy = {};
@@ -138,6 +141,7 @@ class FriendsController extends ChangeNotifier {
   List<FriendContact> get contacts =>
       _contacts.values.toList()
         ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<FriendContact> get recentPlayers => List.unmodifiable(_recent);
   List<String> get legacy => _legacy.toList()..sort();
   List<FriendInvite> get inbox => _inbox.where((i) => !i.expired).toList();
 
@@ -169,6 +173,22 @@ class FriendsController extends ChangeNotifier {
         /* Ignore corrupt individual records. */
       }
     }
+    for (final raw in prefs.getStringList(_recentKey) ?? <String>[]) {
+      try {
+        final data = jsonDecode(raw);
+        if (validFriendId(data['id']) &&
+            data['id'] != id &&
+            data['name'] is String &&
+            !_recent.any((player) => player.id == data['id'])) {
+          _recent.add(
+            FriendContact(data['id'] as String, data['name'] as String),
+          );
+          if (_recent.length == _recentLimit) break;
+        }
+      } on Object {
+        // Ignore corrupt individual records.
+      }
+    }
     _legacy.addAll(prefs.getStringList(_legacyKey) ?? []);
     notifyListeners();
     if (networkEnabled) unawaited(_connect());
@@ -181,6 +201,28 @@ class FriendsController extends ChangeNotifier {
         jsonEncode({'id': contact.id, 'name': contact.name}),
     ]);
     await prefs.setStringList(_legacyKey, _legacy.toList());
+  }
+
+  /// Record actual match participants, newest matches first.
+  Future<void> recordRecentPlayers(Iterable<FriendContact> players) async {
+    await initialize();
+    if (_closed) return;
+    final unique = <String, FriendContact>{
+      for (final player in players)
+        if (validFriendId(player.id) && player.id != id) player.id: player,
+    };
+    if (unique.isEmpty) return;
+    _recent.removeWhere((player) => unique.containsKey(player.id));
+    _recent.insertAll(0, unique.values);
+    if (_recent.length > _recentLimit) {
+      _recent.removeRange(_recentLimit, _recent.length);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_recentKey, [
+      for (final player in _recent)
+        jsonEncode({'id': player.id, 'name': player.name}),
+    ]);
+    if (!_closed) notifyListeners();
   }
 
   Future<void> add(FriendContact contact) async {
