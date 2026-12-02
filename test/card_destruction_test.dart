@@ -9,6 +9,7 @@ import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/network/room_protocol.dart';
 import 'package:stone_and_banner/network/p2p_room.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
+import 'package:stone_and_banner/ui/resource_icon.dart';
 
 import 'portrait_visual_audit_test.dart' show portraitSetup;
 import 'strategy_cards_test.dart' as fixtures;
@@ -201,8 +202,15 @@ void main() {
     testWidgets(
       'offline ${auto ? 'auto' : 'manual'} skip publishes loss and resumes',
       (tester) async {
-        await portraitSetup(tester);
+        // These behavioral tests do not need golden fonts. Registering them
+        // again sends asynchronous system-font notifications that can outlive
+        // the widget tree on CI.
         tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.runAsync(loadResourceIcons);
+        await tester.runAsync(loadTabletopArt);
         SharedPreferences.setMockInitialValues({
           'gameplay_hints_enabled': false,
         });
@@ -267,7 +275,7 @@ void main() {
         }
         expect((app.match as MatchState).events.length, greaterThan(count));
         await tester.pumpWidget(const SizedBox.shrink());
-        await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
       },
     );
   }
