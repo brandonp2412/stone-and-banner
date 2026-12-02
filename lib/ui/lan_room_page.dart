@@ -1,3 +1,5 @@
+import 'menu_section.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -409,7 +411,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
               'Host from Android or Linux. For browser games, use Multiplayer.',
             ),
           ],
-          const SizedBox(height: 16),
+          const MenuSection('Connection', icon: Icons.wifi),
           if (!kIsWeb)
             SegmentedButton<bool>(
               segments: const [
@@ -441,6 +443,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
           ),
           const SizedBox(height: 14),
           if (host) ...[
+            const MenuSection('Total players', icon: Icons.groups_outlined),
             Wrap(
               spacing: 8,
               runSpacing: 4,

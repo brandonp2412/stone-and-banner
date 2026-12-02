@@ -164,16 +164,36 @@ extension _AppSettings on _StoneBannerAppState {
                                 children: [
                                   Expanded(
                                     child: ListView(
-                                      children: [hints, icons, appearance],
+                                      children: [
+                                        const MenuSection(
+                                          'Visual style',
+                                          icon: Icons.palette_outlined,
+                                        ),
+                                        icons,
+                                        appearance,
+                                        const MenuSection(
+                                          'Gameplay',
+                                          icon: Icons.sports_esports_outlined,
+                                        ),
+                                        hints,
+                                      ],
                                     ),
                                   ),
                                   const VerticalDivider(width: 1),
                                   Expanded(
                                     child: ListView(
                                       children: [
+                                        const MenuSection(
+                                          'Computer turns',
+                                          icon: Icons.smart_toy_outlined,
+                                        ),
                                         background,
                                         skipBots,
                                         delay,
+                                        const MenuSection(
+                                          'Updates',
+                                          icon: Icons.system_update,
+                                        ),
                                         const AppUpdateSettings(compact: true),
                                       ],
                                     ),
@@ -194,16 +214,42 @@ extension _AppSettings on _StoneBannerAppState {
                               onBack: () => Navigator.of(context).pop(),
                             ),
                           Expanded(
-                            child: ListView(
-                              children: [
-                                hints,
-                                icons,
-                                appearance,
-                                background,
-                                skipBots,
-                                delay,
-                                const AppUpdateSettings(compact: false),
-                              ],
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 620,
+                                ),
+                                child: ListView(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  children: [
+                                    const MenuSection(
+                                      'Visual style',
+                                      icon: Icons.palette_outlined,
+                                    ),
+                                    icons,
+                                    appearance,
+                                    const MenuSection(
+                                      'Gameplay',
+                                      icon: Icons.sports_esports_outlined,
+                                    ),
+                                    hints,
+                                    background,
+                                    const MenuSection(
+                                      'Computer turns',
+                                      icon: Icons.smart_toy_outlined,
+                                    ),
+                                    skipBots,
+                                    delay,
+                                    const MenuSection(
+                                      'Updates',
+                                      icon: Icons.system_update,
+                                    ),
+                                    const AppUpdateSettings(compact: false),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
                         ],

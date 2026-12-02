@@ -4,7 +4,6 @@ extension _P2pRoomSetup on _P2pRoomPageState {
   Widget _pane(String title, List<Widget> children) {
     final showHeader = MediaQuery.sizeOf(context).width < 900;
     return SafeArea(
-      bottom: false,
       child: Column(
         children: [
           if (showHeader)
@@ -148,6 +147,9 @@ extension _P2pRoomSetup on _P2pRoomPageState {
                         identifier: 'p2p-host',
                         child: FilledButton.icon(
                           key: ValueKey('p2p-host'),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                          ),
                           onPressed: _host,
                           icon: const Icon(Icons.groups),
                           label: const Text('Host game'),
@@ -190,16 +192,14 @@ extension _P2pRoomSetup on _P2pRoomPageState {
     _ => switch (true) {
       _ when isCompactLandscape(context) && incoming == null => _compactSetup(),
       _ => _pane('Host or join', [
-        const SizedBox(height: 8),
-        Text(switch (true) {
-          _ when incoming?['type'] == 'room' =>
-            _hasSavedSeat
-                ? 'Reconnect to your saved seat.'
-                : 'Enter your name and join.',
-          _ => 'Host a game or paste an invitation.',
-        }),
-        const SizedBox(height: 8),
+        if (incoming != null) ...[
+          MenuSection(
+            _hasSavedSeat ? 'Saved seat' : 'Your invitation',
+            icon: Icons.link,
+          ),
+        ],
         if (incoming == null) ...[
+          const MenuSection('Join a friend', icon: Icons.link),
           Semantics(
             identifier: 'p2p-invite-field',
             child: TextField(
@@ -229,7 +229,9 @@ extension _P2pRoomSetup on _P2pRoomPageState {
               label: const Text('Join from invitation'),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          const Divider(),
+          const MenuSection('Host a game', icon: Icons.groups_outlined),
         ],
         Semantics(
           identifier: 'p2p-name',
@@ -276,7 +278,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
             ),
           ),
         ] else ...[
-          Text('Players', style: Theme.of(context).textTheme.titleSmall),
+          Text('Total players', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           LayoutBuilder(
             builder: (context, constraints) => SegmentedButton<int>(
@@ -307,6 +309,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
             identifier: 'p2p-host',
             child: FilledButton.icon(
               key: ValueKey('p2p-host'),
+              style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
               onPressed: _host,
               icon: const Icon(Icons.groups),
               label: const Text('Host game'),

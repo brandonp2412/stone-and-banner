@@ -5,6 +5,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     identifier: 'p2p-start',
     child: FilledButton.icon(
       key: ValueKey('p2p-start'),
+      style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
       onPressed: room.canStart
           ? () {
               try {
@@ -83,7 +84,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
   );
 
   List<Widget> _lobbyControls() => [
-    const SizedBox(height: 8),
+    const MenuSection('Connection', icon: Icons.link),
     Semantics(
       identifier: room.connected ? 'p2p-connected' : 'p2p-connection-status',
       child: Text(switch (true) {
@@ -191,10 +192,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     Row(
       children: [
         Expanded(
-          child: Text(
-            'Players',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
+          child: const MenuSection('Players', icon: Icons.groups_outlined),
         ),
         Semantics(
           identifier: 'p2p-friends',
@@ -210,6 +208,10 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     for (var i = 0; i < room.capacity; i++)
       ListTile(
         key: ValueKey('lobby-player-$i'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        tileColor: i == room.seat
+            ? Theme.of(context).colorScheme.secondaryContainer
+            : null,
         dense: true,
         visualDensity: isCompactLandscape(context)
             ? VisualDensity.compact

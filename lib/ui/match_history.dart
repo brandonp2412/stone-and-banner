@@ -1,3 +1,5 @@
+import 'menu_section.dart';
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -150,11 +152,9 @@ class _MatchHistoryPageState extends State<MatchHistoryPage> {
                                     .length;
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 12),
-                                  child: Text(
+                                  child: MenuSection(
                                     '${history.length} ${history.length == 1 ? 'match' : 'matches'} · $finished finished',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium,
+                                    icon: Icons.history,
                                   ),
                                 );
                               }

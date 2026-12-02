@@ -18,7 +18,6 @@ void main() {
       tester.getSize(find.byKey(const ValueKey('stone-home-page'))),
       const Size(1920, 1032),
     );
-    expect(find.text('WELCOME TO THE TABLE'), findsOneWidget);
     for (final label in [
       'Offline',
       'Learn the rules',

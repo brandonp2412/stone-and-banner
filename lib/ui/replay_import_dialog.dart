@@ -21,7 +21,13 @@ class _ReplayImportDialogState extends State<ReplayImportDialog> {
 
   @override
   Widget build(BuildContext context) => CompactAlertDialog(
-    title: const Text('Import replay'),
+    title: const Row(
+      children: [
+        Icon(Icons.file_download_outlined),
+        SizedBox(width: 10),
+        Expanded(child: Text('Import replay')),
+      ],
+    ),
     scrollable: true,
     insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     titlePadding: const EdgeInsets.fromLTRB(16, 12, 16, 4),

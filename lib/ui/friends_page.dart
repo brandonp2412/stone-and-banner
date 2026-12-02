@@ -1,3 +1,5 @@
+import 'menu_section.dart';
+
 import 'package:flutter/material.dart';
 
 import 'game_notice.dart';
@@ -186,21 +188,15 @@ class _FriendsPageState extends State<FriendsPage> {
               key: const ValueKey('friends-list'),
               padding: const EdgeInsets.all(16),
               children: [
-                Text(
-                  hosting
-                      ? 'Invite a friend directly to this lobby. They can accept in Stone & Banner.'
-                      : 'Add friends to invite them to future matches.',
-                ),
+                if (hosting)
+                  const Text('Invite a friend directly to this lobby.'),
                 if (hosting && roomKey == null)
                   const Text('Waiting for the invitation service…'),
                 if (hosting && !hasRoomSpace)
                   const Text('Free a seat before inviting another player.'),
                 const SizedBox(height: 12),
                 if (friends.inbox.isNotEmpty) ...[
-                  Text(
-                    'Invitations',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  const MenuSection('Invitations', icon: Icons.mail_outline),
                   for (final invite in friends.inbox)
                     ListTile(
                       title: Text('${invite.name} invited you'),
@@ -220,6 +216,11 @@ class _FriendsPageState extends State<FriendsPage> {
                       ),
                     ),
                 ],
+                if (suggestions.isNotEmpty)
+                  const MenuSection(
+                    'In this room',
+                    icon: Icons.groups_outlined,
+                  ),
                 for (final contact in suggestions)
                   ListTile(
                     leading: const Icon(Icons.person_outline),
@@ -240,6 +241,7 @@ class _FriendsPageState extends State<FriendsPage> {
                     title: Text(name),
                     subtitle: const Text('Update both apps to add as a friend'),
                   ),
+                const MenuSection('Your friends', icon: Icons.people_outline),
                 if (contacts.isEmpty &&
                     suggestions.isEmpty &&
                     friends.legacy.isEmpty)
@@ -329,9 +331,9 @@ class _FriendsPageState extends State<FriendsPage> {
                   ),
                 if (!hosting || recent.isNotEmpty) ...[
                   const SizedBox(height: 24),
-                  Text(
+                  const MenuSection(
                     'Recently played with',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    icon: Icons.history,
                   ),
                   if (recent.isEmpty)
                     const Padding(

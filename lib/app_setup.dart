@@ -31,13 +31,13 @@ extension _AppSetup on _StoneBannerAppState {
       final optionChildren = <Widget>[
         if (!showHeader)
           Text('Match setup', style: Theme.of(context).textTheme.headlineSmall),
-        Text('Who’s playing?', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
+        const MenuSection('Who’s playing?', icon: Icons.groups_outlined),
         choices([
           Semantics(
             identifier: 'setup-hot-seat',
             child: ChoiceChip(
               key: ValueKey('setup-hot-seat'),
+              avatar: const Icon(Icons.people_outline),
               label: const SizedBox(
                 width: double.infinity,
                 child: Text('Hot-seat', textAlign: TextAlign.center),
@@ -50,6 +50,7 @@ extension _AppSetup on _StoneBannerAppState {
             identifier: 'setup-bots',
             child: ChoiceChip(
               key: ValueKey('setup-bots'),
+              avatar: const Icon(Icons.smart_toy_outlined),
               label: const SizedBox(
                 width: double.infinity,
                 child: Text('Vs bots', textAlign: TextAlign.center),
@@ -59,12 +60,7 @@ extension _AppSetup on _StoneBannerAppState {
             ),
           ),
         ]),
-        const SizedBox(height: 16),
-        const Text(
-          'Total players',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 6),
+        const MenuSection('Total players', icon: Icons.event_seat_outlined),
         choices([
           for (final count in [3, 4, 5, 6])
             Semantics(
@@ -115,9 +111,11 @@ extension _AppSetup on _StoneBannerAppState {
             ),
           ],
         ] else
-          Text(
+          MenuSection(
             computerOpponents ? 'Computer opponents' : 'Your table',
-            style: Theme.of(context).textTheme.titleLarge,
+            icon: computerOpponents
+                ? Icons.smart_toy_outlined
+                : Icons.table_restaurant_outlined,
           ),
         if (computerOpponents) ...[
           const SizedBox(height: 8),
@@ -184,7 +182,6 @@ extension _AppSetup on _StoneBannerAppState {
             key: const ValueKey('setup-player-names'),
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 4),
           const SizedBox(height: 8),
         ] else
           const SizedBox(height: 6),
@@ -230,6 +227,7 @@ extension _AppSetup on _StoneBannerAppState {
               identifier: 'setup-start',
               child: FilledButton.icon(
                 key: ValueKey('setup-start'),
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
                 onPressed: () => confirmStart(context),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: Text(

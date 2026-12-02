@@ -138,6 +138,10 @@ class _RulesPageState extends State<RulesPage> {
                           ];
                           final icon = _sectionIcon(section.id);
                           return Card(
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             margin: const EdgeInsets.only(bottom: 8),
                             clipBehavior: Clip.antiAlias,
                             child: searching
