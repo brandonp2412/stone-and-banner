@@ -29,8 +29,9 @@ class ChromeHarness {
             endpoint.resolve('status'),
           )).close();
           await response.drain<void>();
-          if (response.statusCode == 200)
+          if (response.statusCode == 200) {
             return ChromeHarness._(process, endpoint);
+          }
         } on SocketException {
           // ChromeDriver is still starting.
         }
@@ -89,21 +90,24 @@ class ChromeHarness {
     final page = BrowserPage(session);
     sessions.add(page);
     try {
-      if (theme != null)
+      if (theme != null) {
         await page.cdp('Emulation.setEmulatedMedia', {
           'features': [
             {'name': 'prefers-color-scheme', 'value': theme},
             {'name': 'prefers-reduced-motion', 'value': 'reduce'},
           ],
         });
-      if (initScript != null)
+      }
+      if (initScript != null) {
         await page.cdp('Page.addScriptToEvaluateOnNewDocument', {
           'source': initScript,
         });
-      if (clipboard)
+      }
+      if (clipboard) {
         await page.cdp('Browser.grantPermissions', {
           'permissions': ['clipboardReadWrite', 'clipboardSanitizedWrite'],
         });
+      }
       return page;
     } catch (_) {
       await page.close();

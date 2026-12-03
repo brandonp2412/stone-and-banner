@@ -80,6 +80,7 @@ class TradeMarket extends StatelessWidget {
         MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height;
     final expandedActions =
         !compactLandscape &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18 &&
         incoming.isEmpty &&
         outgoing.isEmpty &&
         onlyIncomingOfferId == null;

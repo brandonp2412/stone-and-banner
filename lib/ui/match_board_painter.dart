@@ -381,16 +381,203 @@ void _paintBoardLabel(
   p.dispose();
 }
 
+// Each stationary token is rasterized at its actual physical-pixel position.
+// Reusing these exact sprites preserves the original vector ink, gradients
+// and shadow while avoiding repeated offscreen blur passes during a roll.
+class _ProductionAtlas {
+  const _ProductionAtlas(this.image, this.cell, this.ratio, this.origins);
+  final ui.Image image;
+  final int cell;
+  final double ratio;
+  final Map<int, Offset> origins;
+  static const columns = 5;
+
+  Rect _source(int index) => Rect.fromLTWH(
+    (index % columns * cell).toDouble(),
+    (index ~/ columns * cell).toDouble(),
+    cell.toDouble(),
+    cell.toDouble(),
+  );
+
+  void paint(Canvas canvas, List<int> indices) {
+    if (indices.isEmpty) return;
+    canvas.drawAtlas(
+      image,
+      [
+        for (final index in indices)
+          ui.RSTransform(
+            1 / ratio,
+            0,
+            origins[index]!.dx / ratio,
+            origins[index]!.dy / ratio,
+          ),
+      ],
+      [for (final index in indices) _source(index)],
+      null,
+      null,
+      null,
+      Paint()..filterQuality = FilterQuality.none,
+    );
+  }
+
+  void paintShadow(Canvas canvas, Offset center, double tokenRadius) {
+    final extent = cell / ratio * tokenRadius / baseTokenRadius;
+    canvas.drawImageRect(
+      image,
+      _source(origins.length),
+      Rect.fromCenter(center: center, width: extent, height: extent),
+      Paint()..filterQuality = FilterQuality.low,
+    );
+  }
+
+  double get baseTokenRadius => (cell - 4) / ratio * .30;
+}
+
+class _ProductionLayer extends StatefulWidget {
+  const _ProductionLayer({
+    required this.state,
+    required this.size,
+    required this.pixelRatio,
+    required this.pulse,
+  });
+  final MatchState state;
+  final Size size;
+  final double pixelRatio;
+  final Animation<double> pulse;
+
+  @override
+  State<_ProductionLayer> createState() => _ProductionLayerState();
+}
+
+class _ProductionLayerState extends State<_ProductionLayer> {
+  _ProductionAtlas? _atlas;
+  bool _rasterizing = false;
+  (Board, Size, double) get _surface =>
+      (widget.state.board, widget.size, widget.pixelRatio);
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_rasterize());
+  }
+
+  @override
+  void didUpdateWidget(_ProductionLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.state.board, oldWidget.size, oldWidget.pixelRatio) ==
+        _surface) {
+      return;
+    }
+    _atlas?.image.dispose();
+    _atlas = null;
+    unawaited(_rasterize());
+  }
+
+  Future<void> _rasterize() async {
+    if (_rasterizing) return;
+    final surface = _surface;
+    final (board, size, ratio) = surface;
+    final geometry = BoardGeometry(size);
+    final radius = geometry.radius;
+    if (!radius.isFinite || radius <= 0 || !ratio.isFinite || ratio <= 0) {
+      return;
+    }
+    final cell = (radius * ratio).ceil() + 4;
+    if (cell > 768) return;
+    _rasterizing = true;
+    final origins = <int, Offset>{};
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    const columns = _ProductionAtlas.columns;
+    for (var i = 0; i < board.tiles.length; i++) {
+      final tile = board.tiles[i];
+      final center = geometry.tile(tile.position) * ratio;
+      final origin = Offset(
+        center.dx.floorToDouble() - cell ~/ 2,
+        center.dy.floorToDouble() - cell ~/ 2,
+      );
+      origins[i] = origin;
+      final number = tile.productionNumber;
+      if (number == null) continue;
+      canvas.save();
+      canvas.translate(
+        i % columns * cell + center.dx - origin.dx,
+        i ~/ columns * cell + center.dy - origin.dy,
+      );
+      canvas.scale(ratio);
+      _paintProductionToken(canvas, Offset.zero, radius, number, 0);
+      canvas.restore();
+    }
+    final shadow = board.tiles.length;
+    canvas.save();
+    canvas.translate(
+      (shadow % columns + .5) * cell,
+      (shadow ~/ columns + .5) * cell,
+    );
+    canvas.scale(ratio);
+    _paintProductionShadow(canvas, Offset.zero, (cell - 4) / ratio * .30);
+    canvas.restore();
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(
+        cell * columns,
+        cell * ((shadow + columns) ~/ columns),
+      );
+      if (mounted && _surface == surface) {
+        setState(() => _atlas = _ProductionAtlas(image, cell, ratio, origins));
+      } else {
+        image.dispose();
+      }
+    } on Exception {
+      // Keep the vector fallback on renderers that cannot rasterize pictures.
+    } finally {
+      picture.dispose();
+      _rasterizing = false;
+      if (mounted && _surface != surface) unawaited(_rasterize());
+    }
+  }
+
+  @override
+  void dispose() {
+    _atlas?.image.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      RepaintBoundary(
+        child: CustomPaint(
+          painter: _ProductionPainter(widget.state, atlas: _atlas),
+        ),
+      ),
+      RepaintBoundary(
+        child: CustomPaint(
+          key: const ValueKey('board-production-pulse'),
+          painter: _ProductionPainter(
+            widget.state,
+            numberPulse: widget.pulse,
+            atlas: _atlas,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 class _ProductionPainter extends CustomPainter {
-  _ProductionPainter(this.state, {this.numberPulse})
+  _ProductionPainter(this.state, {this.numberPulse, this.atlas})
     : super(repaint: numberPulse);
 
   final MatchState state;
   final Animation<double>? numberPulse;
+  final _ProductionAtlas? atlas;
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = BoardGeometry(size);
+    final cached = <int>[];
     for (var i = 0; i < state.board.tiles.length; i++) {
       final tile = state.board.tiles[i];
       final c = g.tile(tile.position), radius = g.radius;
@@ -402,97 +589,15 @@ class _ProductionPainter extends CustomPainter {
         final pulse = pulseProgress < 1
             ? math.sin(pulseProgress * math.pi).abs()
             : 0.0;
-        if (pulse > 0) {
-          canvas.drawCircle(
-            c,
-            radius * (.38 + .19 * pulse),
-            Paint()
-              ..color = const Color(0xffffed92).withValues(alpha: .44 * pulse)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = radius * (.045 + .055 * pulse),
-          );
-        }
-        final tokenRadius = radius * (.30 + .045 * pulse);
-        final face = Rect.fromCircle(center: c, radius: tokenRadius);
-        canvas.drawCircle(
-          c + Offset(tokenRadius * .06, tokenRadius * .17),
-          tokenRadius,
-          Paint()
-            ..color = const Color(0x881c170f)
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, tokenRadius * .12),
-        );
-        canvas.drawCircle(
-          c,
-          tokenRadius,
-          Paint()
-            ..shader = const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xffccae79), Color(0xff62482d)],
-            ).createShader(face),
-        );
-        canvas.drawCircle(
-          c,
-          tokenRadius * .89,
-          Paint()
-            ..shader = RadialGradient(
-              center: const Alignment(-.38, -.52),
-              radius: 1.1,
-              stops: const [0, .55, 1],
-              colors: [
-                const Color(0xfffff9e9),
-                Color.lerp(
-                  const Color(0xfff0dfb7),
-                  const Color(0xffffedb0),
-                  pulse,
-                )!,
-                Color.lerp(
-                  const Color(0xffccaa71),
-                  const Color(0xffecc267),
-                  pulse,
-                )!,
-              ],
-            ).createShader(face),
-        );
-        canvas.drawArc(
-          Rect.fromCircle(center: c, radius: tokenRadius * .86),
-          math.pi * 1.02,
-          math.pi * .71,
-          false,
-          Paint()
-            ..color = const Color(0xaafff4d8)
-            ..style = PaintingStyle.stroke
-            ..strokeCap = StrokeCap.round
-            ..strokeWidth = tokenRadius * .04,
-        );
-
-        final ink = number == 6 || number == 8
-            ? const Color(0xff9e3028)
-            : const Color(0xff2e271e);
-        // Keep the number steady and let the token face carry the pulse.
-        final baseRadius = radius * .30;
-        _paintBoardLabel(
-          canvas,
-          '$number',
-          c - Offset(0, baseRadius * .18),
-          baseRadius * 1.32,
-          ink,
-        );
-        final pips = 6 - (7 - number).abs();
-        final pipPaint = Paint()..color = ink;
-        for (var dot = 0; dot < pips; dot++) {
-          canvas.drawCircle(
-            c +
-                Offset(
-                  (dot - (pips - 1) / 2) * tokenRadius * .25,
-                  tokenRadius * .49,
-                ),
-            tokenRadius * .083,
-            pipPaint,
-          );
+        final atlas = this.atlas;
+        if (pulse == 0 && atlas != null) {
+          cached.add(i);
+        } else {
+          _paintProductionToken(canvas, c, radius, number, pulse, atlas: atlas);
         }
       }
     }
+    atlas?.paint(canvas, cached);
   }
 
   @override
@@ -500,7 +605,115 @@ class _ProductionPainter extends CustomPainter {
       !identical(old.state.board, state.board) ||
       old.state.dice != state.dice ||
       old.state.banditTile != state.banditTile ||
-      old.numberPulse != numberPulse;
+      old.numberPulse != numberPulse ||
+      old.atlas != atlas;
+}
+
+void _paintProductionToken(
+  Canvas canvas,
+  Offset c,
+  double radius,
+  int number,
+  double pulse, {
+  _ProductionAtlas? atlas,
+}) {
+  if (pulse > 0) {
+    canvas.drawCircle(
+      c,
+      radius * (.38 + .19 * pulse),
+      Paint()
+        ..color = const Color(0xffffed92).withValues(alpha: .44 * pulse)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = radius * (.045 + .055 * pulse),
+    );
+  }
+  final tokenRadius = radius * (.30 + .045 * pulse);
+  final face = Rect.fromCircle(center: c, radius: tokenRadius);
+  if (atlas == null) {
+    _paintProductionShadow(canvas, c, tokenRadius);
+  } else {
+    atlas.paintShadow(canvas, c, tokenRadius);
+  }
+  canvas.drawCircle(
+    c,
+    tokenRadius,
+    Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xffccae79), Color(0xff62482d)],
+      ).createShader(face),
+  );
+  canvas.drawCircle(
+    c,
+    tokenRadius * .89,
+    Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-.38, -.52),
+        radius: 1.1,
+        stops: const [0, .55, 1],
+        colors: [
+          const Color(0xfffff9e9),
+          Color.lerp(const Color(0xfff0dfb7), const Color(0xffffedb0), pulse)!,
+          Color.lerp(const Color(0xffccaa71), const Color(0xffecc267), pulse)!,
+        ],
+      ).createShader(face),
+  );
+  canvas.drawArc(
+    Rect.fromCircle(center: c, radius: tokenRadius * .86),
+    math.pi * 1.02,
+    math.pi * .71,
+    false,
+    Paint()
+      ..color = const Color(0xaafff4d8)
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = tokenRadius * .04,
+  );
+
+  _paintProductionInk(canvas, c, radius, number, pulse);
+}
+
+// Keep the number and pips vector-sharp even at fractional pixel positions.
+void _paintProductionInk(
+  Canvas canvas,
+  Offset c,
+  double radius,
+  int number,
+  double pulse,
+) {
+  final tokenRadius = radius * (.30 + .045 * pulse);
+  final ink = number == 6 || number == 8
+      ? const Color(0xff9e3028)
+      : const Color(0xff2e271e);
+  // Keep the number steady and let the token face carry the pulse.
+  final baseRadius = radius * .30;
+  _paintBoardLabel(
+    canvas,
+    '$number',
+    c - Offset(0, baseRadius * .18),
+    baseRadius * 1.32,
+    ink,
+  );
+  final pips = 6 - (7 - number).abs();
+  final pipPaint = Paint()..color = ink;
+  for (var dot = 0; dot < pips; dot++) {
+    canvas.drawCircle(
+      c + Offset((dot - (pips - 1) / 2) * tokenRadius * .25, tokenRadius * .49),
+      tokenRadius * .083,
+      pipPaint,
+    );
+  }
+}
+
+void _paintProductionShadow(Canvas canvas, Offset c, double tokenRadius) {
+  canvas.drawCircle(
+    c + Offset(tokenRadius * .06, tokenRadius * .17),
+    tokenRadius,
+    Paint()
+      ..color = const Color(0x881c170f)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, tokenRadius * .12),
+  );
 }
 
 class _Painter extends CustomPainter {

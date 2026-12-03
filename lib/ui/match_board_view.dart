@@ -319,21 +319,12 @@ extension _MatchBoardView on _MatchViewState {
                                           banditTile: s.banditTile,
                                         ),
                                   ),
-                                  RepaintBoundary(
-                                    child: CustomPaint(
-                                      painter: _ProductionPainter(s),
-                                    ),
-                                  ),
-                                  RepaintBoundary(
-                                    child: CustomPaint(
-                                      key: const ValueKey(
-                                        'board-production-pulse',
-                                      ),
-                                      painter: _ProductionPainter(
-                                        s,
-                                        numberPulse: _numberPulseController,
-                                      ),
-                                    ),
+                                  _ProductionLayer(
+                                    state: s,
+                                    size: size,
+                                    pixelRatio: View.of(context)
+                                        .devicePixelRatio,
+                                    pulse: _numberPulseController,
                                   ),
                                   RepaintBoundary(
                                     child: CustomPaint(

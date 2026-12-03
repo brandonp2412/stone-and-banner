@@ -149,8 +149,9 @@ void main() {
         final before = state;
         state = MatchEngine.apply(state, event);
         if (event is! ResolveInvasion ||
-            !state.lastInvasion.startsWith('Invasion'))
+            !state.lastInvasion.startsWith('Invasion')) {
           continue;
+        }
         final targets = eligible(before)
           ..sort((a, b) {
             final byScore = MatchEngine.score(
@@ -189,7 +190,9 @@ void main() {
       );
     }
     expect(attacks, greaterThan(0));
-    print('Checked $attacks failed-defence raids across 3 simulated matches.');
+    debugPrint(
+      'Checked $attacks failed-defence raids across 3 simulated matches.',
+    );
   });
 
   for (final size in [const Size(1280, 720), const Size(393, 844)]) {

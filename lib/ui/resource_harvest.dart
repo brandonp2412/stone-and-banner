@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'labels.dart';
 
 import 'package:flutter/material.dart';
@@ -27,61 +29,76 @@ class ResourceHarvest extends StatefulWidget {
 
 class _ResourceHarvestState extends State<ResourceHarvest>
     with SingleTickerProviderStateMixin {
-  late final _motion =
+  // The label is stationary and fully opaque for most of its lifetime.
+  // Do not request vsync frames during that hold.
+  late final _opacity =
       AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 2000),
-        value: 1,
+        duration: const Duration(milliseconds: 120),
+        reverseDuration: const Duration(milliseconds: 240),
       )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) setState(() {});
+        if (status == AnimationStatus.dismissed && _visible && mounted) {
+          setState(() => _visible = false);
+        }
       });
-  late final Animation<double> _opacity = _motion.drive(
-    TweenSequence<double>([
-      TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 6),
-      TweenSequenceItem(tween: ConstantTween(1), weight: 82),
-      TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 12),
-    ]),
-  );
+  Timer? _hold;
+  bool _visible = false;
   Map<Resource, int> _gains = {};
+
+  void _cancel() {
+    _hold?.cancel();
+    _hold = null;
+    _visible = false;
+    _opacity.value = 0;
+  }
+
+  void _show() {
+    _cancel();
+    _visible = true;
+    _opacity.forward(from: 0);
+    _hold = Timer(const Duration(milliseconds: 1760), () {
+      _hold = null;
+      if (mounted) _opacity.reverse();
+    });
+  }
 
   @override
   void didUpdateWidget(covariant ResourceHarvest oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.deferAnimation &&
-        !widget.deferAnimation &&
-        _gains.isNotEmpty &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      _motion.forward(from: 0);
-    }
-    if (widget.state.rollCount <= oldWidget.state.rollCount ||
-        widget.seat != oldWidget.seat) {
+    if (widget.seat != oldWidget.seat ||
+        widget.state.seed != oldWidget.state.seed ||
+        widget.state.rollCount < oldWidget.state.rollCount ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _cancel();
+      _gains = {};
       return;
     }
-    _gains = {
-      for (final good in Resource.values)
-        if ((widget.state.players[widget.seat].stores[good] ?? 0) >
-            (oldWidget.state.players[widget.seat].stores[good] ?? 0))
-          good:
-              (widget.state.players[widget.seat].stores[good] ?? 0) -
-              (oldWidget.state.players[widget.seat].stores[good] ?? 0),
-    };
-    _motion.value = 1;
-    if (_gains.isNotEmpty &&
-        !widget.deferAnimation &&
-        !MediaQuery.disableAnimationsOf(context)) {
-      _motion.forward(from: 0);
+    if (widget.state.rollCount > oldWidget.state.rollCount) {
+      _cancel();
+      _gains = {
+        for (final good in Resource.values)
+          if ((widget.state.players[widget.seat].stores[good] ?? 0) >
+              (oldWidget.state.players[widget.seat].stores[good] ?? 0))
+            good:
+                (widget.state.players[widget.seat].stores[good] ?? 0) -
+                (oldWidget.state.players[widget.seat].stores[good] ?? 0),
+      };
+    } else if (!oldWidget.deferAnimation || widget.deferAnimation) {
+      return;
     }
+    if (_gains.isNotEmpty && !widget.deferAnimation) _show();
   }
 
   @override
   void dispose() {
-    _motion.dispose();
+    _hold?.cancel();
+    _opacity.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_motion.isCompleted) return const SizedBox.shrink();
+    if (!_visible) return const SizedBox.shrink();
     // Keep the positioned labels and their text layout stable while fading.
     // The composited follower continues tracking the bouncing inventory tile.
     return IgnorePointer(
@@ -223,30 +240,35 @@ class _ResourceRewardPulseState extends State<ResourceRewardPulse>
   );
 }
 
-// A feathered rounded glow, composed from inexpensive translucent fills.
-// The animated halo does not allocate a blur layer on each frame.
+// One gradient halo instead of eight overlapping translucent rounded fills.
+// The tile itself covers the center; the glow stays behind the moving tile.
 class _ResourcePulseGlow extends CustomPainter {
   const _ResourcePulseGlow(this.color, this.pulse);
 
   final Color color;
   final double pulse;
-
   @override
   void paint(Canvas canvas, Size size) {
     if (pulse <= 0) return;
-    final bounds = Offset.zero & size;
-    final paint = Paint();
-    for (var ring = 8; ring >= 1; ring--) {
-      final spread = 16 * pulse * ring / 8;
-      paint.color = color.withValues(alpha: .095 * pulse * (1 - ring / 10));
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          bounds.inflate(spread),
-          Radius.circular(8 + spread),
-        ),
-        paint,
-      );
-    }
+    final spread = 16 * pulse;
+    final bounds = (Offset.zero & size).inflate(spread);
+    canvas.save();
+    canvas.translate(bounds.center.dx, bounds.center.dy);
+    canvas.scale(bounds.width / 2, bounds.height / 2);
+    canvas.drawCircle(
+      Offset.zero,
+      1,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            color.withValues(alpha: .38 * pulse),
+            color.withValues(alpha: .22 * pulse),
+            color.withValues(alpha: 0),
+          ],
+          stops: const [0, .72, 1],
+        ).createShader(const Rect.fromLTRB(-1, -1, 1, 1)),
+    );
+    canvas.restore();
   }
 
   @override

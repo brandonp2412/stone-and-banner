@@ -71,8 +71,9 @@ Future<void> captureProfile(
       r'\b(?:catan|settlements?|knights?|barbarians?|robber|aqueduct|metropolis)\b|longest road|victory points?|progress cards?',
       caseSensitive: false,
     ).firstMatch(visible.toString());
-    if (forbidden != null)
+    if (forbidden != null) {
       throw StateError('Old terminology in $name: ${forbidden.group(0)}');
+    }
     final bytes = finishScreenshot(
       await page.driver.captureScreenshotAsList(),
       profile,
@@ -172,8 +173,9 @@ Future<void> captureProfile(
     await page.waitId('match-finale-play-again', timeout: 10000);
     await snap('08-results.png');
     await page.assertNoErrors();
-    if (directory.listSync().whereType<File>().length != 20)
+    if (directory.listSync().whereType<File>().length != 20) {
       throw StateError('Incomplete gallery $category/$theme');
+    }
   } catch (_) {
     await page.save('/tmp/stone-capture-$category-$theme-error.png');
     stderr.writeln(await page.body());
@@ -186,10 +188,12 @@ Future<void> captureProfile(
 void copyTree(Directory source, Directory dest) {
   dest.createSync(recursive: true);
   for (final entity in source.listSync()) {
-    if (entity is File)
+    if (entity is File) {
       entity.copySync(p.join(dest.path, p.basename(entity.path)));
-    if (entity is Directory)
+    }
+    if (entity is Directory) {
       copyTree(entity, Directory(p.join(dest.path, p.basename(entity.path))));
+    }
   }
 }
 
@@ -286,11 +290,13 @@ void exportStore(Directory captures, Directory android, Directory desktop) {
             '.jpg',
             '.jpeg',
           ].contains(p.extension(file.path).toLowerCase()) &&
-          !outputNames.contains(p.basename(file.path)))
+          !outputNames.contains(p.basename(file.path))) {
         file.deleteSync();
+      }
     }
-    if (outputNames.length != 8)
+    if (outputNames.length != 8) {
       throw StateError('Incomplete store export: $category');
+    }
   }
 }
 
@@ -322,8 +328,9 @@ Future<void> main(List<String> arguments) async {
       'tool/make_screenshot_replay.dart',
       scene,
     ]);
-    if (result.exitCode != 0)
+    if (result.exitCode != 0) {
       throw StateError('Replay $scene failed: ${result.stderr}');
+    }
     final value = result.stdout.toString().trim();
     jsonDecode(value);
     replays[scene] = value;

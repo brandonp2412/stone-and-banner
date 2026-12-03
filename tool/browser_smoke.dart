@@ -442,7 +442,9 @@ class Smoke {
         try {
           await save(pages[i], 'failure-$scenario-$i');
           stderr.writeln(await pages[i].body());
-        } catch (_) {}
+        } catch (_) {
+          // Best-effort diagnostic capture must not hide the original failure.
+        }
       }
       rethrow;
     } finally {
@@ -500,10 +502,11 @@ Future<void> main(List<String> arguments) async {
       defaultsTo: Platform.environment.containsKey('STONE_EXTERNAL_WORKER'),
     );
   final args = parser.parse(arguments);
-  if (args.rest.length != 1)
+  if (args.rest.length != 1) {
     throw ArgumentError(
       'Choose one-link, two-humans-two-bots, friends, reconnect, or diagnostics',
     );
+  }
   final scenario = args.rest.single;
   final chrome = await ChromeHarness.start(
     executable: args.option('chromedriver'),
@@ -551,7 +554,9 @@ Future<void> main(List<String> arguments) async {
             await response.drain<void>();
             ready = true;
             break;
-          } on SocketException {}
+          } on SocketException {
+            // The local server may still be starting; retry below.
+          }
           await Future<void>.delayed(const Duration(milliseconds: 100));
         }
       } finally {

@@ -178,17 +178,23 @@ extension _MatchMobileControls on _MatchViewState {
         ? const EdgeInsets.fromLTRB(10, 2, 10, 8)
         : const EdgeInsets.fromLTRB(16, 4, 16, 16),
     children: [
-      // Keep the live countdown visible without reserving space when hidden.
-      if (s.phase != MatchPhase.finished && !widget.observing)
-        Align(
-          alignment: Alignment.centerRight,
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 2),
-            child: _clockLabel(
-              (clock) => 'Turn · $clock',
-              style: TextStyle(
-                fontSize: 11,
-                color: gameColor(context, const Color(0xffa8bfc0)),
+      // Keep the action grid stationary across changes in whose turn it is.
+      if (s.phase != MatchPhase.finished)
+        Visibility(
+          visible: !widget.observing,
+          maintainSize: true,
+          maintainAnimation: true,
+          maintainState: true,
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: _clockLabel(
+                (clock) => 'Turn · $clock',
+                style: TextStyle(
+                  fontSize: 11,
+                  color: gameColor(context, const Color(0xffa8bfc0)),
+                ),
               ),
             ),
           ),

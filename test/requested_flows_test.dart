@@ -232,6 +232,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('+2 wood'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1500));
     await tester.pumpAndSettle();
     expect(find.text('+2 wood'), findsNothing);
   });

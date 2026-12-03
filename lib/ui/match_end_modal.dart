@@ -250,7 +250,7 @@ class _MatchEndModalState extends State<MatchEndModal>
             ),
           ),
           if (widget.onHome != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Semantics(
               identifier: 'match-finale-home',
               child: TextButton.icon(

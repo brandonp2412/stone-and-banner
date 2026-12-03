@@ -104,11 +104,16 @@ void main() {
     await tester.pump();
     final label = find.byKey(const ValueKey('resource-gain-wood'));
     final original = tester.widget(label);
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 80));
     expect(tester.widget(label), same(original));
-    await tester.pump(const Duration(milliseconds: 1810));
+    await tester.pump(const Duration(milliseconds: 80));
     expect(tester.widget(label), same(original));
-    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.hasRunningAnimations, isFalse);
+    await tester.pump(const Duration(milliseconds: 1600));
+    expect(tester.widget(label), same(original));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 241));
     expect(label, findsNothing);
   });
 

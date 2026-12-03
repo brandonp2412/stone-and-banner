@@ -43,7 +43,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const StoneBannerApp());
-    expect(find.text('Raise a town.\nShape a realm.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('stone-home-page')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));

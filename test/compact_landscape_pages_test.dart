@@ -30,6 +30,7 @@ void main() {
       expect(prefs.getBool('gameplay_hints_enabled'), false);
       final resetHints = find.byKey(const ValueKey('settings-reset-hints'));
       await tester.ensureVisible(resetHints);
+      await tester.pumpAndSettle();
       await tester.tap(resetHints);
       await tester.pumpAndSettle();
       expect(prefs.getStringList('gameplay_hints_seen_v1'), isNull);

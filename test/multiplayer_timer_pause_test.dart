@@ -60,7 +60,7 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     expect(value(), '1:12');
     final screenshot = Platform.environment['STONE_TIMER_SCREENSHOT'];
-    if (screenshot != null)
+    if (screenshot != null) {
       await tester.runAsync(() async {
         final render =
             boundary.currentContext!.findRenderObject()!
@@ -73,6 +73,7 @@ void main() {
           image.dispose();
         }
       });
+    }
     await render(false, 72);
     await tester.pump(const Duration(seconds: 1));
     expect(value(), '1:11');
