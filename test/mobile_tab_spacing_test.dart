@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/trade_market.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
-import 'package:stone_and_banner/ui/resource_icon.dart';
 
 import 'package:stone_and_banner/engine/match.dart';
 

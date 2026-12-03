@@ -37,6 +37,9 @@ void main() {
             2;
     final hud = find.byKey(const ValueKey('raid-defense-hud'));
     final hudBeforeHover = tester.widget(hud);
+    final target = find.byKey(ValueKey('board-edge-${edge.id}'));
+    final targetBeforeHover = tester.widget(target);
+    final boardPaint = find.byKey(const ValueKey('board-interactive-paint'));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
     await mouse.moveTo(position);
@@ -46,6 +49,15 @@ void main() {
     expect(events, 0);
     // Pointer motion should not rebuild unrelated match UI.
     expect(identical(tester.widget(hud), hudBeforeHover), isTrue);
+    expect(tester.widget(target), same(targetBeforeHover));
+    // A moving tooltip must not dirty the board's repaint boundary.
+    expect(
+      find.descendant(
+        of: boardPaint,
+        matching: find.byKey(const ValueKey('board-hover-hint')),
+      ),
+      findsNothing,
+    );
     await mouse.moveTo(const Offset(1, 1));
     await tester.pump();
     expect(find.byKey(const ValueKey('board-hover-hint')), findsNothing);
