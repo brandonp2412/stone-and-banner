@@ -326,6 +326,9 @@ extension _MatchBoardView on _MatchViewState {
                                   ),
                                   RepaintBoundary(
                                     child: CustomPaint(
+                                      key: const ValueKey(
+                                        'board-production-pulse',
+                                      ),
                                       painter: _ProductionPainter(
                                         s,
                                         numberPulse: _numberPulseController,

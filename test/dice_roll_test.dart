@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/dice_roll.dart';
@@ -85,6 +86,58 @@ void main() {
     expect(tester.widget(board), same(original));
     await tester.pump(const Duration(seconds: 1));
     expect(tester.widget(board), same(original));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('seven does not repaint an invisible production pulse', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var state = tableWithSupplies().copyWith(phase: MatchPhase.roll);
+    for (var i = 0; i < 1000; i++) {
+      final candidate = state.copyWith(rollCount: i);
+      final dice = MatchEngine.expectedDice(candidate);
+      if (dice.$1 + dice.$2 == 7) {
+        state = candidate;
+        break;
+      }
+    }
+    final dice = MatchEngine.expectedDice(state);
+    expect(dice.$1 + dice.$2, 7);
+    late StateSetter refresh;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, update) {
+            refresh = update;
+            return MatchView(state: state, observing: true, onEvent: (_) {});
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    refresh(
+      () => state = MatchEngine.apply(
+        state,
+        RollDice(dice.$1, dice.$2, chooseDiscards: false),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump();
+    final pulse = find.byKey(const ValueKey('board-production-pulse'));
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.ancestor(of: pulse, matching: find.byType(RepaintBoundary)).first,
+    );
+    final paintCount = boundary.debugAsymmetricPaintCount;
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(boundary.debugAsymmetricPaintCount, paintCount);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

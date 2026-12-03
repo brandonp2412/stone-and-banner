@@ -943,8 +943,21 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       _rollingDice = null;
     }
     if (widget.onFastForward == null) _skipBotDice = false;
-    if (rolled && !MediaQuery.disableAnimationsOf(context)) {
-      _numberPulseController.forward(from: 0);
+    if (rolled) {
+      // Seven and rolls whose only matching tile is blocked have no production
+      // token to paint. Do not schedule a 1.55-second invisible animation.
+      final hasProducingTile =
+          s.dice != null &&
+          s.board.tiles.asMap().entries.any(
+            (entry) =>
+                entry.key != s.banditTile &&
+                entry.value.productionNumber == s.dice,
+          );
+      if (hasProducingTile && !MediaQuery.disableAnimationsOf(context)) {
+        _numberPulseController.forward(from: 0);
+      } else {
+        _numberPulseController.value = 1;
+      }
     }
     final blockedTheft = s.events
         .skip(oldWidget.state.events.length)
