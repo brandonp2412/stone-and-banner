@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/ai_turn_coordinator.dart';
 import 'package:stone_and_banner/engine/board.dart';
@@ -38,6 +40,61 @@ void main() {
       MatchEngine.invasionStrength(decoded),
       MatchEngine.invasionStrength(state),
     );
+  });
+
+  test('room projection skips private replay and preserves snapshot shape', () {
+    final base = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 42);
+    final state = base.copyWith(
+      events: List.generate(2000, (_) => const EndTurn()),
+    );
+    final legacy =
+        jsonDecode(MatchEngine.snapshot(state)) as Map<String, dynamic>;
+    legacy['events'] = <Object>[];
+    final direct = MatchEngine.roomSnapshotData(state);
+    expect(jsonDecode(jsonEncode(direct)), legacy);
+    final projected = RoomProtocol.view(state, 1);
+    expect(projected['events'], isEmpty);
+    expect(projected['seed'], 0);
+    expect(projected['publicEvents'], hasLength(96));
+    expect(projected['eventCount'], 2000);
+    expect(
+      RoomProtocol.readView(
+        jsonDecode(jsonEncode(projected)) as Map<String, dynamic>,
+      ).events,
+      hasLength(2000),
+    );
+  });
+
+  test('room updates retain unchanged public board and topology', () {
+    final state = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 42);
+    final first = RoomProtocol.readView(RoomProtocol.view(state, 0));
+    final moved = MatchEngine.apply(
+      state,
+      PlaceVillage(MatchEngine.legalVertices(state).first),
+    );
+    final next = RoomProtocol.readView(
+      RoomProtocol.view(moved, 0),
+      previous: first,
+    );
+    expect(next.board, same(first.board));
+    expect(next.topology, same(first.topology));
+    expect(next.sites.keys, moved.sites.keys);
+    expect(next.events.length, moved.events.length);
+    final another = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 43);
+    final different = RoomProtocol.readView(
+      RoomProtocol.view(another, 0),
+      previous: next,
+    );
+    expect(different.board, isNot(same(next.board)));
+    expect(different.topology, isNot(same(next.topology)));
+    expect(different.board.tiles, another.board.tiles);
+    // A canonical state may contain a secret seed and must never be reused.
+    final projected = RoomProtocol.readView(
+      RoomProtocol.view(state, 0),
+      previous: state,
+    );
+    expect(projected.board.seed, 0);
+    expect(projected.board, isNot(same(state.board)));
   });
 
   test('lobby occupancy, identity and creator-only start', () {

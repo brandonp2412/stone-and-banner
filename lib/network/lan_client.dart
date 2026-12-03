@@ -195,7 +195,7 @@ class LanRoomClient extends ChangeNotifier {
           ..reset();
         if (!paused) _turnClock.start();
         view = Map<String, dynamic>.from(msg['view'] as Map);
-        game = RoomProtocol.readView(view!);
+        game = RoomProtocol.readView(view!, previous: game);
       case 'history':
         history = (msg['events'] as List);
       case 'ack':

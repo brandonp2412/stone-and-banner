@@ -305,7 +305,7 @@ extension _P2pRoomMessages on P2pRoom {
           ..reset();
         if (!paused) _guestTurnClock.start();
         view = Map<String, dynamic>.from(msg['view'] as Map);
-        game = RoomProtocol.readView(view!);
+        game = RoomProtocol.readView(view!, previous: game);
         pending = false;
       case 'ack':
         pending = false;
@@ -347,7 +347,7 @@ extension _P2pRoomMessages on P2pRoom {
     version = room.version;
     generation = room.generation;
     view = room.state == null ? null : RoomProtocol.view(room.state!, 0);
-    game = view == null ? null : RoomProtocol.readView(view!);
+    game = view == null ? null : RoomProtocol.readView(view!, previous: game);
   }
 
   void _broadcast() {

@@ -62,6 +62,13 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
+  // Test-only marker understood by Glass's dwl hidden-window rule.
+  // Normal launches retain the public application title.
+  const char* title = g_strcmp0(g_getenv("STONE_PROFILE_HIDDEN"), "1") == 0
+      ? "Stone & Banner hidden profile"
+      : "Stone & Banner";
+  gtk_window_set_title(window, title);
+
   // Use a header bar when running in GNOME as this is the common style used
   // by applications and is the setup most users will be using (e.g. Ubuntu
   // desktop).
@@ -82,11 +89,11 @@ static void my_application_activate(GApplication* application) {
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "Stone & Banner");
+    gtk_header_bar_set_title(header_bar, title);
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "Stone & Banner");
+    gtk_window_set_title(window, title);
   }
 
   gtk_window_set_default_size(window, 1280, 720);
@@ -183,9 +190,14 @@ MyApplication* my_application_new() {
   // like GTK and desktop environments map this running application to its
   // corresponding .desktop file. This ensures better integration by allowing
   // the application to be recognized beyond its binary name.
-  g_set_prgname(APPLICATION_ID);
+  const gchar* dwl_app_id = g_getenv("DWL_APP_ID");
+  const gchar* application_id =
+      dwl_app_id != nullptr && dwl_app_id[0] != '\0' ? dwl_app_id : APPLICATION_ID;
+  g_set_prgname(application_id);
 
   return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
+                                     "application-id",
+                                     g_application_id_is_valid(application_id)
+                                         ? application_id : nullptr, "flags",
                                      G_APPLICATION_NON_UNIQUE, nullptr));
 }

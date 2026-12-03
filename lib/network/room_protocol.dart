@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import '../engine/advanced.dart';
 import '../engine/balance.dart';
 import '../engine/board.dart';
@@ -57,8 +55,7 @@ abstract final class RoomProtocol {
   }
 
   static Map<String, dynamic> view(MatchState state, int seat) {
-    final data =
-        jsonDecode(MatchEngine.snapshot(state)) as Map<String, dynamic>;
+    final data = MatchEngine.roomSnapshotData(state);
     data['seed'] = 0; // The secret seed governs dice, theft and hidden decks.
     data['cardDeckVersion'] = state.cardDeckVersion;
     final pendingAttack = state.tactical?.card;
@@ -107,17 +104,32 @@ abstract final class RoomProtocol {
     return data;
   }
 
-  static MatchState readView(Map<String, dynamic> data) {
+  static MatchState readView(
+    Map<String, dynamic> data, {
+    MatchState? previous,
+  }) {
     List<dynamic> list(String key) => data[key] as List<dynamic>;
     int number(String key) => data[key] as int;
-    final board = Board(0, [
+    final tiles = [
       for (final item in list('boardTiles'))
         HexTile(
           HexCoord((item as List)[0] as int, item[1] as int),
           Land.values.byName(item[2] as String),
           item[3] as int?,
         ),
-    ]);
+    ];
+    // The wire board is immutable for the lifetime of a match. Reuse the
+    // exact decoded board and topology when all public tiles still match:
+    // otherwise each update invalidates expensive terrain/token GPU caches.
+    final priorBoard = previous?.board;
+    final unchanged =
+        priorBoard != null &&
+        priorBoard.seed == 0 &&
+        priorBoard.tiles.length == tiles.length &&
+        Iterable<int>.generate(tiles.length)
+            .every((index) => priorBoard.tiles[index] == tiles[index]);
+    final board = unchanged ? priorBoard : Board(0, tiles);
+    final topology = unchanged ? previous!.topology : BoardTopology(board);
     final publicTail = (data['publicEvents'] as List? ?? const []);
     final publicCount = data['eventCount'] as int? ?? 0;
     final redactedPrefix = publicCount > publicTail.length
@@ -147,12 +159,41 @@ abstract final class RoomProtocol {
           ],
         ),
     ];
+    // Keep unchanged public pieces identical as well. The passive board's
+    // repaint predicate can then distinguish inventory/clock updates from
+    // actual map edits without weakening equality elsewhere in the engine.
+    Site readSite(List raw) {
+      final vertex = raw[0] as int;
+      final owner = raw[1] as int;
+      final structure = Structure.values.byName(raw[2] as String);
+      final prior = unchanged ? previous!.sites[vertex] : null;
+      if (prior != null &&
+          prior.owner == owner &&
+          prior.structure == structure) {
+        return prior;
+      }
+      return Site(owner, structure);
+    }
+
+    GuardPiece readGuard(List raw) {
+      final vertex = raw[0] as int;
+      final owner = raw[1] as int;
+      final rank = GuardRank.values.byName(raw[2] as String);
+      final active = raw[3] as bool;
+      final actedTurn = raw[4] as int;
+      final prior = unchanged ? previous!.guards[vertex] : null;
+      if (prior != null &&
+          prior.owner == owner &&
+          prior.rank == rank &&
+          prior.active == active &&
+          prior.actedTurn == actedTurn) {
+        return prior;
+      }
+      return GuardPiece(owner, rank, active, actedTurn);
+    }
+
     final sites = <int, Site>{
-      for (final raw in list('sites'))
-        (raw as List)[0] as int: Site(
-          raw[1] as int,
-          Structure.values.byName(raw[2] as String),
-        ),
+      for (final raw in list('sites')) (raw as List)[0] as int: readSite(raw),
     };
     final players = [
       for (var i = 0; i < initialPlayers.length; i++)
@@ -207,7 +248,7 @@ abstract final class RoomProtocol {
           .cast<int>()
           .toSet(),
       board: board,
-      topology: BoardTopology(board),
+      topology: topology,
       players: players,
       sites: sites,
       roads: {
@@ -228,13 +269,7 @@ abstract final class RoomProtocol {
       round: number('round'),
       crownRoadHolder: data['holder'] as int?,
       guards: {
-        for (final k in list('knights'))
-          (k as List)[0] as int: GuardPiece(
-            k[1] as int,
-            GuardRank.values.byName(k[2] as String),
-            k[3] as bool,
-            k[4] as int,
-          ),
+        for (final k in list('knights')) (k as List)[0] as int: readGuard(k),
       },
       fortified: list('forts').cast<int>().toSet(),
       reaverScars: list('scars').cast<int>().toSet(),

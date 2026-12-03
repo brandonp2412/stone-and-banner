@@ -137,7 +137,12 @@ MatchState _importReplay(String json) {
   );
 }
 
-String _snapshot(MatchState s) => jsonEncode({
+String _snapshot(MatchState s) => jsonEncode(_snapshotData(s));
+
+Map<String, dynamic> _snapshotData(
+  MatchState s, {
+  bool includeEvents = true,
+}) => {
   'pendingDiscards': {
     for (final entry in s.pendingDiscards.entries) '${entry.key}': entry.value,
   },
@@ -145,7 +150,7 @@ String _snapshot(MatchState s) => jsonEncode({
   'balance': s.balance.toJson(),
   'phase': s.phase.name,
   'active': s.active,
-  'turnOrder': s.turnOrder,
+  'turnOrder': s.turnOrder.toList(),
   'round': s.round,
   'step': s.setupStep,
   'pending': s.pendingVillage,
@@ -235,11 +240,14 @@ String _snapshot(MatchState s) => jsonEncode({
           s.tactical!.id,
           s.tactical!.kind.name,
           s.tactical!.actor,
-          s.tactical!.responders,
+          s.tactical!.responders.toList(),
           s.tactical!.bandit?.toJson(),
           s.tactical!.card?.toJson(),
         ],
   'reactionsUsed': s.reactionsUsed.toList()..sort(),
   'invasionAid': s.invasionAid,
-  'events': [for (final e in s.events) e.toJson()],
-});
+  'events': [
+    if (includeEvents)
+      for (final e in s.events) e.toJson(),
+  ],
+};

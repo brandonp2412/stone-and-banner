@@ -140,6 +140,12 @@ class MatchEngine {
 
   static String snapshot(MatchState s) => _snapshot(s);
 
+  /// Fresh snapshot structure for room projection. The private replay is
+  /// deliberately not visited; RoomProtocol adds a redacted, bounded tail.
+  /// This still contains private fields until RoomProtocol redacts them.
+  static Map<String, dynamic> roomSnapshotData(MatchState s) =>
+      _snapshotData(s, includeEvents: false);
+
   static int score(MatchState s, int player) =>
       _scoreWithoutCrownRoad(s, s.players[player]) +
       (s.crownRoadHolder == player ? 2 : 0);
