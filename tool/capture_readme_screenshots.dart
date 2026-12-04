@@ -8,6 +8,7 @@ import 'package:shelf/shelf_io.dart' as shelf;
 import 'package:shelf_static/shelf_static.dart';
 
 import 'browser_harness.dart';
+import 'make_screenshot_replay.dart' show screenshotScenes;
 import 'screenshot_support.dart';
 
 const profiles = {
@@ -18,6 +19,28 @@ const profiles = {
   'desktop': Profile(1440, 900, 1, 'Desktop', statusBar: false),
 };
 const themes = ['dark', 'light'];
+const galleryNames = {
+  '01-board.png',
+  '02-trade.png',
+  '03-realm.png',
+  '04-setup.png',
+  '05-build.png',
+  '06-cards.png',
+  '07-multiplayer.png',
+  '08-results.png',
+  '09-home.png',
+  '10-hot-seat-six-players.png',
+  '11-bot-setup.png',
+  '12-rules.png',
+  '13-settings.png',
+  '14-friends.png',
+  '15-match-history.png',
+  '16-import-replay.png',
+  '17-placement.png',
+  '18-roll.png',
+  '19-trade-market.png',
+  '20-bank-trade.png',
+};
 const storeNames = [
   '01-board.png',
   '02-trade.png',
@@ -37,6 +60,7 @@ Future<void> captureProfile(
   String theme,
   Map<String, String> replays,
   String? binary,
+  Directory diagnostics,
 ) async {
   final profile = profiles[category]!;
   final page = await chrome.page(
@@ -50,20 +74,31 @@ Future<void> captureProfile(
   );
   final directory = Directory(p.join(root.path, theme, category))
     ..createSync(recursive: true);
+  var step = 'initializing';
   Future<void> home() async {
+    step = 'navigate home';
     await page.go(url);
     await page.enableSemantics();
     await page.waitId('home-new-match');
   }
 
   Future<void> click(String id) async {
+    step = 'click $id';
     await page.clickId(id);
     await page.move(0, 0);
   }
 
-  Future<void> snap(String name) async {
+  Future<void> snap(String name, {String? ready}) async {
+    step = 'capture $name';
+    if (ready != null) await page.waitId(ready);
     await page.move(0, profile.appHeight - 1);
-    await Future<void>.delayed(const Duration(milliseconds: 600));
+    // Wait for the browser's fonts and paint pipeline, not a guessed network delay.
+    await page.driver.executeAsync(
+      'const done=arguments[arguments.length-1];document.fonts.ready.then(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true))));',
+      [],
+    );
+    // Flutter can animate its canvas independently of DOM transitions.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
     final visible = await page.js(
       "return document.body.innerText+'\\n'+Array.from(document.querySelectorAll('[aria-label]')).map(n=>n.getAttribute('aria-label')).join('\\n')",
     );
@@ -85,10 +120,12 @@ Future<void> captureProfile(
   Future<void> openHome(String id, String name) async {
     await home();
     await click(id);
+    await page.waitId('home-new-match', hidden: true);
     await snap(name);
   }
 
   Future<void> load(String scene) async {
+    step = 'load replay $scene';
     final session = jsonEncode({
       'version': 2,
       'replay': replays[scene],
@@ -100,27 +137,40 @@ Future<void> captureProfile(
     );
     await home();
     await click('home-continue');
-    try {
-      await page.waitId('match-ready', timeout: 3500);
+    await page.waitFor(
+      'return !!document.querySelector(arguments[0]) || !!document.querySelector(arguments[1])',
+      args: [
+        page.selector('match-ready'),
+        page.selector(
+          scene == 'finished' ? 'match-finale-play-again' : 'realm-map',
+        ),
+      ],
+    );
+    if (await page.countId('match-ready') > 0) {
       await click('match-ready');
-    } catch (_) {
-      if (scene != 'finished') rethrow;
+      await page.waitId('match-ready', hidden: true);
     }
-    await Future<void>.delayed(const Duration(milliseconds: 650));
-    for (var i = 0; i < 5; i++) {
-      if (await page.countId('hint-action') == 0) break;
-      await click('hint-action');
-      await Future<void>.delayed(const Duration(milliseconds: 200));
-    }
-  }
-
-  Future<void> actions() async {
-    if (profile.width < 900) await click('mobile-open-actions');
+    await page.waitId(
+      scene == 'finished' ? 'match-finale-play-again' : 'realm-map',
+    );
+    // Hints are explicitly disabled by the capture session. A surprise hint
+    // is a regression, not something to silently dismiss from screenshots.
+    await page.waitId('hint-action', hidden: true);
   }
 
   Future<void> tab(String id) async {
-    await click(id);
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    step = 'select tab $id';
+    await page.tapVisualTarget(id);
+    await page.move(0, 0);
+  }
+
+  Future<void> actions() async {
+    // Detect the actual responsive layout rather than duplicating a breakpoint.
+    if (await page.countId('mobile-open-actions') > 0) {
+      await click('mobile-open-actions');
+    }
+    await page.waitId('match-tab-build');
+    await tab('match-tab-build');
   }
 
   try {
@@ -146,13 +196,13 @@ Future<void> captureProfile(
     }
     await home();
     await load('setup');
-    await snap('17-placement.png');
+    await snap('17-placement.png', ready: 'realm-map');
     await load('roll');
-    await snap('18-roll.png');
+    await snap('18-roll.png', ready: 'turn-roll');
     await load('board');
-    await snap('01-board.png');
+    await snap('01-board.png', ready: 'realm-map');
     await actions();
-    await snap('05-build.png');
+    await snap('05-build.png', ready: 'match-tab-build');
     await tab('match-tab-realm');
     await page.waitId('realm-developments', timeout: 10000);
     await snap('03-realm.png');
@@ -161,9 +211,20 @@ Future<void> captureProfile(
     await snap('19-trade-market.png');
     await click('create-player-offer');
     await page.waitId('trade-submit', timeout: 10000);
-    await snap('02-trade.png');
-    await click('trade-kind-bank');
-    await snap('20-bank-trade.png');
+    await snap('02-trade.png', ready: 'trade-submit');
+    if (!(await page.textId('trade-submit')).contains('Send offer')) {
+      throw StateError('Player composer did not open');
+    }
+    // Start each composer from an independent, appropriate replay. A redesign of one
+    // draft cannot leak state into the other or invalidate the bank scene.
+    await load('bank');
+    await actions();
+    await tab('match-tab-trade');
+    await click('create-bank-trade');
+    await snap('20-bank-trade.png', ready: 'trade-submit');
+    if (!(await page.textId('trade-submit')).contains('Exchange')) {
+      throw StateError('Bank composer did not open');
+    }
     await load('cards');
     await actions();
     await tab('match-tab-cards');
@@ -173,12 +234,28 @@ Future<void> captureProfile(
     await page.waitId('match-finale-play-again', timeout: 10000);
     await snap('08-results.png');
     await page.assertNoErrors();
-    if (directory.listSync().whereType<File>().length != 20) {
-      throw StateError('Incomplete gallery $category/$theme');
+    final actual = directory
+        .listSync()
+        .whereType<File>()
+        .map((file) => p.basename(file.path))
+        .toSet();
+    if (actual.length != galleryNames.length ||
+        !actual.containsAll(galleryNames)) {
+      throw StateError(
+        'Incomplete gallery $category/$theme: missing=${galleryNames.difference(actual)}, unexpected=${actual.difference(galleryNames)}',
+      );
     }
-  } catch (_) {
-    await page.save('/tmp/stone-capture-$category-$theme-error.png');
-    stderr.writeln(await page.body());
+  } catch (error, stack) {
+    final prefix = p.join(diagnostics.path, '$category-$theme');
+    stderr.writeln('$category/$theme failed at $step: $error');
+    diagnostics.createSync(recursive: true);
+    File('$prefix-error.txt').writeAsStringSync('$step\n$error\n$stack');
+    try {
+      await page.save('$prefix-error.png');
+      File('$prefix-semantics.txt').writeAsStringSync(await page.body());
+    } catch (diagnosticError) {
+      stderr.writeln('Could not collect browser diagnostics: $diagnosticError');
+    }
     rethrow;
   } finally {
     await page.close();
@@ -319,10 +396,14 @@ Future<void> main(List<String> arguments) async {
             ..addOption('chromium')
             ..addOption('chromedriver')
             ..addOption('replay')
+            ..addOption(
+              'diagnostics',
+              defaultsTo: 'build/screenshot-diagnostics',
+            )
             ..addOption('jobs', defaultsTo: '4'))
           .parse(arguments);
   final replays = <String, String>{};
-  for (final scene in ['board', 'setup', 'roll', 'cards', 'finished']) {
+  for (final scene in screenshotScenes) {
     final result = await Process.run(Platform.resolvedExecutable, [
       '--packages=.dart_tool/package_config.json',
       'tool/make_screenshot_replay.dart',
@@ -386,6 +467,7 @@ Future<void> main(List<String> arguments) async {
           theme,
           replays,
           args.option('chromium'),
+          Directory(args.option('diagnostics')!),
         );
       }
     }

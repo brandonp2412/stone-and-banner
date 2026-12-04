@@ -153,7 +153,9 @@ class BrowserPage {
       }
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
-    throw StateError('Browser condition timed out: $condition');
+    throw StateError(
+      'Browser condition timed out after ${watch.elapsedMilliseconds}ms: $condition; args=$args',
+    );
   }
 
   String selector(String id) => '[flt-semantics-identifier=${jsonEncode(id)}]';
@@ -191,6 +193,7 @@ class BrowserPage {
   Future<void> clickId(String id, {int timeout = 30000}) async {
     await front();
     final watch = Stopwatch()..start();
+    wd.WebDriverException? lastError;
     while (watch.elapsedMilliseconds < timeout) {
       await waitId(id, timeout: timeout - watch.elapsedMilliseconds);
       try {
@@ -199,12 +202,15 @@ class BrowserPage {
         );
         await element.click();
         return;
-      } on wd.WebDriverException {
+      } on wd.WebDriverException catch (error) {
+        lastError = error;
         // Wait for transitional overlays and rebuilt semantics nodes to clear.
         await Future<void>.delayed(const Duration(milliseconds: 150));
       }
     }
-    throw StateError('Browser click timed out: $id');
+    throw StateError(
+      'Browser click timed out: $id; last WebDriver error: $lastError',
+    );
   }
 
   Future<List<String>> prefixIds(String prefix) async {
@@ -232,13 +238,28 @@ class BrowserPage {
     });
   }
 
-  Future<void> tapBoardTarget(String id) async {
+  Future<void> tapBoardTarget(String id) => tapVisualTarget(id);
+
+  /// Flutter's clipped or painted targets may not have clickable DOM nodes.
+  /// Resolve the real visible target from its stable semantics identifier.
+  Future<void> tapVisualTarget(String id) async {
+    await front();
     await waitId(id);
+    if (await countId(id) != 1) {
+      throw StateError('Expected one visual target: $id');
+    }
     final bounds = (await js(
       'const r=document.querySelector(arguments[0]).getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];',
       [selector(id)],
     )) as List;
     final x = (bounds[0] as num).toDouble(), y = (bounds[1] as num).toDouble();
+    final inViewport = await js(
+      'return arguments[0]>=0 && arguments[1]>=0 && arguments[0]<innerWidth && arguments[1]<innerHeight',
+      [x, y],
+    );
+    if (inViewport != true) {
+      throw StateError('Visual target outside viewport: $id ($x, $y)');
+    }
     await js(
       "const style=document.createElement('style');style.id='test-pointer-style';style.textContent='flt-semantics { pointer-events: none !important; }';document.head.append(style)",
     );

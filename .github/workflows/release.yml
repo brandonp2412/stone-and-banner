@@ -196,6 +196,13 @@ jobs:
           chromedriver --version
           dart run tool/capture_readme_screenshots.dart --web build/web --url http://127.0.0.1/stone-and-banner/ --chromium "$(command -v google-chrome)" --jobs 2 --output build/store-screenshots --desktop-output build/desktop-store-screenshots --gallery build/web/screenshots
           test -s build/web/screenshots/index.html
+      - name: Upload screenshot failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-release-diagnostics
+          path: build/screenshot-diagnostics/
+          if-no-files-found: ignore
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website

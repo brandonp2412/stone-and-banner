@@ -660,11 +660,17 @@ class _TradeTopPanel extends StatelessWidget {
         ButtonSegment(
           value: _TradeKind.player,
           enabled: canOffer,
-          label: const Text('Player', key: ValueKey('trade-kind-player')),
+          label: Semantics(
+            identifier: 'trade-kind-player',
+            child: const Text('Player', key: ValueKey('trade-kind-player')),
+          ),
         ),
-        const ButtonSegment(
+        ButtonSegment(
           value: _TradeKind.bank,
-          label: Text('Bank', key: ValueKey('trade-kind-bank')),
+          label: Semantics(
+            identifier: 'trade-kind-bank',
+            child: const Text('Bank', key: ValueKey('trade-kind-bank')),
+          ),
         ),
       ],
       selected: {draft.kind},

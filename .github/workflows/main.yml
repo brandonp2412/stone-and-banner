@@ -25,7 +25,7 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_release_notes.py
       - name: Verify screenshot replay generation
         run: |
-          for scene in board setup roll cards finished; do
+          for scene in board setup roll cards bank finished; do
             dart --packages=.dart_tool/package_config.json tool/make_screenshot_replay.dart "$scene" > /dev/null
           done
       - name: Check stable test selectors
@@ -41,3 +41,33 @@ jobs:
       - name: Run Flutter tests
         if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: flutter test --no-pub
+
+  screenshot-gallery:
+    name: Screenshot gallery
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [phoneScreenshots, phoneLandscape, sevenInchScreenshots, tenInchScreenshots, desktop]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build website
+        run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json --base-href /stone-and-banner/
+      - name: Capture both themes
+        run: |
+          google-chrome --version
+          chromedriver --version
+          dart run tool/capture_readme_screenshots.dart --web build/web --url http://127.0.0.1/stone-and-banner/ --chromium "$(command -v google-chrome)" --profile ${{ matrix.profile }} --jobs 2 --gallery build/screenshot-gallery
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: screenshot-diagnostics-${{ matrix.profile }}
+          path: build/screenshot-diagnostics/
+          if-no-files-found: ignore
