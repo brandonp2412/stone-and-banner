@@ -109,8 +109,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pumpAndSettle();
-    expect(find.text('Exchanges'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('bank-bundles-plus')));
+    expect(find.byKey(const ValueKey('bank-bundle-count')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bank-bundle-count')), findsOneWidget);
     expect(find.text('2'), findsWidgets);

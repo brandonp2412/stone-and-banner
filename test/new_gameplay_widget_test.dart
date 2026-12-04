@@ -330,7 +330,9 @@ void main() {
     );
     expect(segment, findsOneWidget);
     final controlsBefore = tester.getRect(segment);
-    final giveBefore = tester.getRect(find.text('YOU GIVE').first);
+    final giveBefore = tester.getRect(
+      find.byKey(const ValueKey('resource-tile-wood')),
+    );
     if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
       await tester.runAsync(
         () => capture(tester, '/tmp/stone-trade-player-ui.png'),
@@ -339,7 +341,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump(const Duration(milliseconds: 420));
     final controlsAfter = tester.getRect(segment);
-    final giveAfter = tester.getRect(find.text('YOU GIVE').first);
+    final giveAfter = tester.getRect(
+      find.byKey(const ValueKey('resource-tile-wood')),
+    );
     expect((controlsAfter.left - controlsBefore.left).abs(), lessThan(1));
     expect((controlsAfter.width - controlsBefore.width).abs(), lessThan(1));
     expect((giveAfter.top - giveBefore.top).abs(), lessThan(1));

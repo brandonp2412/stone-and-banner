@@ -42,6 +42,7 @@ class P2pRoom extends ChangeNotifier {
     Duration botMoveDelay = const Duration(milliseconds: 2400),
     this._humanTradeGrace = const Duration(seconds: 12),
     this.shuffleTurns = false,
+    this.turnDuration = const Duration(seconds: 150),
     this.enableSignalling = P2pSignalling.enabled,
     this.onCheckpoint,
     @visibleForTesting AiDecision? botDecisionForTest,
@@ -79,6 +80,7 @@ class P2pRoom extends ChangeNotifier {
   late final AiTurnCoordinator _ai;
   final Duration _humanTradeGrace;
   final bool shuffleTurns;
+  final Duration turnDuration;
   final bool enableSignalling;
   final void Function(String)? onCheckpoint;
   String? _checkpointRevision;
@@ -103,7 +105,10 @@ class P2pRoom extends ChangeNotifier {
   }
 
   bool get paused =>
-      started && (!connected || connectedPlayers.contains(false));
+      started &&
+      (!connected ||
+          _guestAwaitingSnapshot ||
+          connectedPlayers.contains(false));
 
   void restoreHost(String checkpoint) {
     if (_room != null || guestPeer != null) {
@@ -193,6 +198,7 @@ class P2pRoom extends ChangeNotifier {
 
   String? _friendId;
   String? get onlineRoomKey => _signalling != null ? _signallingKey : null;
+  String? get pushRoomKey => isHost ? _signallingKey : _guestRoomKey;
 
   void setFriendIdentity(String? id) {
     if (!validFriendId(id) || _friendId == id) return;
@@ -228,7 +234,11 @@ class P2pRoom extends ChangeNotifier {
   Timer? _clock;
   String? _clockKey;
   final _turnClock = Stopwatch();
-  Duration _turnAllowance = const Duration(seconds: 150);
+  late Duration _turnAllowance = turnDuration;
+  bool _guestAwaitingSnapshot = false;
+  bool _guestFirstSnapshot = false;
+  Timer? _guestSyncTimeout;
+  String? _pendingMoveId;
   final _guestTurnClock = Stopwatch();
   int? _guestTurnRemainingMs;
 
@@ -258,9 +268,35 @@ class P2pRoom extends ChangeNotifier {
   int _guestRetryFailures = 0;
   bool _guestLeaving = false;
 
+  /// Revalidate the current WebRTC channel on resume. Safari can suspend its
+  /// timers and deliver a transport open before the authoritative snapshot.
+  void refreshAfterResume() {
+    if (_disposed || isHost || !connected || guestPeer == null) return;
+    if (started) {
+      _guestAwaitingSnapshot = true;
+      _guestTurnClock.stop();
+    }
+    _send(guestPeer!, {'op': 'sync'});
+    _armGuestSyncTimeout();
+    notifyListeners();
+  }
+
+  void _armGuestSyncTimeout() {
+    _guestSyncTimeout?.cancel();
+    _guestSyncTimeout = Timer(const Duration(seconds: 6), () {
+      if (_disposed || isHost || (!_guestAwaitingSnapshot && !pending)) return;
+      final peer = guestPeer;
+      if (peer == null) return;
+      // A stuck acknowledgement or missing snapshot must not strand the UI.
+      _rtc.close(peer);
+      _onEvent(peer, 'close', '');
+    });
+  }
+
   void leaveGuestSession() {
     _guestLeaving = true;
     _guestRetry?.cancel();
+    _guestSyncTimeout?.cancel();
     P2pTransport.clearGuestSession(_guestRoomKey);
   }
 
@@ -660,6 +696,14 @@ class P2pRoom extends ChangeNotifier {
       ]);
   }
 
+  /// Inject only decoded guest messages for deterministic protocol regression tests.
+  @visibleForTesting
+  void receiveGuestMessageForTest(Map<String, dynamic> message) {
+    if (isHost) throw StateError('Guest room required');
+    _guestMessage(message);
+    notifyListeners();
+  }
+
   @visibleForTesting
   MatchState? get authoritativeStateForTest => _room?.state;
 
@@ -887,8 +931,19 @@ class P2pRoom extends ChangeNotifier {
         );
   }
 
+  // AI may answer a trade during a human turn. That does not make it a
+  // bot-owned turn and must never replace that human's normal controls.
+  bool get canFastForwardBots =>
+      connected &&
+      !paused &&
+      !pending &&
+      game != null &&
+      game!.phase != MatchPhase.finished &&
+      botSeats.contains(game!.actingSeat) &&
+      botsActing;
+
   void fastForwardBots() {
-    if (!connected || !botsActing) return;
+    if (!canFastForwardBots) return;
     if (isHost) {
       _fastForwardFor(0);
     } else if (guestPeer != null) {
@@ -897,7 +952,7 @@ class P2pRoom extends ChangeNotifier {
   }
 
   void _fastForwardFor(int seat) {
-    if (!connected || !isHost || !botsActing || botSeats.contains(seat)) return;
+    if (!isHost || !canFastForwardBots || botSeats.contains(seat)) return;
     _fastForwardRequester = seat;
     _fastForwardingBots = true;
     _syncAi();
@@ -919,6 +974,7 @@ class P2pRoom extends ChangeNotifier {
       }
     } else if (guestPeer != null) {
       pending = true;
+      _pendingMoveId = id;
       _send(guestPeer!, {
         'op': 'move',
         'id': id,
@@ -926,6 +982,7 @@ class P2pRoom extends ChangeNotifier {
         'generation': generation,
         'event': event.toJson(),
       });
+      _armGuestSyncTimeout();
       notifyListeners();
     }
   }
@@ -943,18 +1000,19 @@ class P2pRoom extends ChangeNotifier {
       return;
     }
     if (room.waitingForPlayers) {
-      if (_clock?.isActive == true) {
+      if (_turnClock.isRunning) {
         _turnAllowance = Duration(milliseconds: _hostTurnRemainingMs ?? 0);
-        _clock!.cancel();
+        _clock?.cancel();
         _turnClock.stop();
       }
       _syncAi();
       return;
     }
     final key = [
+      room.generation,
       state.turnSerial,
       state.active,
-      state.pendingDiscards.keys.join(','),
+      state.blocksTurnForDiscard,
       state.tactical?.id,
       state.tactical?.responder,
     ].join(':');
@@ -962,8 +1020,12 @@ class P2pRoom extends ChangeNotifier {
       _syncAi();
       return;
     }
-    if (_clockKey != key || _turnClock.isRunning) {
-      _turnAllowance = const Duration(seconds: 150);
+    if (_clockKey != key) {
+      _turnAllowance = turnDuration;
+    } else if (_turnClock.isRunning) {
+      // The deadline expired but idle advancement stayed in the same turn
+      // (e.g. automatically rolling). Do not grant another full turn.
+      _turnAllowance = const Duration(seconds: 1);
     }
     _clock?.cancel();
     _clockKey = key;
@@ -997,6 +1059,7 @@ class P2pRoom extends ChangeNotifier {
     _botTradeGraceTimer?.cancel();
     _signallingRetry?.cancel();
     _guestRetry?.cancel();
+    _guestSyncTimeout?.cancel();
     if (isHost) P2pTransport.setHosting(false);
     unawaited(_signalling?.dispose());
     _rtc.dispose();

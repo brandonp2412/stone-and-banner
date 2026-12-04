@@ -232,6 +232,7 @@ abstract final class RoomProtocol {
           else
             eventFromJson(Map<String, dynamic>.from(raw)),
       ],
+      parallelDiscards: data['parallelDiscards'] == true,
       pendingDiscards: {
         for (final entry
             in ((data['pendingDiscards'] as Map<String, dynamic>?) ?? {})
@@ -316,7 +317,11 @@ abstract final class RoomProtocol {
       'village' => PlaceVillage(intAt('vertex')),
       'road' => PlaceRoad(intAt('edge')),
       'upgrade' => UpgradeSite(intAt('vertex')),
-      'roll' => RollDice(intAt('first'), intAt('second')),
+      'roll' => RollDice(
+        intAt('first'),
+        intAt('second'),
+        parallelDiscards: e['parallelDiscards'] == true,
+      ),
       'resourceDiscard' => DiscardResources(intAt('player'), {
         for (final entry in (e['goods'] as Map<String, dynamic>).entries)
           Resource.values.byName(entry.key): entry.value as int,

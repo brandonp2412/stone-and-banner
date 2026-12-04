@@ -617,7 +617,7 @@ class _LanServerProtocol {
       return;
     }
     final key =
-        '${state.turnSerial}:${state.active}:${state.pendingDiscards.keys.join(',')}:${state.tactical?.id}:${state.tactical?.responder}';
+        '${state.turnSerial}:${state.active}:${state.blocksTurnForDiscard}:${state.tactical?.id}:${state.tactical?.responder}';
     // Offers and other actions must not renew a player's turn allowance.
     if (clockTurns[room] == key && clocks[room]?.isActive == true) return;
     clocks.remove(room)?.cancel();

@@ -87,6 +87,58 @@ void main() {
     },
   );
 
+  test('parallel discard does not block the active player', () {
+    final before = seven().copyWith(active: 1);
+    final (a, b) = MatchEngine.expectedDice(before);
+    final rolled = MatchEngine.apply(
+      before,
+      RollDice(a, b, parallelDiscards: true),
+    );
+    expect(rolled.pendingDiscards, {0: 4});
+    expect(rolled.actingSeat, 1);
+    expect(rolled.canDiscard(0), isTrue);
+    expect(rolled.blocksTurnForDiscard, isFalse);
+    final move = MatchEngine.idleEvent(rolled)!;
+    expect(move, isA<MoveBandit>());
+    final moved = MatchEngine.apply(rolled, move);
+    expect(moved.phase, MatchPhase.actions);
+    expect(moved.pendingDiscards, {0: 4});
+    final chosen = MatchEngine.apply(
+      moved,
+      DiscardResources(0, {Resource.wheat: 4}),
+    );
+    expect(chosen.pendingDiscards, isEmpty);
+    expect(chosen.active, 1);
+    final ended = MatchEngine.apply(moved, const EndTurn());
+    expect(ended.pendingDiscards, isEmpty);
+    expect(ended.players[0].stores.values.fold<int>(0, (a, b) => a + b), 5);
+    final view = RoomProtocol.readView(RoomProtocol.view(rolled, 1));
+    expect(view.parallelDiscards, isTrue);
+    expect(view.actingSeat, 1);
+  });
+
+  test('parallel discards can be submitted in any order', () {
+    final before = seven();
+    final players = before.players.toList();
+    players[1] = players[1].copyWith(stores: {Resource.wood: 10});
+    final (a, b) = MatchEngine.expectedDice(before);
+    final rolled = MatchEngine.apply(
+      before.copyWith(players: players),
+      RollDice(a, b, parallelDiscards: true),
+    );
+    final second = MatchEngine.apply(
+      rolled,
+      DiscardResources(1, {Resource.wood: 5}),
+    );
+    expect(second.pendingDiscards, {0: 4});
+    expect(second.blocksTurnForDiscard, isTrue);
+    final first = MatchEngine.apply(
+      second,
+      DiscardResources(0, {Resource.wheat: 4}),
+    );
+    expect(first.blocksTurnForDiscard, isFalse);
+  });
+
   test('auto discard preserves a complete town upgrade over excess wood', () {
     final before = seven();
     final players = before.players.toList();

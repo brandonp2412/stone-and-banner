@@ -11,12 +11,13 @@ MatchState _apply(
   );
   MatchEngine._require(
     state.tactical == null ||
+        (state.parallelDiscards && event is DiscardResources) ||
         event is RespondTactical ||
         event is TimeoutTactical,
     'Resolve or pass the tactical window first.',
   );
   MatchEngine._require(
-    state.pendingDiscards.isEmpty || event is DiscardResources,
+    !state.blocksTurnForDiscard || event is DiscardResources,
     'Choose resources to discard first.',
   );
   var s = state;
@@ -24,30 +25,14 @@ MatchState _apply(
   if (event is DiscardResources) {
     final required = s.pendingDiscards[event.player];
     MatchEngine._require(
-      required != null && event.player == s.actingSeat,
+      required != null && s.canDiscard(event.player),
       'Not waiting for this player to discard.',
     );
     MatchEngine._require(
       event.goods.values.fold<int>(0, (a, b) => a + b) == required,
       'Discard exactly half your hand, rounded down.',
     );
-    final hand = Map<Resource, int>.of(s.players[event.player].stores);
-    final bank = Map<Resource, int>.of(s.bank);
-    for (final entry in event.goods.entries) {
-      MatchEngine._require(
-        entry.value >= 0 && entry.value <= (hand[entry.key] ?? 0),
-        'Invalid discard quantity.',
-      );
-      hand[entry.key] = (hand[entry.key] ?? 0) - entry.value;
-      bank[entry.key] = (bank[entry.key] ?? 0) + entry.value;
-    }
-    final players = List<PlayerState>.of(s.players);
-    players[event.player] = players[event.player].copyWith(stores: hand);
-    s = s.copyWith(
-      players: players,
-      bank: bank,
-      pendingDiscards: {...s.pendingDiscards}..remove(event.player),
-    );
+    s = _settleResourceDiscard(s, event.player, event.goods);
   } else if (event is RespondTactical || event is TimeoutTactical) {
     s = MatchEngine._react(s, event, replaying: replaying);
   } else if (event is PlaceVillage) {
@@ -273,6 +258,7 @@ MatchState _apply(
       dice: value,
       rollCount: s.rollCount + 1,
       phase: value == 7 ? MatchPhase.bandit : MatchPhase.actions,
+      parallelDiscards: event.parallelDiscards,
     );
     if (value != 7) {
       s = MatchEngine._produce(s, value);
@@ -302,6 +288,16 @@ MatchState _apply(
           event.tile != s.banditTile,
       'Choose another tile.',
     );
+    // Resolve the victim's debt before stealing, without waiting for input.
+    if (s.parallelDiscards &&
+        event.victim != null &&
+        s.canDiscard(event.victim!)) {
+      s = _settleResourceDiscard(
+        s,
+        event.victim!,
+        MatchEngine.suggestedDiscard(s, event.victim!),
+      );
+    }
     // Historical thefts remain valid when restoring older saved matches.
     final eligible = MatchEngine._banditVictims(
       s,
@@ -416,7 +412,10 @@ MatchState _apply(
     );
     MatchEngine._require(
       event.gives.isNotEmpty &&
-          event.wants.isNotEmpty &&
+          (event.wants.isNotEmpty ||
+              (event.wantsAny &&
+                  event.wantCount > 0 &&
+                  event.gives.length < Resource.values.length)) &&
           [...event.gives.values, ...event.wants.values].every((n) => n > 0) &&
           event.gives.keys.every((good) => !event.wants.containsKey(good)),
       'Invalid offer.',
@@ -424,6 +423,10 @@ MatchState _apply(
     MatchEngine._require(
       s.offers.every((o) => o.proposer != proposer),
       'One standing offer per player.',
+    );
+    MatchEngine._require(
+      !s.pendingDiscards.containsKey(proposer),
+      'Discard before countering.',
     );
     var counter = false;
     if (event.counterOf case final int id) {
@@ -490,6 +493,15 @@ MatchState _apply(
     );
     final offer = choices.first;
     if (event.accept) {
+      MatchEngine._require(
+        !s.pendingDiscards.containsKey(event.player) &&
+            !s.pendingDiscards.containsKey(offer.proposer),
+        'Discard before trading.',
+      );
+      MatchEngine._require(
+        !offer.wantsAny,
+        'Choose specific goods in a counteroffer first.',
+      );
       final seller = s.players[event.player];
       MatchEngine._require(
         canPayTrade(seller.stores, offer.wants),
@@ -590,6 +602,15 @@ MatchState _apply(
       s.phase == MatchPhase.actions,
       'Roll and resolve Bandit first.',
     );
+    if (s.parallelDiscards) {
+      for (final seat in s.pendingDiscards.keys.toList()) {
+        s = _settleResourceDiscard(
+          s,
+          seat,
+          MatchEngine.suggestedDiscard(s, seat),
+        );
+      }
+    }
     final next =
         s.turnOrder[(s.turnOrder.indexOf(s.active) + 1) % s.players.length];
     // Expire any offer when its proposer next receives the action turn.
@@ -645,6 +666,46 @@ MatchState _apply(
       }
     }
   }
+  // An attack that changes a pending player's hand invalidates their open
+  // selection; settle that debt immediately rather than leaving stale choices.
+  if (s.parallelDiscards && event is! RollDice && event is! DiscardResources) {
+    for (final seat in s.pendingDiscards.keys.toList()) {
+      if (Resource.values.any(
+            (r) => s.players[seat].stores[r] != state.players[seat].stores[r],
+          ) ||
+          MatchEngine.winner(s) != null) {
+        s = _settleResourceDiscard(
+          s,
+          seat,
+          MatchEngine.suggestedDiscard(s, seat),
+        );
+      }
+    }
+  }
   if (MatchEngine.winner(s) != null) s = s.copyWith(phase: MatchPhase.finished);
   return s.copyWith(events: [...s.events, event]);
+}
+
+MatchState _settleResourceDiscard(
+  MatchState s,
+  int seat,
+  Map<Resource, int> goods,
+) {
+  final hand = Map<Resource, int>.of(s.players[seat].stores);
+  final bank = Map<Resource, int>.of(s.bank);
+  for (final entry in goods.entries) {
+    MatchEngine._require(
+      entry.value >= 0 && entry.value <= (hand[entry.key] ?? 0),
+      'Invalid discard quantity.',
+    );
+    hand[entry.key] = (hand[entry.key] ?? 0) - entry.value;
+    bank[entry.key] = (bank[entry.key] ?? 0) + entry.value;
+  }
+  final players = List<PlayerState>.of(s.players);
+  players[seat] = players[seat].copyWith(stores: hand);
+  return s.copyWith(
+    players: players,
+    bank: bank,
+    pendingDiscards: {...s.pendingDiscards}..remove(seat),
+  );
 }

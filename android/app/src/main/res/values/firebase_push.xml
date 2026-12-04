@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+  <string name="google_app_id" translatable="false">1:560275924651:android:ab2ee5c964cc387b98f9ee</string>
+  <string name="google_api_key" translatable="false">AIzaSyA3J8jiIj5Z9EtjccmvxxpaauNG6nLJugo</string>
+  <string name="gcm_defaultSenderId" translatable="false">560275924651</string>
+  <string name="project_id" translatable="false">stone-banner-fcm-2026</string>
+</resources>

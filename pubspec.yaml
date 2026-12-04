@@ -1,7 +1,7 @@
 name: stone_and_banner
 description: "Turn-based strategy game of villages, trading, guards, raids and multiplayer."
 publish_to: none
-version: 1.0.22+4083
+version: 1.0.23+4084
 environment:
   sdk: ^3.13.4
 dependencies:
@@ -15,6 +15,8 @@ dependencies:
   url_launcher: ^6.3.3
   flutter_webrtc: ^1.6.3
   package_info_plus: ^10.2.2
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
 dev_dependencies:
   dart_code_linter: 4.4.5
   analyzer: ^14.7.0

@@ -294,7 +294,7 @@ class HeuristicAi {
 
   MatchEvent? choose(MatchState state) {
     if (state.phase == MatchPhase.finished) return null;
-    if (state.pendingDiscards.isNotEmpty) {
+    if (state.blocksTurnForDiscard) {
       return AiActionAdapter.observe(
         state,
         state.actingSeat,

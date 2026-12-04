@@ -102,6 +102,29 @@ extension _AppSettings on _StoneBannerAppState {
                 await prefs.setBool('pauseInBackground', value);
               },
             );
+            final push = _friends.push;
+            final notifications = Semantics(
+              identifier: 'settings-push-notifications',
+              child: SwitchListTile(
+                key: const ValueKey('settings-push-notifications'),
+                dense: compact,
+                contentPadding: tilePadding,
+                title: const Text('Multiplayer notifications'),
+                value: push.enabled,
+                onChanged: (value) async {
+                  final success = await push.setEnabled(value);
+                  if (!context.mounted) return;
+                  refresh(() {});
+                  if (!success) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Notifications unavailable'),
+                      ),
+                    );
+                  }
+                },
+              ),
+            );
             final skipBots = SwitchListTile(
               dense: compact,
               contentPadding: tilePadding,
@@ -189,6 +212,7 @@ extension _AppSettings on _StoneBannerAppState {
                                         ),
                                         background,
                                         skipBots,
+                                        if (push.canReceive) notifications,
                                         delay,
                                         const MenuSection(
                                           'Updates',
@@ -241,6 +265,7 @@ extension _AppSettings on _StoneBannerAppState {
                                       icon: Icons.smart_toy_outlined,
                                     ),
                                     skipBots,
+                                    if (push.canReceive) notifications,
                                     delay,
                                     const MenuSection(
                                       'Updates',

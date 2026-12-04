@@ -183,12 +183,25 @@ class HostedRoom {
     try {
       final current = state;
       if (current == null) throw StateError('Match not started.');
-      if (base != version) throw StateError('Stale view; resynchronise.');
       final input = RoomProtocol.eventFromJson(wire);
+      // Concurrent discards commute with unrelated moves on the same turn.
+      final intervening = base >= 0 && base <= version
+          ? current.events.skip(base).toList()
+          : null;
+      final concurrent =
+          current.parallelDiscards &&
+          intervening != null &&
+          (intervening.every((e) => e is DiscardResources) ||
+              (input is DiscardResources &&
+                  intervening.every((e) => e is! RollDice && e is! EndTurn)));
+      if (base != version && !concurrent) {
+        throw StateError('Stale view; resynchronise.');
+      }
       final event = input is RollDice
           ? RollDice(
               MatchEngine.expectedDice(current).$1,
               MatchEngine.expectedDice(current).$2,
+              parallelDiscards: true,
             )
           : input;
       if (event is ProposeTrade &&
@@ -204,12 +217,13 @@ class HostedRoom {
       if (event is TimeoutTactical) {
         throw StateError('Only the server schedules timeouts.');
       }
-      if (current.pendingDiscards.isNotEmpty) {
-        if (event is! DiscardResources ||
-            event.player != seat ||
-            current.actingSeat != seat) {
-          throw StateError('Waiting for resources to be discarded.');
+      if (event is DiscardResources) {
+        if (event.player != seat || !current.canDiscard(seat)) {
+          throw StateError('Not waiting for your discard.');
         }
+      } else if (current.blocksTurnForDiscard ||
+          current.pendingDiscards.containsKey(seat)) {
+        throw StateError('Choose resources to discard first.');
       } else if (current.tactical case final TacticalWindow window) {
         if (event is! RespondTactical ||
             window.responder != seat ||
@@ -310,7 +324,7 @@ class HostedRoom {
     }
     final event = MatchEngine.idleEvent(current)!;
     state = MatchEngine.apply(current, event);
-    _record(event, current.active);
+    _record(event, event is DiscardResources ? event.player : current.active);
     return true;
   }
 

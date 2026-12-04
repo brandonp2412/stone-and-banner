@@ -42,6 +42,8 @@ void main() {
       expect(find.text('Waiting for Ada…'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('match-react')));
       await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('match-chat')), findsNothing);
+      expect(find.byTooltip('Message players'), findsNothing);
       for (final emoji in gameEmotes) {
         final item = find.byKey(ValueKey('emote-$emoji'));
         expect(item, findsOneWidget);

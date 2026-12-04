@@ -38,19 +38,95 @@ extension _MatchResourceTray on _MatchViewState {
     final portrait =
         MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width &&
         MediaQuery.sizeOf(context).width < 600;
+    final draft = _tradeDraft;
+    final tradeState = _tradeState;
+    int actual(Resource good) => inventoryOwner.stores[good] ?? 0;
+    int delta(Resource good) => draft?.delta(tradeState, good) ?? 0;
+    TextStyle countStyle() => TextStyle(
+      fontSize: tight ? 14 : 17,
+      height: 1.2,
+      fontWeight: FontWeight.w800,
+    );
+    Widget changeLabel(int change) => Text(
+      change > 0 ? '+$change' : '$change',
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w700,
+        color: gameColor(
+          context,
+          change > 0 ? const Color(0xff73d9c0) : const Color(0xffe5c183),
+        ),
+      ),
+    );
+    Widget quantity(Resource good) {
+      final change = delta(good);
+      final preview = Text(
+        '${actual(good) + change}',
+        key: ValueKey('resource-preview-${good.name}'),
+        style: countStyle(),
+      );
+      if (horizontal && change == 0) return preview;
+      if (horizontal) {
+        // Preserve the exact intrinsic tray width; the draft never reflows it.
+        return Stack(
+          alignment: Alignment.center,
+          children: [
+            ExcludeSemantics(
+              child: Text(
+                '${actual(good)}',
+                style: countStyle().copyWith(color: Colors.transparent),
+              ),
+            ),
+            Positioned.fill(
+              child: FittedBox(fit: BoxFit.scaleDown, child: preview),
+            ),
+          ],
+        );
+      }
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            preview,
+            if (change != 0) ...[const SizedBox(width: 3), changeLabel(change)],
+          ],
+        ),
+      );
+    }
+
+    VoidCallback? tapFor(Resource r) {
+      if (draft != null) {
+        if (draft.canGive(tradeState, r) ||
+            (!draft.bank && (draft.gives(tradeState)[r] ?? 0) > 0)) {
+          return () => _tradeGive(r);
+        }
+        return null;
+      }
+      return _canOpenTrade ? () => _resourceTrade(r) : null;
+    }
+
+    Color deltaColor(Resource r) =>
+        delta(r) > 0 ? const Color(0xff73d9c0) : const Color(0xffe5c183);
     final tiles = <Widget>[
       for (final r in Resource.values)
         Tooltip(
-          message: '${r.displayName}: ${inventoryOwner.stores[r] ?? 0}',
+          waitDuration: const Duration(milliseconds: 1200),
+          message: draft == null
+              ? '${r.displayName}: ${actual(r)}'
+              : '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to give; use minus to remove.',
           child: GestureDetector(
-            onTap: _canOpenTrade ? () => _resourceTrade(r) : null,
+            onTap: tapFor(r),
+            onLongPress: draft != null && (draft.gives(tradeState)[r] ?? 0) > 0
+                ? () => _updateView(() => draft.removeGive(r))
+                : null,
             child: ResourceRewardPulse(
               key: ValueKey('resource-tile-${r.name}'),
               deferAnimation: deferAnimation,
               suppressAnimation:
                   widget.autoSkipBots && widget.fastForwardingBots,
               anchor: anchorHarvest ? _resourceAnchors[r] : null,
-              count: inventoryOwner.stores[r] ?? 0,
+              count: actual(r),
               seat: widget.viewingSeat ?? viewerSeat,
               color: gameColor(context, _goodColor(r)),
               child: Container(
@@ -73,36 +149,78 @@ extension _MatchResourceTray on _MatchViewState {
                     ),
                   ),
                 ),
-                child: Flex(
-                  direction: horizontal ? Axis.horizontal : Axis.vertical,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (horizontal) ...[
-                      ResourceIcon(r, size: tight ? 20 : 27),
-                      const SizedBox(width: 8),
-                    ],
-                    if (horizontal)
-                      Expanded(
-                        child: Text(
-                          '${inventoryOwner.stores[r] ?? 0}',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: tight ? 14 : 17,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      )
-                    else
-                      Text(
-                        '${inventoryOwner.stores[r] ?? 0}',
-                        style: TextStyle(
-                          fontSize: tight ? 14 : 17,
-                          height: 1.2,
-                          fontWeight: FontWeight.w800,
+                foregroundDecoration: delta(r) == 0
+                    ? null
+                    : BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: gameColor(context, deltaColor(r)),
                         ),
                       ),
-                    if (!horizontal) ResourceIcon(r, size: tight ? 20 : 27),
+                child: Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    Flex(
+                      direction: horizontal ? Axis.horizontal : Axis.vertical,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: horizontal
+                          ? MainAxisSize.min
+                          : MainAxisSize.max,
+                      children: [
+                        if (horizontal) ...[
+                          ResourceIcon(r, size: tight ? 20 : 27),
+                          const SizedBox(width: 8),
+                        ],
+                        quantity(r),
+                        if (!horizontal) ResourceIcon(r, size: tight ? 20 : 27),
+                      ],
+                    ),
+                    if (horizontal && delta(r) != 0)
+                      Positioned(
+                        top: -3,
+                        right: -4,
+                        child: changeLabel(delta(r)),
+                      ),
+                    if (draft != null && (draft.gives(tradeState)[r] ?? 0) > 0)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        child: Semantics(
+                          button: true,
+                          label: 'Remove ${r.displayName} from offer',
+                          child: Tooltip(
+                            message: 'Remove ${r.displayName} from offer',
+                            waitDuration: const Duration(milliseconds: 1200),
+                            child: GestureDetector(
+                              key: ValueKey('trade-remove-give-${r.name}'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  _updateView(() => draft.removeGive(r)),
+                              child: SizedBox(
+                                width: 24,
+                                height: 24,
+                                child: Align(
+                                  alignment: Alignment.topLeft,
+                                  child: Transform.translate(
+                                    offset: horizontal
+                                        ? const Offset(-4, -4)
+                                        : Offset.zero,
+                                    child: Icon(
+                                      Icons.remove_circle,
+                                      size: 14,
+                                      color: gameColor(
+                                        context,
+                                        const Color(0xffe5c183),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -110,6 +228,36 @@ extension _MatchResourceTray on _MatchViewState {
           ),
         ),
     ];
+    if (horizontal) {
+      return Center(
+        child: SizedBox(
+          height: _resourceTrayHeight(
+            portrait: false,
+            tight: tight,
+            horizontal: true,
+          ),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: gameColor(context, const Color(0xff101e25)),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(10),
+              ),
+              border: Border.all(
+                color: gameColor(context, const Color(0xff34464a)),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: tiles,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
     return Container(
       height: _resourceTrayHeight(
         portrait: portrait,

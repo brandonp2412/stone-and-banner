@@ -53,7 +53,8 @@ class TradeMarket extends StatelessWidget {
   Widget build(BuildContext context) {
     final isCurrentPlayerTurn =
         state.tactical == null &&
-        state.pendingDiscards.isEmpty &&
+        !state.blocksTurnForDiscard &&
+        !state.pendingDiscards.containsKey(viewerSeat) &&
         state.phase == MatchPhase.actions &&
         state.active == viewerSeat;
     final ownTurn = allowOffers && isCurrentPlayerTurn;
@@ -408,6 +409,7 @@ class TradeMarket extends StatelessWidget {
         !state.offers.any((o) => o.proposer == viewerSeat);
     final canAccept =
         enabled &&
+        !offer.wantsAny &&
         canPayTrade(state.players[viewerSeat].stores, offer.wants) &&
         (privateOpponentHands ||
             canPayTrade(state.players[offer.proposer].stores, offer.gives));
@@ -485,6 +487,7 @@ class TradeMarket extends StatelessWidget {
                     context,
                     incoming ? 'YOU GIVE' : 'YOU GET',
                     offer.wants,
+                    anyText: offer.wantsAny ? offer.wantsText : null,
                   ),
                 ),
               ],
@@ -546,37 +549,41 @@ class TradeMarket extends StatelessWidget {
     );
   }
 
-  Widget _goods(BuildContext context, String label, Map<Resource, int> goods) =>
-      Container(
-        constraints: const BoxConstraints(minHeight: 54),
-        padding: const EdgeInsets.all(7),
-        decoration: BoxDecoration(
-          color: gameColor(context, const Color(0xff223b41)),
-          borderRadius: BorderRadius.circular(11),
+  Widget _goods(
+    BuildContext context,
+    String label,
+    Map<Resource, int> goods, {
+    String? anyText,
+  }) => Container(
+    constraints: const BoxConstraints(minHeight: 54),
+    padding: const EdgeInsets.all(7),
+    decoration: BoxDecoration(
+      color: gameColor(context, const Color(0xff223b41)),
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: gameColor(context, const Color(0xffadbdc1)),
+            fontWeight: FontWeight.w700,
+            letterSpacing: .6,
+            fontSize: 9,
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: gameColor(context, const Color(0xffadbdc1)),
-                fontWeight: FontWeight.w700,
-                letterSpacing: .6,
-                fontSize: 9,
-              ),
-            ),
-            const SizedBox(height: 6),
-            ResourceLabel(
-              tradeBundleText(goods),
-              adaptive: true,
-              style: TextStyle(
-                color: gameColor(context, Colors.white),
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-              ),
-            ),
-          ],
+        const SizedBox(height: 6),
+        ResourceLabel(
+          anyText ?? tradeBundleText(goods),
+          adaptive: true,
+          style: TextStyle(
+            color: gameColor(context, Colors.white),
+            fontWeight: FontWeight.w800,
+            fontSize: 15,
+          ),
         ),
-      );
+      ],
+    ),
+  );
 }

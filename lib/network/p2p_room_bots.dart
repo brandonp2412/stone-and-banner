@@ -171,7 +171,7 @@ extension _P2pRoomBots on P2pRoom {
   }
 
   void _syncAi() {
-    if (!botsActing) {
+    if (!botsActing || !botSeats.contains(game?.actingSeat)) {
       _fastForwardingBots = false;
       _fastForwardRequester = null;
     }

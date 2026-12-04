@@ -34,7 +34,6 @@ import 'resource_harvest.dart';
 import 'resource_icon.dart';
 import 'resource_label.dart';
 import 'trade_market.dart';
-import 'trade_picker.dart';
 import 'focus_hint.dart';
 import 'gameplay_hint.dart';
 import 'match_activity.dart';
@@ -83,6 +82,7 @@ class MatchView extends StatefulWidget {
     this.online = false,
     this.onlineView,
     this.onlineTurnSeconds,
+    this.readOnlineTurnSeconds,
     this.multiplayerPaused = false,
     this.viewingSeat,
     this.computerSeats = const <int>{},
@@ -114,6 +114,7 @@ class MatchView extends StatefulWidget {
   final bool tradeReplyAllowed;
   final bool online;
   final int? onlineTurnSeconds;
+  final int? Function()? readOnlineTurnSeconds;
   final bool multiplayerPaused;
   final Map<String, dynamic>? onlineView;
   final int? viewingSeat;
@@ -255,7 +256,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   final Set<String> _seenHints = {};
   String? _dismissedHintContext;
   bool _incomingTradeOpen = false;
-  bool _tradeComposerOpen = false;
+  _TradeDraft? _tradeDraft;
+  bool get _tradeComposerOpen => _tradeDraft != null;
   int? _incomingDialogOfferId;
   BuildContext? _incomingDialogContext;
   final Set<int> _notifiedTradeOfferIds = {};
@@ -414,10 +416,15 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     unawaited(_loadHints());
     _scheduleIncomingTrade();
     _turnClock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted ||
-          widget.multiplayerPaused ||
+      if (!mounted) return;
+      if (widget.online && widget.readOnlineTurnSeconds != null) {
+        final remaining = widget.readOnlineTurnSeconds!();
+        if (remaining != null) _secondsLeft = remaining;
+      }
+      if (widget.multiplayerPaused ||
           s.phase == MatchPhase.finished ||
-          (_activeGameplayHint != null &&
+          (!widget.online &&
+              _activeGameplayHint != null &&
               s.pendingDiscards.isEmpty &&
               s.offers.isEmpty &&
               (ModalRoute.of(context)?.isCurrent ?? true)) ||
@@ -455,7 +462,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         }
       }
       if (s.pendingDiscards.containsKey(viewerSeat) &&
-          s.actingSeat == viewerSeat &&
+          s.canDiscard(viewerSeat) &&
           !widget.observing) {
         if (_discardSecondsLeft > 0) setState(() => _discardSecondsLeft--);
         if (_discardSecondsLeft == 0 && !_discardTimeoutSent) {
@@ -465,12 +472,18 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             Navigator.of(context)
                 .popUntil((route) => route == ModalRoute.of(context));
           }
-          final fallback = MatchEngine.idleEvent(s);
-          if (fallback != null) send(fallback);
+          send(
+            DiscardResources(
+              viewerSeat,
+              MatchEngine.suggestedDiscard(s, viewerSeat),
+            ),
+          );
           return;
         }
       }
-      if (_secondsLeft > 0) _secondsLeft--;
+      if (widget.readOnlineTurnSeconds == null && _secondsLeft > 0) {
+        _secondsLeft--;
+      }
       if (_secondsLeft == 0 &&
           !widget.online &&
           (!widget.observing ||
@@ -564,7 +577,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   PlayerState get inventoryOwner => s.players[widget.viewingSeat ?? viewerSeat];
   int get viewerSeat =>
       widget.visibleSeat ?? widget.viewingSeat ?? s.actingSeat;
-  _Move get move => s.pendingDiscards.isNotEmpty
+  _Move get move =>
+      (s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat))
       ? _Move.inspect
       : switch (s.phase) {
           MatchPhase.setupVillage => _Move.village,
@@ -578,8 +592,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if (_discardDialogOpen ||
         _discardMinimized ||
         widget.observing ||
-        !s.pendingDiscards.containsKey(viewerSeat) ||
-        s.actingSeat != viewerSeat) {
+        !s.canDiscard(viewerSeat)) {
       return;
     }
     _discardDialogOpen = true;
@@ -663,7 +676,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       }
       if (mounted &&
           result != null &&
-          s.actingSeat == seat &&
+          s.canDiscard(seat) &&
           s.pendingDiscards[seat] == required) {
         send(DiscardResources(seat, result));
       }
@@ -677,8 +690,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       'Wait for the room to sync before acting.',
     _ when s.pendingDiscards.containsKey(viewerSeat) =>
       'Choose resources to discard first.',
-    _ when s.pendingDiscards.isNotEmpty =>
-      'Wait for the other players to discard.',
+    _ when s.blocksTurnForDiscard => 'Wait for the active player to discard.',
     _ when widget.observing || s.actingSeat != viewerSeat =>
       "It's not your turn.",
     _ when s.tactical != null => 'Resolve or pass the response first.',
@@ -689,9 +701,18 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     final isTradeResponse =
         event is RespondTrade ||
         (event is ProposeTrade && event.counterOf != null);
-    if ((s.pendingDiscards.isNotEmpty && event is! DiscardResources) ||
+    final ownDiscard =
+        event is DiscardResources &&
+        event.player == viewerSeat &&
+        s.canDiscard(viewerSeat);
+    if ((!ownDiscard &&
+            (s.blocksTurnForDiscard ||
+                s.pendingDiscards.containsKey(viewerSeat))) ||
         (widget.observing && !(widget.tradeReplyAllowed && isTradeResponse)) ||
-        (widget.online && s.actingSeat != viewerSeat && !isTradeResponse)) {
+        (widget.online &&
+            s.actingSeat != viewerSeat &&
+            !isTradeResponse &&
+            !ownDiscard)) {
       return;
     }
     widget.onEvent(event);
@@ -803,6 +824,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         oldWidget.visibleSeat ??
         oldWidget.viewingSeat ??
         oldWidget.state.actingSeat;
+    final draft = _tradeDraft;
+    if (draft != null &&
+        (oldWidget.state.seed != s.seed ||
+            oldSeat != viewerSeat ||
+            !_tradeStillAllowed(draft))) {
+      _tradeDraft = null;
+    }
     if (oldWidget.state.seed != s.seed ||
         oldWidget.state.events.length > s.events.length ||
         oldSeat != viewerSeat) {
@@ -942,7 +970,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         (widget.fastForwardingBots && !oldWidget.fastForwardingBots)) {
       _rollingDice = null;
     }
-    if (widget.onFastForward == null) _skipBotDice = false;
+    if (!_canFastForward) _skipBotDice = false;
     if (rolled) {
       // Seven and rolls whose only matching tile is blocked have no production
       // token to paint. Do not schedule a 1.55-second invisible animation.
@@ -1098,7 +1126,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           oldWidget.state.seed == s.seed &&
           s.active == viewerSeat &&
           s.phase == MatchPhase.actions &&
-          s.pendingDiscards.isEmpty &&
+          !s.blocksTurnForDiscard &&
+          !s.pendingDiscards.containsKey(viewerSeat) &&
           s.tactical == null &&
           !widget.observing &&
           index >= 0 &&
@@ -1136,7 +1165,10 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             s.phase != MatchPhase.finished =>
       '',
     _ => switch (true) {
-      _ when s.pendingDiscards.isNotEmpty => 'Discard resources',
+      _
+          when s.pendingDiscards.containsKey(viewerSeat) ||
+              s.blocksTurnForDiscard =>
+        'Discard resources',
       _ => switch (true) {
         _ when s.tactical != null => 'A response is pending',
         _ => switch (s.phase) {
@@ -1195,7 +1227,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               s.phase != MatchPhase.finished =>
         _waitingFeedback ?? '',
       _ => switch (true) {
-        _ when s.pendingDiscards.isNotEmpty =>
+        _
+            when s.pendingDiscards.containsKey(viewerSeat) ||
+                s.blocksTurnForDiscard =>
           'Finish discarding before moving the Bandit',
         _ => switch (true) {
           _ when s.tactical != null =>
@@ -1286,6 +1320,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _mobilePage == null &&
         (s.tactical == null || widget.observing || _reviewingFinishedMatch);
     final showEmote =
+        !_tradeComposerOpen &&
         !widget.archivedReplay &&
         (_showingFinale ||
             !mobile ||
@@ -1303,9 +1338,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     final raidInPlayerBar =
         !mobile && availableWidth >= tableWidth + reactionWidth;
     return PopScope(
-      canPop: !mobile || _mobilePage == null,
+      canPop: !_tradeComposerOpen && (!mobile || _mobilePage == null),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && mobile && _mobilePage != null) _backMobile();
+        if (!didPop && _tradeComposerOpen) {
+          _closeTrade();
+        } else if (!didPop && mobile && _mobilePage != null) {
+          _backMobile();
+        }
       },
       child: Material(
         color: gameColor(context, const Color(0xff101e25)),
@@ -1316,7 +1355,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                 builder: (context, bounds) {
                   return Column(
                     children: [
-                      if (!mobile || _mobilePage == null)
+                      if ((!mobile || _mobilePage == null) &&
+                          (!_tradeComposerOpen || bounds.maxHeight >= 600))
                         Stack(
                           alignment: Alignment.centerRight,
                           children: [
@@ -1518,6 +1558,23 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                 ),
                               ),
                             ),
+                            if (_tradeComposerOpen)
+                              Positioned.fill(
+                                child: Stack(
+                                  children: [
+                                    const ModalBarrier(dismissible: false),
+                                    Align(
+                                      alignment: Alignment.bottomCenter,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 680,
+                                        ),
+                                        child: _tradeTopPanel(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),
@@ -1550,14 +1607,14 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   label: Text('Discard · ${_discardSecondsLeft}s'),
                 ),
               ),
-            if (showEmote && mobile && !emoteOnMap)
+            if (showEmote && mobile && !emoteOnMap && !_tradeComposerOpen)
               Positioned(
                 // The React control must never cover the mobile tabs.
                 top: MediaQuery.paddingOf(context).top + 2,
                 right: 1,
                 child: _emoteAnchorTarget(reactionWidth),
               ),
-            if (_choosingCardTarget)
+            if (_choosingCardTarget && !_tradeComposerOpen)
               Positioned(
                 top: MediaQuery.paddingOf(context).top + 94,
                 right: 6,
@@ -1568,7 +1625,10 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   icon: const Icon(Icons.close),
                 ),
               ),
-            if (_unseenCard && mobile && _mobilePage == null)
+            if (_unseenCard &&
+                mobile &&
+                _mobilePage == null &&
+                !_tradeComposerOpen)
               Positioned(
                 bottom: 102,
                 right: 12,
@@ -1585,7 +1645,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               Positioned.fill(child: IgnorePointer(child: _roadBreakOverlay())),
             if (_crownRoadWinner != null)
               Positioned.fill(child: IgnorePointer(child: _crownRoadOverlay())),
-            if (gameplayHint != null)
+            if (gameplayHint != null && !_tradeComposerOpen)
               Positioned.fill(
                 child: BlockSemantics(
                   child: _gameplayHint(mobile, gameplayHint),

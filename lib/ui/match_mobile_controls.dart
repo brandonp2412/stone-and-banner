@@ -25,6 +25,7 @@ extension _MatchMobileControls on _MatchViewState {
   );
 
   Widget _mobileLayout() {
+    if (_tradeComposerOpen) return _map(mobileFullscreen: true);
     if (_mobilePage != null) {
       final tactical = s.tactical != null && !widget.observing;
       final showBackArrow = !tactical || !isCompactLandscape(context);
@@ -173,32 +174,14 @@ extension _MatchMobileControls on _MatchViewState {
   Widget _mobileActionHub(int tab) => ListView(
     controller: _panelScroll[tab],
     key: const ValueKey('mobile-action-hub'),
-    padding:
-        MediaQuery.sizeOf(context).width > MediaQuery.sizeOf(context).height
-        ? const EdgeInsets.fromLTRB(10, 2, 10, 8)
-        : const EdgeInsets.fromLTRB(16, 4, 16, 16),
+    padding: switch (true) {
+      _ when MediaQuery.orientationOf(context) == Orientation.landscape =>
+        const EdgeInsets.fromLTRB(10, 0, 10, 8),
+      _ when MediaQuery.sizeOf(context).height <= 740 =>
+        const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      _ => const EdgeInsets.fromLTRB(16, 4, 16, 16),
+    },
     children: [
-      // Keep the action grid stationary across changes in whose turn it is.
-      if (s.phase != MatchPhase.finished)
-        Visibility(
-          visible: !widget.observing,
-          maintainSize: true,
-          maintainAnimation: true,
-          maintainState: true,
-          child: Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: _clockLabel(
-                (clock) => 'Turn · $clock',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: gameColor(context, const Color(0xffa8bfc0)),
-                ),
-              ),
-            ),
-          ),
-        ),
       if (s.tactical != null && !widget.observing)
         SizedBox(
           height: 450,

@@ -205,3 +205,21 @@ test('browser back while in a multiplayer room requests confirmation and preserv
   assert.equal(prompts, 2);
   assert.equal(stopped, 2);
 });
+
+test('auto-joined Safari room rearms history on the first genuine tap release', () => {
+  const guest = makeBrowser(new Set());
+  let prompts = 0;
+  guest.api.setRoomBackHandler(() => prompts++);
+  assert.equal(guest.history.pushed.length, 1);
+  guest.listeners.get('touchend')({isTrusted:false});
+  assert.equal(guest.history.pushed.length, 1);
+  guest.listeners.get('touchend')({isTrusted:true});
+  assert.equal(guest.history.pushed.length, 2);
+  guest.listeners.get('click')({isTrusted:true});
+  assert.equal(guest.history.pushed.length, 2);
+  guest.listeners.get('popstate')({stopImmediatePropagation(){}});
+  assert.equal(prompts, 1);
+  guest.api.setRoomBackHandler(null);
+  guest.listeners.get('touchend')({isTrusted:true});
+  assert.equal(guest.history.pushed.length, 3);
+});

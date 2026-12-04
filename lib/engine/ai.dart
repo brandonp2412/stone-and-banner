@@ -120,7 +120,7 @@ abstract final class AiActionAdapter {
     }
 
     final actions = <MatchEvent>[];
-    if (state.pendingDiscards.isNotEmpty) {
+    if (state.blocksTurnForDiscard) {
       final hand = Map<Resource, int>.of(state.players[seat].stores);
       final goods = <Resource, int>{};
       for (var left = state.pendingDiscards[seat]!; left > 0; left--) {
@@ -652,23 +652,26 @@ abstract final class AiActionAdapter {
     for (final offer in s.offers) {
       if (offer.canRespond(s.active)) {
         actions.add(RespondTrade(s.active, false, offerId: offer.id));
-        if (canPayTrade(s.current.stores, offer.wants)) {
+        if (!offer.wantsAny && canPayTrade(s.current.stores, offer.wants)) {
           actions.add(RespondTrade(s.active, true, offerId: offer.id));
         }
         if (canPropose) {
           // A counter uses an explicitly visible offered good. Never inspect
           // the proposer's private stores to decide what they can afford.
           for (final give in Resource.values) {
-            if (give == offer.give || (s.current.stores[give] ?? 0) == 0) {
+            if (offer.gives.containsKey(give) ||
+                (s.current.stores[give] ?? 0) <
+                    (offer.wantsAny ? offer.wantCount : 1)) {
               continue;
             }
             actions.add(
               ProposeTrade(
                 offer.proposer,
                 give,
-                1,
+                offer.wantsAny ? offer.wantCount : 1,
                 offer.give,
-                1,
+                offer.wantsAny ? offer.giveCount : 1,
+                wantBundle: offer.wantsAny ? offer.gives : null,
                 counterOf: offer.id,
                 counterActor: offer.target == -1 ? s.active : null,
               ),
@@ -788,7 +791,8 @@ abstract final class AiActionAdapter {
     );
     if (offers.isEmpty) return event;
     final offer = offers.first;
-    if (!canPayTrade(state.players[offer.proposer].stores, offer.gives) ||
+    if (offer.wantsAny ||
+        !canPayTrade(state.players[offer.proposer].stores, offer.gives) ||
         !canPayTrade(state.players[event.player].stores, offer.wants)) {
       return RespondTrade(event.player, false, offerId: offer.id);
     }

@@ -1,0 +1,4 @@
+- Trade directly from your resource tray with live inventory previews and easier offer editing.
+- Improved mobile layouts, menus, turn timers and dice animations.
+- Better multiplayer reconnects, invitation links and opt-in Android lobby notifications.
+- Rebalanced seven discards and prevented undoing accepted player trades.

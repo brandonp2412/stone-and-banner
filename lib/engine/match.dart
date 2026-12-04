@@ -1014,8 +1014,8 @@ class MatchEngine {
 
   /// Deterministic fallback for an expired turn. Reactions wait for a response.
   static MatchEvent? idleEvent(MatchState s) {
-    if (s.pendingDiscards.isNotEmpty) {
-      final seat = s.pendingDiscards.keys.first;
+    if (s.blocksTurnForDiscard) {
+      final seat = s.actingSeat;
       var remaining = s.pendingDiscards[seat]!;
       final goods = <Resource, int>{};
       final stores = Map<Resource, int>.of(s.players[seat].stores);

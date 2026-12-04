@@ -27,13 +27,19 @@ class UpgradeSite extends MatchEvent {
 }
 
 class RollDice extends MatchEvent {
-  const RollDice(this.first, this.second, {this.chooseDiscards = true});
-  final bool chooseDiscards;
+  const RollDice(
+    this.first,
+    this.second, {
+    this.chooseDiscards = true,
+    this.parallelDiscards = false,
+  });
+  final bool chooseDiscards, parallelDiscards;
   final int first, second;
   @override
   Map<String, Object?> toJson() => {
     'type': 'roll',
     'chooseDiscards': chooseDiscards,
+    if (parallelDiscards) 'parallelDiscards': true,
     'first': first,
     'second': second,
   };
@@ -95,6 +101,9 @@ class ProposeTrade extends MatchEvent {
   final Map<Resource, int>? giveBundle, wantBundle;
   Map<Resource, int> get gives => giveBundle ?? {give: giveCount};
   Map<Resource, int> get wants => wantBundle ?? {want: wantCount};
+  bool get wantsAny => wantBundle?.isEmpty == true;
+  String get wantsText =>
+      wantsAny ? '$wantCount of anything' : tradeBundleText(wants);
   @override
   Map<String, Object?> toJson() => {
     'type': 'offer',

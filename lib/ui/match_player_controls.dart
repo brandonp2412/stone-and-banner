@@ -35,7 +35,10 @@ extension _MatchPlayerControls on _MatchViewState {
   }
 
   bool get _canFastForward =>
-      widget.onFastForward != null && s.phase != MatchPhase.finished;
+      widget.onFastForward != null &&
+      !widget.multiplayerPaused &&
+      s.phase != MatchPhase.finished &&
+      widget.computerSeats.contains(s.actingSeat);
 
   Widget _fastForwardButton() => FilledButton.icon(
     key: const ValueKey('fast-forward-bots'),
@@ -269,7 +272,10 @@ extension _MatchPlayerControls on _MatchViewState {
     builder: (context, bounds) {
       final winner = MatchEngine.winner(s);
       final actingLabel = switch (true) {
-        _ when s.pendingDiscards.isNotEmpty => 'Discard',
+        _
+            when (s.blocksTurnForDiscard ||
+                s.pendingDiscards.containsKey(viewerSeat)) =>
+          'Discard',
         _ => s.tactical != null ? 'Respond' : 'Turn',
       };
       final size = MediaQuery.sizeOf(context);
@@ -445,7 +451,8 @@ extension _MatchPlayerControls on _MatchViewState {
                                   if (i == s.actingSeat &&
                                       winner == null &&
                                       (portrait ||
-                                          (size.width < 900 && width < 180)))
+                                          (size.width < 900 &&
+                                              (widget.online || width < 180))))
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
@@ -477,6 +484,9 @@ extension _MatchPlayerControls on _MatchViewState {
                                                 : 'Realm ${i + 1}',
                                         },
                                       },
+                                      key: i == s.actingSeat && winner == null
+                                          ? ValueKey('player-turn-timer-$i')
+                                          : null,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(

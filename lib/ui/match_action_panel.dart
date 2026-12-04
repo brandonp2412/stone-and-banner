@@ -133,7 +133,9 @@ extension _MatchActionPanel on _MatchViewState {
 
   Widget _waitingStatus() {
     if (!widget.online ||
-        ((_waitingFeedback?.isNotEmpty != true) && s.pendingDiscards.isEmpty)) {
+        ((_waitingFeedback?.isNotEmpty != true) &&
+            (!s.blocksTurnForDiscard &&
+                !s.pendingDiscards.containsKey(viewerSeat)))) {
       return const SizedBox.shrink();
     }
     return Padding(
@@ -289,7 +291,9 @@ extension _MatchActionPanel on _MatchViewState {
             ),
           ),
 
-        if (phase == MatchPhase.bandit && s.pendingDiscards.isEmpty)
+        if (phase == MatchPhase.bandit &&
+            (!s.blocksTurnForDiscard &&
+                !s.pendingDiscards.containsKey(viewerSeat)))
           Text(
             'Choose a different hex. Any theft and response will be resolved before building.',
             style: TextStyle(

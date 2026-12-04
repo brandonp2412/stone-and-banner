@@ -297,7 +297,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
         !client.paused &&
         !client.pending &&
         state != null &&
-        seat == activeSeat;
+        (seat == activeSeat || (seat != null && state.canDiscard(seat)));
     final canReplyToTrade =
         client.connected &&
         !client.paused &&

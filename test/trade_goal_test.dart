@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
-import 'package:stone_and_banner/ui/trade_picker.dart';
 import 'package:stone_and_banner/engine/board.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
@@ -39,9 +38,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bank exchange'), findsOneWidget);
     expect(find.text('AIM FOR'), findsNothing);
-    final picker = tester.widget<TradePicker>(find.byType(TradePicker));
-    expect(picker.gives, {Resource.wood: 4});
-    expect(picker.wants, {Resource.brick: 1});
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('resource-preview-wood')))
+          .data,
+      '1',
+    );
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('resource-preview-brick')))
+          .data,
+      '1',
+    );
     expect(
       find.widgetWithText(FilledButton, 'Exchange').evaluate().single.widget,
       isA<FilledButton>().having(

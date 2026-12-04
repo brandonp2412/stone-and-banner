@@ -385,6 +385,32 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     );
   }
 
+  String? _pushLobbyKey;
+  bool _pushLobbyStarted = false;
+  void _syncPushLobby() {
+    final friends = widget.friends;
+    final key = room.pushRoomKey;
+    if (friends == null ||
+        key == null ||
+        !room.connected ||
+        room.roomId == null ||
+        friends.id == null) {
+      return;
+    }
+    if (_pushLobbyKey != key) {
+      if (room.started) return; // A restored match is not a new lobby.
+      final host = room.friendIds[0];
+      if (!room.isHost && !validFriendId(host)) return;
+      _pushLobbyKey = key;
+      _pushLobbyStarted = false;
+      friends.pushLobby(room.isHost ? 'host' : 'join', key, host: host);
+    }
+    if (room.isHost && room.started && !_pushLobbyStarted) {
+      _pushLobbyStarted = true;
+      friends.pushLobby('start', key);
+    }
+  }
+
   void _refresh() {
     if (!mounted) return;
     final joined = _joinFeedback.update(
@@ -400,6 +426,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       });
     }
     _recordRecentPlayers();
+    _syncPushLobby();
     _syncBackgroundService();
     _syncBrowserBack();
     widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;
@@ -503,6 +530,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       room.ensureInvitesConnected();
+      room.refreshAfterResume();
       unawaited(room.reconnectGuest());
     }
   }
@@ -519,6 +547,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     if (_serviceStarted) {
       _serviceStarted = false;
       unawaited(_service.invokeMethod<void>('stop').catchError((Object _) {}));
+    }
+    if (_pushLobbyKey case final key?) {
+      if (!room.started) widget.friends?.pushLobby('leave', key);
     }
     room.dispose();
     widget.friends?.roomActive = false;
@@ -628,7 +659,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         !room.paused &&
         !room.pending &&
         game != null &&
-        room.seat == active;
+        (room.seat == active ||
+            (room.seat != null && game.canDiscard(room.seat!)));
     // Responding to a trade is a limited permission, not turn ownership.
     final canReplyToTrade =
         room.connected &&
@@ -718,6 +750,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       online: true,
                       onlineView: room.view,
                       onlineTurnSeconds: room.turnSecondsRemaining,
+                      readOnlineTurnSeconds: () => room.turnSecondsRemaining,
                       multiplayerPaused: room.paused,
                       viewingSeat: room.seat,
                       computerSeats: room.botSeats,
@@ -731,8 +764,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           room.skippingBots &&
                           !room.presentingDestruction,
                       onFastForward:
-                          room.connected &&
-                              room.botsActing &&
+                          room.canFastForwardBots &&
                               !(room.isHost && room.autoSkipBots)
                           ? room.fastForwardBots
                           : null,

@@ -52,7 +52,7 @@ void main() {
     await scrollToAction(tester, 'create-player-offer');
     await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pumpAndSettle();
-    final addWheat = find.byKey(const ValueKey('trade-give-wheat'));
+    final addWheat = find.byKey(const ValueKey('resource-tile-wheat'));
     await tester.ensureVisible(addWheat);
     await tester.tap(addWheat);
     await tester.pumpAndSettle();

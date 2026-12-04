@@ -37,6 +37,9 @@ extension _P2pRoomMessages on P2pRoom {
         } else if (!isHost && peer == guestPeer) {
           final wasConnected = connected;
           connected = false;
+          _guestAwaitingSnapshot = true;
+          _pendingMoveId = null;
+          _guestSyncTimeout?.cancel();
           _guestTurnClock.stop();
           pending = false;
           if (wasConnected && !_guestLeaving) {
@@ -199,6 +202,7 @@ extension _P2pRoomMessages on P2pRoom {
             'ok': false,
             'error': 'Match paused while players reconnect.',
           });
+          _stateFor(peer, seat);
           return;
         }
         final before = room.version;
@@ -216,6 +220,9 @@ extension _P2pRoomMessages on P2pRoom {
         } else {
           _stateFor(peer, seat);
         }
+      case 'chat':
+        // Ignore obsolete text-chat packets from older clients.
+        break;
       case 'fastForwardBots':
         _fastForwardFor(seat);
       case 'emote':
@@ -224,6 +231,7 @@ extension _P2pRoomMessages on P2pRoom {
           _publishEmote(seat, msg['emoji'] as String);
         }
       case 'sync':
+        _sendLobby(peer);
         _stateFor(peer, seat);
       default:
         message = 'Unknown peer operation.';
@@ -240,10 +248,19 @@ extension _P2pRoomMessages on P2pRoom {
         final from = msg['seat'];
         final emoji = msg['emoji'];
         if (from is int && emoji is String) _publishEmote(from, emoji);
+      case 'chat':
+        // Older hosts may still broadcast text-chat packets.
+        break;
       case 'welcome':
         if (msg['room'] != roomId || msg['seat'] is! int) return;
         seat = msg['seat'] as int;
+        _guestAwaitingSnapshot = true;
+        _guestFirstSnapshot = true;
+        _pendingMoveId = null;
+        pending = false;
+        _guestTurnClock.stop();
         connected = true;
+        _armGuestSyncTimeout();
         _guestRetry?.cancel();
         _guestRetry = null;
         _guestRetryFailures = 0;
@@ -275,6 +292,8 @@ extension _P2pRoomMessages on P2pRoom {
         _signalling = null;
         unawaited(signalling?.dispose());
       case 'lobby':
+        final wasStarted = started;
+        final wasMissingPlayers = connectedPlayers.contains(false);
         capacity = msg['capacity'] as int;
         players = (msg['players'] as List).cast<String>();
         connectedPlayers = (msg['connected'] as List).cast<bool>();
@@ -290,27 +309,61 @@ extension _P2pRoomMessages on P2pRoom {
         }
 
         started = msg['started'] as bool;
-        if (paused) _guestTurnClock.stop();
+        // Only a reconnect/start transition needs the snapshot gate.
+        // Ordinary broadcasts must not flash a disconnected overlay.
+        _guestAwaitingSnapshot =
+            started &&
+            (_guestAwaitingSnapshot ||
+                !wasStarted ||
+                (wasMissingPlayers && !connectedPlayers.contains(false)));
+        if (!started) {
+          _guestSyncTimeout?.cancel();
+        } else if (_guestAwaitingSnapshot) {
+          _guestTurnClock.stop();
+          _armGuestSyncTimeout();
+        } else if (paused) {
+          _guestTurnClock.stop();
+        }
         botSeats
           ..clear()
           ..addAll((msg['bots'] as List? ?? const []).cast<int>());
         botCount = botSeats.length;
         _guestBotDifficulty = BotDifficulty.parse(msg['botDifficulty']);
       case 'state':
-        version = msg['version'] as int;
-        generation = (msg['generation'] as int?) ?? 0;
+        final nextVersion = msg['version'] as int;
+        final nextGeneration = (msg['generation'] as int?) ?? 0;
+        if (!_guestFirstSnapshot &&
+            (nextGeneration < generation ||
+                (nextGeneration == generation && nextVersion < version))) {
+          return;
+        }
+        final nextView = Map<String, dynamic>.from(msg['view'] as Map);
+        final nextGame = RoomProtocol.readView(nextView, previous: game);
+        version = nextVersion;
+        generation = nextGeneration;
+        view = nextView;
+        game = nextGame;
+        _guestAwaitingSnapshot = false;
+        _guestFirstSnapshot = false;
         _guestTurnRemainingMs = msg['turnRemainingMs'] as int?;
         _guestTurnClock
           ..stop()
           ..reset();
         if (!paused) _guestTurnClock.start();
-        view = Map<String, dynamic>.from(msg['view'] as Map);
-        game = RoomProtocol.readView(view!, previous: game);
-        pending = false;
+        if (_pendingMoveId == null) {
+          pending = false;
+          _guestSyncTimeout?.cancel();
+        }
       case 'ack':
-        pending = false;
+        if (_pendingMoveId == null || msg['id'] != _pendingMoveId) return;
+        _pendingMoveId = null;
         if (msg['ok'] != true) {
+          pending = false;
+          _guestSyncTimeout?.cancel();
           message = msg['error'] as String? ?? 'Move rejected.';
+        } else {
+          // The host sends an authoritative snapshot after every ack.
+          _armGuestSyncTimeout();
         }
       case 'error':
         message = msg['message'] as String? ?? 'Peer error.';
@@ -350,6 +403,14 @@ extension _P2pRoomMessages on P2pRoom {
     game = view == null ? null : RoomProtocol.readView(view!, previous: game);
   }
 
+  void _sendLobby(String peer) {
+    _send(peer, {
+      ..._room!.lobby(),
+      'bots': botSeats.toList()..sort(),
+      'friendIds': {for (final e in friendIds.entries) '${e.key}': e.value},
+    });
+  }
+
   void _broadcast() {
     final before = _lastEmoteState;
     final after = _room!.state;
@@ -368,11 +429,7 @@ extension _P2pRoomMessages on P2pRoom {
     _refreshHost();
     _schedule();
     for (final peer in _peerSeats.keys) {
-      _send(peer, {
-        ..._room!.lobby(),
-        'bots': botSeats.toList()..sort(),
-        'friendIds': {for (final e in friendIds.entries) '${e.key}': e.value},
-      });
+      _sendLobby(peer);
       _stateFor(peer, _peerSeats[peer]!);
     }
     _notifyRoomChanged();

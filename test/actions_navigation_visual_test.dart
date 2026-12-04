@@ -67,7 +67,8 @@ void main() {
     expect(find.text('Player trade'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     await tester.tap(find.byKey(const ValueKey('trade-close')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
@@ -117,12 +118,13 @@ void main() {
     await tester.ensureVisible(find.byKey(const ValueKey('create-bank-trade')));
     await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
-    expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-    'resource tray opens one trade modal while inventory remains visible',
+    'resource tray opens one trade panel while inventory remains visible',
     (tester) async {
       await tester.runAsync(loadResourceIcons);
       await (FontLoader(
@@ -145,9 +147,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
+      await tester.tap(find.byKey(const ValueKey('resource-tile-brick')));
       await tester.pumpAndSettle();
-      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
       expect(find.text('Player'), findsWidgets);
       expect(find.text('Bank'), findsOneWidget);
       expect(find.text('Bank exchange'), findsOneWidget);
@@ -158,7 +161,8 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
       await tester.pumpAndSettle();
       expect(find.text('Bank exchange'), findsOneWidget);
-      expect(find.byType(Dialog), findsOneWidget);
+      expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
+      expect(find.byType(Dialog), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

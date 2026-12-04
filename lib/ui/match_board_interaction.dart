@@ -367,7 +367,7 @@ extension _MatchBoardInteraction on _MatchViewState {
   String? _boardHover(Offset point, Size size) {
     if (widget.observing ||
         s.tactical != null ||
-        s.pendingDiscards.isNotEmpty) {
+        (s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat))) {
       return null;
     }
     final g = BoardGeometry(size);
@@ -489,7 +489,9 @@ extension _MatchBoardInteraction on _MatchViewState {
     if (reason != null && (move != _Move.inspect || _choosingCardTarget)) {
       return;
     }
-    if (s.pendingDiscards.isNotEmpty) return;
+    if ((s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat))) {
+      return;
+    }
     if (_choosingCardTarget) {
       await _tapCardTarget(tap, size);
       return;

@@ -101,8 +101,9 @@
   let roomBackUrl = null;
   let roomBackState = null;
   let roomBackArmed = false;
-  function armRoomBack() {
-    if (!roomBackHandler || roomBackArmed) return;
+  let roomBackGestureArmed = false;
+  function armRoomBack(gesture = false) {
+    if (!roomBackHandler || (roomBackArmed && (!gesture || roomBackGestureArmed))) return;
     // Add an in-document history entry; iOS ignores beforeunload and a
     // browser Back would otherwise leave the Flutter document entirely.
     roomBackUrl = location.href;
@@ -110,12 +111,13 @@
     try {
       history.pushState(roomBackState, "", roomBackUrl);
       roomBackArmed = true;
+      if (gesture) roomBackGestureArmed = true;
     } catch (_) { /* Browser navigation policy may prohibit pushState. */ }
   }
   function setRoomBackHandler(handler) {
     roomBackHandler = handler || null;
-    if (roomBackHandler) armRoomBack();
-    else roomBackArmed = false;
+    if (roomBackHandler) armRoomBack(typeof navigator !== "undefined" && navigator.userActivation?.isActive === true);
+    else { roomBackArmed = false; roomBackGestureArmed = false; }
   }
   // Register before Flutter's router. A back/forward traversal must not
   // replace the multiplayer route or be mistaken for a fresh invite.
@@ -127,9 +129,16 @@
   }, true);
   // Some browsers skip history entries created before user interaction.
   // Arm on a genuine interaction too, including automatically joined rooms.
-  window.addEventListener("pointerdown", () => {
-    if (roomBackHandler && !roomBackArmed) armRoomBack();
-  }, true);
+  // WebKit can skip a pushState created asynchronously during auto-join.
+  // A second guard created during a genuine tap release is less likely to
+  // be skipped by WebKit's history intervention.
+  function armOnGesture(event) {
+    if (event.isTrusted !== false) {
+      armRoomBack(true);
+    }
+  }
+  for (const event of ["pointerup", "touchend", "click", "keydown"])
+    window.addEventListener(event, armOnGesture, true);
 
   function validPrivateIPv4(value) {
     if (typeof value !== "string" || !/^\d{1,3}(\.\d{1,3}){3}$/.test(value)) return false;
@@ -198,7 +207,7 @@
   });
 
   window.addEventListener("beforeunload", (event) => {
-    if (activeMatches === 0 && (!hosting || peers.size === 0)) return;
+    if (!roomBackHandler && activeMatches === 0 && (!hosting || peers.size === 0)) return;
     // Browser may ignore this prompt (especially iOS), but when supported it
     // protects the active game from an accidental page replacement.
     event.preventDefault();

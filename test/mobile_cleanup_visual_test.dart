@@ -40,18 +40,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('create-bank-trade')));
     await tester.pumpAndSettle();
 
-    final rect = tester.getRect(
-      find
-          .descendant(of: find.byType(Dialog), matching: find.byType(Material))
-          .first,
-    );
-    expect(rect.top, lessThanOrEqualTo(12));
-    expect(rect.bottom, lessThan(size.height - 38));
-    expect(rect.height, greaterThan(size.height - 90));
-    expect(find.byType(AppBar), findsNothing);
-    expect(find.byTooltip('Close trade'), findsOneWidget);
-    expect(find.byKey(const ValueKey('bandit-hand-capacity')), findsNothing);
-    expect(find.byTooltip('wood: 3'), findsWidgets);
+    final panel = find.byKey(const ValueKey('inline-trade-panel'));
+    final tray = find.byKey(const ValueKey('resource-tile-wood'));
+    expect(find.byType(Dialog), findsNothing);
+    expect(panel, findsOneWidget);
+    expect(tray.hitTestable(), findsOneWidget);
+    final rect = tester.getRect(panel);
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(tester.getRect(tray).top + 1));
+    expect(find.byKey(const ValueKey('trade-close')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await expectLater(
       find.byType(MaterialApp),

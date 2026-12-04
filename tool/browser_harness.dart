@@ -68,6 +68,7 @@ class ChromeHarness {
             'binary': chrome,
           'args': [
             '--headless',
+            '--class=hidden',
             '--no-sandbox',
             '--disable-dev-shm-usage',
             '--disable-background-timer-throttling',

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/turn_undo.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
@@ -29,6 +30,52 @@ void main() {
       expect(undo.canUndo(ended), isFalse);
     },
   );
+
+  test('accepted player trade cannot be undone or rewound by a later undo', () {
+    final fresh = tableWithSupplies();
+    final players = fresh.players.toList();
+    players[fresh.active] = players[fresh.active].copyWith(
+      stores: {...players[fresh.active].stores, Resource.brick: 12},
+    );
+    final targetSeat = (fresh.active + 1) % players.length;
+    players[targetSeat] = players[targetSeat].copyWith(
+      stores: {...players[targetSeat].stores, Resource.wheat: 2},
+    );
+    final before = fresh.copyWith(players: players);
+    final history = TurnUndo();
+    final road = PlaceRoad(
+      before.topology.edges
+          .firstWhere((edge) => MatchEngine.legalRoad(before, edge.id))
+          .id,
+    );
+    final built = MatchEngine.apply(before, road);
+    history.record(before, built, road);
+    expect(history.canUndo(built), isTrue);
+    final target = (built.active + 1) % built.players.length;
+    final proposal = ProposeTrade(target, Resource.wood, 1, Resource.wheat, 1);
+    final offered = MatchEngine.apply(built, proposal);
+    history.record(built, offered, proposal);
+    expect(history.take(offered), isNull);
+    final accept = RespondTrade(
+      target,
+      true,
+      offerId: offered.offers.single.id,
+    );
+    final accepted = MatchEngine.apply(offered, accept);
+    history.record(offered, accepted, accept);
+    expect(accepted.offers, isEmpty);
+    expect(
+      accepted.current.stores[Resource.wood],
+      built.current.stores[Resource.wood]! - 1,
+    );
+    expect(history.canUndo(accepted), isFalse);
+    expect(history.take(accepted), isNull);
+    final next = const BankExchange(Resource.brick, Resource.wool);
+    final after = MatchEngine.apply(accepted, next);
+    history.record(accepted, after, next);
+    expect(history.take(after), same(accepted));
+    expect(history.take(accepted), isNull);
+  });
 
   for (final (name, size) in [
     ('desktop', const Size(1440, 900)),

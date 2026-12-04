@@ -171,7 +171,7 @@ extension _MatchBoardView on _MatchViewState {
   List<Widget> _boardTargetAnchors(Size size) {
     if (widget.observing ||
         s.tactical != null ||
-        s.pendingDiscards.isNotEmpty ||
+        (s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat)) ||
         viewerSeat != s.actingSeat ||
         s.phase == MatchPhase.finished) {
       return const [];
@@ -293,7 +293,10 @@ extension _MatchBoardView on _MatchViewState {
                               behavior: HitTestBehavior.opaque,
                               onTapUp:
                                   s.tactical == null &&
-                                      s.pendingDiscards.isEmpty &&
+                                      (!s.blocksTurnForDiscard &&
+                                          !s.pendingDiscards.containsKey(
+                                            viewerSeat,
+                                          )) &&
                                       !widget.observing
                                   ? (details) =>
                                         tapBoard(details.localPosition, size)

@@ -5,8 +5,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
-import 'package:stone_and_banner/ui/trade_picker.dart';
-
 import 'action_helpers.dart';
 
 import 'package:flutter/material.dart';
@@ -151,10 +149,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bank exchange'), findsOneWidget);
     expect(find.byKey(const ValueKey('trade-offer-preview')), findsOneWidget);
-    expect(
-      find.byType(Dialog),
-      findsOneWidget,
-    ); // Negotiation overlays the tabletop.
+    expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     final sheep = find.byKey(const ValueKey('trade-get-wool'));
     await tester.ensureVisible(sheep);
     await tester.tap(sheep);
@@ -194,23 +190,14 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pumpAndSettle();
     expect(find.text('Standing offer'), findsOneWidget);
-    expect(find.text('Everyone'), findsWidgets);
-    final picker = tester.widget<TradePicker>(find.byType(TradePicker));
-    for (final entry in picker.gives.entries) {
-      for (var i = 0; i < entry.value; i++) {
-        await tester.tap(
-          find.byKey(ValueKey('trade-give-minus-${entry.key.name}')),
-        );
-        await tester.pump();
-      }
-    }
-    for (final entry in picker.wants.entries) {
-      for (var i = 0; i < entry.value; i++) {
-        await tester.tap(
-          find.byKey(ValueKey('trade-get-minus-${entry.key.name}')),
-        );
-        await tester.pump();
-      }
+    expect(find.text('To everyone'), findsWidgets);
+    // Clear the suggested offer through the actual interactive tray.
+    for (final good in Resource.values) {
+      final tile = find.byKey(ValueKey('resource-tile-${good.name}'));
+      await tester.longPress(tile);
+      await tester.pump();
+      await tester.longPress(find.byKey(ValueKey('trade-get-${good.name}')));
+      await tester.pump();
     }
     expect(
       tester
@@ -218,15 +205,13 @@ void main() {
           .onPressed,
       isNull,
     );
-    await tester.tap(find.byKey(const ValueKey('trade-give-wood')));
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pump();
     await tester.tap(find.byKey(const ValueKey('trade-get-wool')));
     await tester.pump();
 
-    expect(
-      find.byType(Dialog),
-      findsOneWidget,
-    ); // Negotiation overlays the tabletop.
+    expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
     await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();
     expect(updated.offers, hasLength(1));

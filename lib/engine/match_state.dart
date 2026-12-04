@@ -64,6 +64,9 @@ class TradeProposal {
       !declinedBy.contains(seat);
   Map<Resource, int> get gives => giveBundle ?? {give: giveCount};
   Map<Resource, int> get wants => wantBundle ?? {want: wantCount};
+  bool get wantsAny => wantBundle?.isEmpty == true;
+  String get wantsText =>
+      wantsAny ? '$wantCount of anything' : tradeBundleText(wants);
 }
 
 enum TacticalKind { bandit, governance, invasion }
@@ -138,6 +141,7 @@ class MatchState {
     this.raidTieCardsFromEvent = 0,
     this.knightIsolationFromEvent = 0,
     Map<int, int> pendingDiscards = const {},
+    this.parallelDiscards = false,
     List<MatchEvent> events = const [],
   }) : pendingDiscards = Map.unmodifiable(pendingDiscards),
        players = List.unmodifiable(players),
@@ -213,7 +217,14 @@ class MatchState {
   final Set<int> reactionsUsed;
   final int invasionAid;
   final Map<int, int> pendingDiscards;
-  int get actingSeat => pendingDiscards.isNotEmpty
+  final bool parallelDiscards;
+  bool get blocksTurnForDiscard =>
+      pendingDiscards.isNotEmpty &&
+      (!parallelDiscards || pendingDiscards.containsKey(active));
+  bool canDiscard(int seat) =>
+      pendingDiscards.containsKey(seat) &&
+      (parallelDiscards || actingSeat == seat);
+  int get actingSeat => !parallelDiscards && pendingDiscards.isNotEmpty
       ? pendingDiscards.keys.first
       : tactical?.responder ?? active;
   final List<MatchEvent> events;
@@ -265,6 +276,7 @@ class MatchState {
     int? raidTieCardsFromEvent,
     int? knightIsolationFromEvent,
     Map<int, int>? pendingDiscards,
+    bool? parallelDiscards,
     List<MatchEvent>? events,
   }) => MatchState(
     seed: seed,
@@ -319,6 +331,7 @@ class MatchState {
     knightIsolationFromEvent:
         knightIsolationFromEvent ?? this.knightIsolationFromEvent,
     pendingDiscards: pendingDiscards ?? this.pendingDiscards,
+    parallelDiscards: parallelDiscards ?? this.parallelDiscards,
     events: events ?? this.events,
   );
 }

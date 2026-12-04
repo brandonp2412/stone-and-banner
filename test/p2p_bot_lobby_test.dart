@@ -7,6 +7,28 @@ import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/network/p2p_room.dart';
 
 void main() {
+  test('obsolete text packets cannot replace valid emotes', () {
+    final room = P2pRoom(enableSignalling: false);
+    addTearDown(room.dispose);
+    room.started = true;
+    room.players = ['Host', 'Guest'];
+    room.receiveGuestMessageForTest({'op': 'emote', 'seat': 0, 'emoji': '😤'});
+    expect(room.emote, '😤');
+    final serial = room.emoteSerial;
+    room.receiveGuestMessageForTest({
+      'op': 'chat',
+      'seat': 0,
+      'text': 'old client',
+    });
+    room.receiveGuestMessageForTest({
+      'op': 'emote',
+      'seat': 0,
+      'emoji': 'arbitrary text',
+    });
+    expect(room.emoteSerial, serial);
+    expect(room.emote, '😤');
+  });
+
   test('host publishes only the seeded bot reply, if any', () async {
     final room = P2pRoom();
     addTearDown(room.dispose);

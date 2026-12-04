@@ -77,6 +77,7 @@ class _MatchActivityState extends State<MatchActivity> {
   }
 
   void _showEmote(String emoji, int seat) {
+    if (seat < 0 || seat >= widget.state.players.length) return;
     if (widget.targetSeat != null && widget.targetSeat != seat) return;
     _dismiss?.cancel();
     setState(
@@ -335,7 +336,7 @@ class _MatchActivityState extends State<MatchActivity> {
         return cue(
           '🤝',
           '$prefix sends an offer',
-          '${tradeBundleText(event.gives)} for ${tradeBundleText(event.wants)}',
+          '${tradeBundleText(event.gives)} for ${event.wantsText}',
           color: violet,
         );
       case RespondTrade():

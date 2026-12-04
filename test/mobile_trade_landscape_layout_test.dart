@@ -111,7 +111,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.byKey(const ValueKey('bank-bundles-plus')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bank-bundle-count')), findsOneWidget);
     expect(find.text('Exchange'), findsOneWidget);
     expect(tester.getBottomLeft(find.text('Exchange')).dy, lessThan(390));
     await tester.pumpWidget(const SizedBox.shrink());

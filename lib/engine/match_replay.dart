@@ -72,6 +72,7 @@ MatchState _importReplay(String json) {
         e['first'] as int,
         e['second'] as int,
         chooseDiscards: e['chooseDiscards'] == true,
+        parallelDiscards: e['parallelDiscards'] == true,
       ),
       'resourceDiscard' => DiscardResources(e['player'] as int, {
         for (final entry in (e['goods'] as Map<String, dynamic>).entries)
@@ -143,6 +144,7 @@ Map<String, dynamic> _snapshotData(
   MatchState s, {
   bool includeEvents = true,
 }) => {
+  if (s.parallelDiscards) 'parallelDiscards': true,
   'pendingDiscards': {
     for (final entry in s.pendingDiscards.entries) '${entry.key}': entry.value,
   },

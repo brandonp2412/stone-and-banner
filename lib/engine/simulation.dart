@@ -561,6 +561,7 @@ class BalanceSimulation {
       for (final offer in incoming) {
         final ownWant = _goal(s, bot)[offer.give] ?? 0;
         final accept =
+            !offer.wantsAny &&
             canPayTrade(s.current.stores, offer.wants) &&
             canPayTrade(s.players[offer.proposer].stores, offer.gives) &&
             (_count(s, s.active, offer.want) > offer.wantCount ||

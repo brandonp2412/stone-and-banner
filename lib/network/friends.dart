@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'p2p_signalling.dart';
+import 'push_notifications.dart';
 
 bool validFriendId(Object? value) =>
     value is String && RegExp(r'^[a-f0-9]{64}$').hasMatch(value);
@@ -38,6 +39,7 @@ class FriendsController extends ChangeNotifier {
            endpoint ??
            P2pSignalling.endpoint.replaceFirst('/signal/', '/friends/');
 
+  final push = PushNotifications();
   final bool networkEnabled;
   final String endpoint;
   final Duration heartbeatInterval, connectionTimeout, reconnectDelay;
@@ -192,6 +194,9 @@ class FriendsController extends ChangeNotifier {
     _legacy.addAll(prefs.getStringList(_legacyKey) ?? []);
     notifyListeners();
     if (networkEnabled) unawaited(_connect());
+    if (networkEnabled) {
+      unawaited(push.restore(secret, _contacts.keys.toList()));
+    }
   }
 
   Future<void> _save() async {
@@ -201,6 +206,7 @@ class FriendsController extends ChangeNotifier {
         jsonEncode({'id': contact.id, 'name': contact.name}),
     ]);
     await prefs.setStringList(_legacyKey, _legacy.toList());
+    unawaited(push.updateFriends(_contacts.keys.toList()));
   }
 
   /// Record actual match participants, newest matches first.
@@ -418,7 +424,12 @@ class FriendsController extends ChangeNotifier {
           body: jsonEncode({'name': name, 'roomKey': roomKey}),
         )
         .timeout(const Duration(seconds: 8));
-    if (response.statusCode == 409) return false;
+    if (response.statusCode == 409) {
+      return push.post('invite', _secret!, {
+        'target': contact.id,
+        'roomKey': roomKey,
+      });
+    }
     if (response.statusCode == 429) {
       throw StateError('Too many invitations. Try again shortly.');
     }
@@ -426,6 +437,13 @@ class FriendsController extends ChangeNotifier {
       throw StateError('Invitation service unavailable.');
     }
     return jsonDecode(response.body)['delivered'] == true;
+  }
+
+  void pushLobby(String path, String roomKey, {String? host}) {
+    final secret = _secret;
+    if (secret != null && networkEnabled) {
+      push.lobby(path, secret, roomKey, host: host);
+    }
   }
 
   void dismiss(FriendInvite invite) {
@@ -442,6 +460,7 @@ class FriendsController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    push.dispose();
     _presenceTimer?.cancel();
     _disconnect();
     super.dispose();

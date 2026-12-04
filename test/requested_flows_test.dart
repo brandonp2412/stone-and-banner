@@ -175,7 +175,7 @@ void main() {
     expect(events.single.toJson(), MoveGuard(edge.a, edge.b).toJson());
   });
 
-  testWidgets('turn reminder counts down in actions and resets next turn', (
+  testWidgets('turn reminder is hidden in actions and resets on the board', (
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
@@ -195,8 +195,11 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pump();
-    expect(find.textContaining('1:30'), findsOneWidget);
+    expect(find.textContaining('1:30'), findsNothing);
     await tester.pump(const Duration(seconds: 2));
+    expect(find.textContaining('1:28'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
+    await tester.pump();
     expect(find.textContaining('1:28'), findsOneWidget);
     refresh(() => state = MatchEngine.apply(state, const EndTurn()));
     await tester.pump();

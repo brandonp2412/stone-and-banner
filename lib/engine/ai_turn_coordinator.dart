@@ -71,7 +71,9 @@ class AiTurnCoordinator {
   /// must never freeze a bot's turn until the 90-second idle deadline; host
   /// controllers may provide a short bounded human-response window instead.
   static int actingSeat(MatchState state, bool Function(int) isComputerSeat) {
-    if (state.tactical == null && state.phase == MatchPhase.actions) {
+    if (state.tactical == null &&
+        !state.blocksTurnForDiscard &&
+        state.phase == MatchPhase.actions) {
       for (final offer in state.offers) {
         if (offer.proposer != state.active) continue;
         if (offer.target == -1) {
@@ -86,9 +88,14 @@ class AiTurnCoordinator {
             return state.active;
           }
           for (var seat = 0; seat < state.players.length; seat++) {
-            if (isComputerSeat(seat) && offer.canRespond(seat)) return seat;
+            if (isComputerSeat(seat) &&
+                !state.pendingDiscards.containsKey(seat) &&
+                offer.canRespond(seat)) {
+              return seat;
+            }
           }
         } else if (isComputerSeat(offer.target) &&
+            !state.pendingDiscards.containsKey(offer.target) &&
             offer.canRespond(offer.target)) {
           return offer.target;
         }
