@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:stone_and_banner/engine/ai.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/engine/match.dart';
 
@@ -52,7 +53,10 @@ void main(List<String> args) {
     }
     final event = policy.choose(state);
     if (event == null) throw StateError('Screenshot match has no legal move.');
-    state = MatchEngine.apply(state, event);
+    state = MatchEngine.apply(
+      state,
+      AiActionAdapter.settleTradeResponse(state, event),
+    );
   }
   throw StateError('Screenshot match did not reach the requested turn.');
 }
