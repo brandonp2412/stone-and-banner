@@ -92,7 +92,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: readme-screenshots
+          ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
           name: readme-screenshots
@@ -108,13 +108,14 @@ jobs:
             echo "A newer main revision exists; skipping stale screenshots."
             exit 0
           fi
+          mkdir -p docs/readme-screenshots
           for image in 01-board 02-trade 03-realm 05-build 06-cards 07-multiplayer 08-results; do
             test -s "$CAPTURES/$image.png"
-            cp "$CAPTURES/$image.png" "$image.png"
+            cp "$CAPTURES/$image.png" "docs/readme-screenshots/$image.png"
           done
           test -s "$CAPTURES/11-bot-setup.png"
-          cp "$CAPTURES/11-bot-setup.png" 04-bot-setup.png
-          git add -- 01-board.png 02-trade.png 03-realm.png 04-bot-setup.png 05-build.png 06-cards.png 07-multiplayer.png 08-results.png
+          cp "$CAPTURES/11-bot-setup.png" docs/readme-screenshots/04-bot-setup.png
+          git add -- docs/readme-screenshots/*.png
           if git diff --cached --quiet; then
             echo "README screenshots are unchanged."
             exit 0
@@ -122,4 +123,4 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Refresh README screenshots from $GITHUB_SHA"
-          git push origin HEAD:refs/heads/readme-screenshots
+          git push origin HEAD:refs/heads/main
