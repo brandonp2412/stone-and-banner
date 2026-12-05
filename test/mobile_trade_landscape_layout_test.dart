@@ -49,6 +49,17 @@ void main() {
       }
       expect(tester.takeException(), isNull);
       if (width == 768) {
+        final reactionImage = find.descendant(
+          of: find.byKey(const ValueKey('match-react')),
+          matching: find.byType(Image),
+        );
+        await tester.runAsync(
+          () => precacheImage(
+            tester.widget<Image>(reactionImage).image,
+            tester.element(reactionImage),
+          ),
+        );
+        await tester.pump();
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile('goldens/landscape_player_row.png'),

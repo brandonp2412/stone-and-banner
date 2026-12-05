@@ -1,0 +1,3 @@
+- Reduced frame spikes during matches, especially when changing players or trading with the bank.
+- Discard resources directly from your resource tray without covering the board.
+- Trade and bandit victim selection now slide into view.

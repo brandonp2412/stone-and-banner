@@ -1,5 +1,3 @@
-import 'resource_transfer.dart';
-
 // ignore_for_file: prefer_interpolation_to_compose_strings
 import 'dart:math' as math;
 import 'dart:async';
@@ -467,11 +465,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         if (_discardSecondsLeft > 0) setState(() => _discardSecondsLeft--);
         if (_discardSecondsLeft == 0 && !_discardTimeoutSent) {
           _discardTimeoutSent = true;
-          if (_discardDialogOpen &&
-              !(ModalRoute.of(context)?.isCurrent ?? true)) {
-            Navigator.of(context)
-                .popUntil((route) => route == ModalRoute.of(context));
-          }
           send(
             DiscardResources(
               viewerSeat,
@@ -574,7 +567,19 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   MatchState get s => widget.state;
-  PlayerState get inventoryOwner => s.players[widget.viewingSeat ?? viewerSeat];
+
+  _BoardLegalTargets? _lastBoardTargets;
+  _BoardLegalTargets get _boardTargets {
+    final current = s;
+    final cached = _lastBoardTargets;
+    if (cached != null && identical(cached.state, current)) return cached;
+    return _lastBoardTargets = _BoardLegalTargets(current);
+  }
+
+  PlayerState get inventoryOwner =>
+      s.players[_discardComposerOpen
+          ? viewerSeat
+          : (widget.viewingSeat ?? viewerSeat)];
   int get viewerSeat =>
       widget.visibleSeat ?? widget.viewingSeat ?? s.actingSeat;
   _Move get move =>
@@ -586,101 +591,171 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           MatchPhase.bandit => _Move.bandit,
           _ => choice,
         };
-  bool _discardDialogOpen = false;
+  bool get _discardComposerOpen =>
+      !widget.archivedReplay &&
+      !widget.observing &&
+      !_discardMinimized &&
+      s.canDiscard(viewerSeat);
 
-  void _scheduleDiscardDialog() {
-    if (_discardDialogOpen ||
-        _discardMinimized ||
-        widget.observing ||
-        !s.canDiscard(viewerSeat)) {
+  bool get _resourceComposerOpen => _tradeComposerOpen || _discardComposerOpen;
+
+  int get _discardTotal => _discardSelection.values.fold(0, (a, b) => a + b);
+
+  bool _canSelectDiscard(Resource good) =>
+      _discardComposerOpen &&
+      _discardTotal < (s.pendingDiscards[viewerSeat] ?? 0) &&
+      (_discardSelection[good] ?? 0) <
+          (s.players[viewerSeat].stores[good] ?? 0);
+
+  void _selectDiscard(Resource good) {
+    if (!_canSelectDiscard(good)) return;
+    setState(
+      () => _discardSelection.update(
+        good,
+        (count) => count + 1,
+        ifAbsent: () => 1,
+      ),
+    );
+  }
+
+  void _removeDiscard(Resource good) {
+    if (!_discardComposerOpen) return;
+    setState(() {
+      final count = _discardSelection[good] ?? 0;
+      if (count <= 1) {
+        _discardSelection.remove(good);
+      } else {
+        _discardSelection[good] = count - 1;
+      }
+    });
+  }
+
+  void _minimizeDiscard() => setState(() => _discardMinimized = true);
+
+  void _submitDiscard({bool automatic = false}) {
+    if (!_discardComposerOpen) return;
+    final seat = viewerSeat;
+    final goods = automatic
+        ? MatchEngine.suggestedDiscard(s, seat)
+        : Map<Resource, int>.of(_discardSelection);
+    if (goods.values.fold<int>(0, (a, b) => a + b) != s.pendingDiscards[seat] ||
+        goods.entries.any(
+          (entry) => entry.value > (s.players[seat].stores[entry.key] ?? 0),
+        )) {
       return;
     }
-    _discardDialogOpen = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      final seat = viewerSeat;
-      final required = s.pendingDiscards[seat];
-      if (required == null || widget.observing) {
-        _discardDialogOpen = false;
-        return;
-      }
-      final selected = _discardSelection;
-      final hand = Map<Resource, int>.of(s.players[seat].stores);
-      final result = await showDialog<Map<Resource, int>>(
-        context: context,
-        barrierDismissible: true,
-        builder: (dialogContext) => PopScope(
-          canPop: true,
-          child: StatefulBuilder(
-            builder: (context, update) {
-              final total = selected.values.fold<int>(0, (a, b) => a + b);
-              return CompactAlertDialog(
-                title: Text('${s.players[seat].id}: discard resources'),
-                content: SizedBox(
-                  width: 380,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'A 7 was rolled. Choose $required resources to discard (half your hand, rounded down).',
-                        ),
-                        const SizedBox(height: 12),
-                        Text('$total / $required selected'),
-                        ResourceTransfer(
-                          title: 'DISCARD',
-                          selected: selected,
-                          holdings: hand,
-                          limit: required,
-                          onChanged: (next) => update(() {
-                            selected
-                              ..clear()
-                              ..addAll(next);
-                          }),
-                        ),
-                      ],
+    _minimizeDiscard();
+    send(DiscardResources(seat, goods));
+  }
+
+  Widget _discardTopPanel() {
+    final required = s.pendingDiscards[viewerSeat]!;
+    final total = _discardTotal;
+    final gold = gameColor(context, const Color(0xffe5c183));
+    final muted = gameColor(context, const Color(0xffabbfc2));
+    return Material(
+      key: const ValueKey('inline-discard-panel'),
+      color: gameColor(context, const Color(0xff182a31)),
+      elevation: 5,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 4, 10, 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Semantics(
+                  identifier: 'minimize-discard',
+                  child: IconButton(
+                    key: const ValueKey('minimize-discard'),
+                    tooltip: 'Later · inspect the board',
+                    onPressed: _minimizeDiscard,
+                    icon: const Icon(Icons.arrow_back_rounded),
+                  ),
+                ),
+                Expanded(
+                  child: Text(
+                    'Discard $required resources',
+                    style: Theme.of(context).textTheme.titleMedium,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Text('${_discardSecondsLeft}s', style: TextStyle(color: muted)),
+                const SizedBox(width: 8),
+                Text(
+                  '$total / $required selected',
+                  style: TextStyle(color: gold, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            LinearProgressIndicator(value: total / required, color: gold),
+            const SizedBox(height: 6),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'A 7 was rolled. Tap your resources below to discard half your hand.',
+                      style: TextStyle(color: muted, fontSize: 12),
+                    ),
+                    if (total > 0)
+                      Wrap(
+                        spacing: 4,
+                        children: [
+                          for (final good in Resource.values)
+                            if ((_discardSelection[good] ?? 0) > 0)
+                              Semantics(
+                                identifier: 'discard-return-${good.name}',
+                                child: ActionChip(
+                                  key: ValueKey('discard-return-${good.name}'),
+                                  avatar: ResourceIcon(good, size: 20),
+                                  label: Text('−${_discardSelection[good]}'),
+                                  tooltip: 'Return one ${good.displayName}',
+                                  onPressed: () => _removeDiscard(good),
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                              ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Semantics(
+                  identifier: 'auto-discard',
+                  child: OutlinedButton(
+                    key: const ValueKey('auto-discard'),
+                    onPressed: () => _submitDiscard(automatic: true),
+                    child: const Text('Auto-discard'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    identifier: 'discard-confirm',
+                    child: FilledButton(
+                      key: const ValueKey('discard-confirm'),
+                      onPressed: total == required
+                          ? () => _submitDiscard()
+                          : null,
+                      child: Text('Discard $required'),
                     ),
                   ),
                 ),
-                actions: [
-                  TextButton.icon(
-                    key: const ValueKey('minimize-discard'),
-                    onPressed: () => Navigator.pop(dialogContext),
-                    icon: const Icon(Icons.close_fullscreen, size: 17),
-                    label: const Text('Later'),
-                  ),
-                  OutlinedButton(
-                    key: const ValueKey('auto-discard'),
-                    onPressed: () => Navigator.pop(
-                      dialogContext,
-                      MatchEngine.suggestedDiscard(s, seat),
-                    ),
-                    child: const Text('Auto-discard'),
-                  ),
-                  FilledButton(
-                    key: const ValueKey('discard-confirm'),
-                    onPressed: total == required
-                        ? () => Navigator.pop(dialogContext, selected)
-                        : null,
-                    child: Text('Discard $required resources'),
-                  ),
-                ],
-              );
-            },
-          ),
+              ],
+            ),
+          ],
         ),
-      );
-      _discardDialogOpen = false;
-      if (mounted && result == null && s.pendingDiscards.containsKey(seat)) {
-        setState(() => _discardMinimized = true);
-      }
-      if (mounted &&
-          result != null &&
-          s.canDiscard(seat) &&
-          s.pendingDiscards[seat] == required) {
-        send(DiscardResources(seat, result));
-      }
-    });
+      ),
+    );
   }
 
   String? get _turnBlockReason => switch (true) {
@@ -720,6 +795,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   final _panelScroll = List.generate(4, (_) => ScrollController());
+  ((MatchState, int, _Move, bool, Brightness), Widget)? _lastBuildGrid;
 
   bool get _compact => MediaQuery.sizeOf(context).height < 350;
 
@@ -781,7 +857,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   Widget _actionTabView(Widget Function(int) buildPage) => TabBarView(
     key: ValueKey(_actionTabs.length),
     controller: _actionTabController,
-    physics: s.tactical != null || _tradeComposerOpen
+    physics: s.tactical != null || _resourceComposerOpen
         ? const NeverScrollableScrollPhysics()
         : null,
     children: [
@@ -854,12 +930,32 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         }
       });
     }
-    if (!oldWidget.state.pendingDiscards.containsKey(viewerSeat) &&
-        s.pendingDiscards.containsKey(viewerSeat)) {
+    if (s.pendingDiscards.containsKey(viewerSeat) &&
+        (oldSeat != viewerSeat ||
+            oldWidget.state.seed != s.seed ||
+            !oldWidget.state.pendingDiscards.containsKey(viewerSeat))) {
       _discardSecondsLeft = 45;
       _discardSelection.clear();
       _discardMinimized = false;
       _discardTimeoutSent = false;
+    }
+    if (s.pendingDiscards.containsKey(viewerSeat)) {
+      var remaining = s.pendingDiscards[viewerSeat]!;
+      for (final good in Resource.values) {
+        final count = math.min(
+          remaining,
+          math.min(
+            _discardSelection[good] ?? 0,
+            s.players[viewerSeat].stores[good] ?? 0,
+          ),
+        );
+        if (count <= 0) {
+          _discardSelection.remove(good);
+        } else {
+          _discardSelection[good] = count;
+          remaining -= count;
+        }
+      }
     }
     if (!s.pendingDiscards.containsKey(viewerSeat)) {
       _discardSelection.clear();
@@ -1283,6 +1379,10 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_discardComposerOpen) {
+        _minimizeDiscard();
+        return KeyEventResult.handled;
+      }
       if (_hasActionSelection) {
         _cancelActionSelection();
         return KeyEventResult.handled;
@@ -1307,7 +1407,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   );
 
   Widget _buildMatch(BuildContext context, double viewportWidth) {
-    _scheduleDiscardDialog();
     final phase = s.phase;
     final gameplayHint = _activeGameplayHint;
     final mobile = MediaQuery.sizeOf(context).width < 900;
@@ -1320,7 +1419,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _mobilePage == null &&
         (s.tactical == null || widget.observing || _reviewingFinishedMatch);
     final showEmote =
-        !_tradeComposerOpen &&
+        !_resourceComposerOpen &&
         !widget.archivedReplay &&
         (_showingFinale ||
             !mobile ||
@@ -1338,9 +1437,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     final raidInPlayerBar =
         !mobile && availableWidth >= tableWidth + reactionWidth;
     return PopScope(
-      canPop: !_tradeComposerOpen && (!mobile || _mobilePage == null),
+      canPop: !_resourceComposerOpen && (!mobile || _mobilePage == null),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _tradeComposerOpen) {
+        if (!didPop && _discardComposerOpen) {
+          _minimizeDiscard();
+        } else if (!didPop && _tradeComposerOpen) {
           _closeTrade();
         } else if (!didPop && mobile && _mobilePage != null) {
           _backMobile();
@@ -1356,7 +1457,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   return Column(
                     children: [
                       if ((!mobile || _mobilePage == null) &&
-                          (!_tradeComposerOpen || bounds.maxHeight >= 600))
+                          (!_resourceComposerOpen || bounds.maxHeight >= 600))
                         Stack(
                           alignment: Alignment.centerRight,
                           children: [
@@ -1558,7 +1659,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                 ),
                               ),
                             ),
-                            if (_tradeComposerOpen)
+                            if (_resourceComposerOpen)
                               Positioned.fill(
                                 child: Stack(
                                   children: [
@@ -1569,7 +1670,39 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                         constraints: const BoxConstraints(
                                           maxWidth: 680,
                                         ),
-                                        child: _tradeTopPanel(),
+                                        child: TweenAnimationBuilder<double>(
+                                          key: ValueKey(
+                                            _discardComposerOpen
+                                                ? 'discard-sheet-entrance'
+                                                : 'trade-sheet-entrance',
+                                          ),
+                                          tween: Tween(begin: 1, end: 0),
+                                          duration:
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              )
+                                              ? Duration.zero
+                                              : const Duration(
+                                                  milliseconds: 250,
+                                                ),
+                                          curve: Curves.easeOutCubic,
+                                          builder: (context, offset, child) =>
+                                              ClipRect(
+                                                clipBehavior: offset == 0
+                                                    ? Clip.none
+                                                    : Clip.hardEdge,
+                                                child: FractionalTranslation(
+                                                  translation: Offset(
+                                                    0,
+                                                    offset,
+                                                  ),
+                                                  child: child,
+                                                ),
+                                              ),
+                                          child: _discardComposerOpen
+                                              ? _discardTopPanel()
+                                              : _tradeTopPanel(),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -1607,14 +1740,14 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   label: Text('Discard · ${_discardSecondsLeft}s'),
                 ),
               ),
-            if (showEmote && mobile && !emoteOnMap && !_tradeComposerOpen)
+            if (showEmote && mobile && !emoteOnMap && !_resourceComposerOpen)
               Positioned(
                 // The React control must never cover the mobile tabs.
                 top: MediaQuery.paddingOf(context).top + 2,
                 right: 1,
                 child: _emoteAnchorTarget(reactionWidth),
               ),
-            if (_choosingCardTarget && !_tradeComposerOpen)
+            if (_choosingCardTarget && !_resourceComposerOpen)
               Positioned(
                 top: MediaQuery.paddingOf(context).top + 94,
                 right: 6,
@@ -1628,7 +1761,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             if (_unseenCard &&
                 mobile &&
                 _mobilePage == null &&
-                !_tradeComposerOpen)
+                !_resourceComposerOpen)
               Positioned(
                 bottom: 102,
                 right: 12,
@@ -1645,7 +1778,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               Positioned.fill(child: IgnorePointer(child: _roadBreakOverlay())),
             if (_crownRoadWinner != null)
               Positioned.fill(child: IgnorePointer(child: _crownRoadOverlay())),
-            if (gameplayHint != null && !_tradeComposerOpen)
+            if (gameplayHint != null && !_resourceComposerOpen)
               Positioned.fill(
                 child: BlockSemantics(
                   child: _gameplayHint(mobile, gameplayHint),

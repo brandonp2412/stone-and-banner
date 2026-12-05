@@ -6,6 +6,7 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'advanced_test.dart' show draft, fund;
 
 import 'landscape_tabletop_test.dart' show display, tableWithSupplies;
+import 'portrait_visual_audit_test.dart' show portraitSetup;
 
 void main() {
   testWidgets('bandit victim selection can be cancelled without moving', (
@@ -24,6 +25,8 @@ void main() {
           MatchEngine.banditVictims(state, i).contains(1),
     );
     final events = <MatchEvent>[];
+    await portraitSetup(tester);
+    await tester.runAsync(loadTabletopArt);
     await display(tester, const Size(844, 390), state, onEvent: events.add);
     final map = find.byKey(const ValueKey('realm-map'));
     final point =
@@ -32,8 +35,19 @@ void main() {
             .tile(state.board.tiles[tile].position);
     for (final cancelByTap in [false, true]) {
       await tester.tapAt(point);
+      await tester.pump();
+      final sheet = find.byKey(const ValueKey('bandit-victim-sheet'));
+      final initialTop = tester.getTopLeft(sheet).dy;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(sheet).dy, lessThan(initialTop));
       await tester.pumpAndSettle();
       expect(find.text('Bandit · choose who to rob'), findsOneWidget);
+      if (!cancelByTap) {
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile('goldens/bandit_victim_sheet.png'),
+        );
+      }
       if (cancelByTap) {
         await tester.tapAt(const Offset(1, 1));
       } else {

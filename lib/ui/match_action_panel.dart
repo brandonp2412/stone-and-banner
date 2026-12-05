@@ -184,85 +184,103 @@ extension _MatchActionPanel on _MatchViewState {
     ),
   );
 
+  Widget _buildGrid() {
+    // Draft edits leave the build controls unchanged. Retain the grid so
+    // opening the composer does not rebuild and lay out every action.
+    final inputs = (
+      s,
+      viewerSeat,
+      choice,
+      _turnBlockReason == null,
+      Theme.of(context).brightness,
+    );
+    if (_lastBuildGrid case (final previous, final grid)
+        when previous == inputs) {
+      return grid;
+    }
+    final roadsBuilt = s.roads.values
+        .where((seat) => seat == viewerSeat)
+        .length;
+    final grid = AdaptiveActionGrid(
+      children: [
+        _buildAction(
+          _Move.road,
+          Icons.route,
+          'Road',
+          roadsBuilt >= MatchEngine.roadLimit
+              ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
+              : '${_costLabel(MatchEngine.effectiveRoadCost(s, seat: viewerSeat))} · ${MatchEngine.roadLimit - roadsBuilt} roads left',
+          _boardTargets.roads.isNotEmpty,
+        ),
+        _buildAction(
+          _Move.village,
+          Icons.holiday_village,
+          'Village',
+          _costLabel(MatchEngine.villageCost),
+          _boardTargets.villages.isNotEmpty,
+        ),
+        _buildAction(
+          _Move.upgrade,
+          Icons.location_city,
+          'Upgrade',
+          _upgradeCostLabel(),
+          _boardTargets.upgrades.isNotEmpty,
+        ),
+
+        _buildAction(
+          _Move.fortify,
+          Icons.shield_outlined,
+          'Fortify',
+          _costLabel(MatchEngine.fortCost),
+          s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
+        ),
+        _buildAction(
+          _Move.recruit,
+          Icons.person_add_alt,
+          'Recruit Guard',
+          _costLabel(
+            s.players[viewerSeat].level(StrategyDeck.governance) >= 4
+                ? {Resource.wool: 1}
+                : MatchEngine.recruitCost,
+          ),
+          _boardTargets.recruits.isNotEmpty,
+        ),
+        _buildAction(
+          _Move.activate,
+          Icons.bolt,
+          'Activate Guard',
+          _costLabel(MatchEngine.activateCost),
+          s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
+        ),
+        _buildAction(
+          _Move.promote,
+          Icons.upgrade,
+          'Upgrade Guard',
+          'Sentinel → Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden → Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
+          s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
+        ),
+        _buildAction(
+          _Move.guardMove,
+          Icons.open_with,
+          'Move Guard',
+          'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
+          s.guards.keys.any(
+            (v) =>
+                s.guards[v]!.owner == s.active &&
+                MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
+          ),
+        ),
+      ],
+    );
+    _lastBuildGrid = (inputs, grid);
+    return grid;
+  }
+
   List<Widget> _panelContents(MatchPhase phase, int tab) {
     if (widget.observing) phase = MatchPhase.actions;
     if (tab == 0) {
       return [
-        AdaptiveActionGrid(
-          children: [
-            _buildAction(
-              _Move.road,
-              Icons.route,
-              'Road',
-              s.roads.values.where((seat) => seat == viewerSeat).length >=
-                      MatchEngine.roadLimit
-                  ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
-                  : '${_costLabel(MatchEngine.effectiveRoadCost(s.copyWith(active: viewerSeat)))} · ${MatchEngine.roadLimit - s.roads.values.where((seat) => seat == viewerSeat).length} roads left',
-              MatchEngine.legalEdges(s).isNotEmpty,
-            ),
-            _buildAction(
-              _Move.village,
-              Icons.holiday_village,
-              'Village',
-              _costLabel(MatchEngine.villageCost),
-              MatchEngine.legalVertices(s).isNotEmpty,
-            ),
-            _buildAction(
-              _Move.upgrade,
-              Icons.location_city,
-              'Upgrade',
-              _upgradeCostLabel(),
-              MatchEngine.legalUpgrades(s).isNotEmpty,
-            ),
-
-            _buildAction(
-              _Move.fortify,
-              Icons.shield_outlined,
-              'Fortify',
-              _costLabel(MatchEngine.fortCost),
-              s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
-            ),
-            _buildAction(
-              _Move.recruit,
-              Icons.person_add_alt,
-              'Recruit Guard',
-              _costLabel(
-                s.players[viewerSeat].level(StrategyDeck.governance) >= 4
-                    ? {Resource.wool: 1}
-                    : MatchEngine.recruitCost,
-              ),
-              List.generate(
-                s.topology.vertices.length,
-                (v) => v,
-              ).any((v) => MatchEngine.legalRecruit(s, v)),
-            ),
-            _buildAction(
-              _Move.activate,
-              Icons.bolt,
-              'Activate Guard',
-              _costLabel(MatchEngine.activateCost),
-              s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
-            ),
-            _buildAction(
-              _Move.promote,
-              Icons.upgrade,
-              'Upgrade Guard',
-              'Sentinel → Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden → Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
-              s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
-            ),
-            _buildAction(
-              _Move.guardMove,
-              Icons.open_with,
-              'Move Guard',
-              'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
-              s.guards.keys.any(
-                (v) =>
-                    s.guards[v]!.owner == s.active &&
-                    MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
-              ),
-            ),
-          ],
-        ),
+        _buildGrid(),
         if (phase == MatchPhase.invasion)
           Card(
             child: Padding(

@@ -119,11 +119,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    CustomPainter painter() => tester
-        .widget<CustomPaint>(
-          find.byKey(const ValueKey('board-interactive-paint')),
-        )
-        .painter!;
+    CustomPainter painter([String id = 'board-interactive-paint']) =>
+        tester.widget<CustomPaint>(find.byKey(ValueKey(id))).painter!;
     final initial = painter();
     final players = state.players.toList();
     final stores = Map<Resource, int>.of(state.current.stores);
@@ -143,6 +140,7 @@ void main() {
     final roadRemoved = painter();
     expect(roadRemoved.shouldRepaint(inventoryOnly), isTrue);
 
+    final banditBefore = painter('board-bandit-paint');
     refresh(
       () => state = state.copyWith(
         banditTile: (state.banditTile + 1) % state.board.tiles.length,
@@ -150,7 +148,8 @@ void main() {
     );
     await tester.pump();
     final banditMoved = painter();
-    expect(banditMoved.shouldRepaint(roadRemoved), isTrue);
+    expect(banditMoved.shouldRepaint(roadRemoved), isFalse);
+    expect(painter('board-bandit-paint').shouldRepaint(banditBefore), isTrue);
 
     refresh(() => observing = false);
     await tester.pump();
@@ -160,7 +159,18 @@ void main() {
       () => state = state.copyWith(bank: {...state.bank, Resource.wood: 0}),
     );
     await tester.pump();
-    expect(painter().shouldRepaint(interactive), isTrue);
+    final bankChanged = painter();
+    expect(bankChanged.shouldRepaint(interactive), isFalse);
+
+    expect(MatchEngine.legalUpgrades(state), isNotEmpty);
+    refresh(() {
+      final players = state.players.toList();
+      players[state.active] = state.current.copyWith(stores: {});
+      state = state.copyWith(players: players);
+    });
+    await tester.pump();
+    expect(MatchEngine.legalUpgrades(state), isEmpty);
+    expect(painter().shouldRepaint(bankChanged), isTrue);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

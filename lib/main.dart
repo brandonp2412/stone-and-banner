@@ -990,6 +990,23 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     setState(() => page = Page.home);
   }
 
+  // Theme construction generates tonal palettes. Reuse them as the match
+  // controller rebuilds for moves and seat handoffs.
+  late final _lightTheme = ThemeData(
+    useMaterial3: true,
+    fontFamily: 'NotoSans',
+    colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff806334)),
+  );
+  late final _darkTheme = ThemeData(
+    useMaterial3: true,
+    fontFamily: 'NotoSans',
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: const Color(0xffe7bf7b),
+      brightness: Brightness.dark,
+      surface: const Color(0xff192529),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final frozen = _skipDisplayState;
@@ -1007,20 +1024,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       scaffoldMessengerKey: messengerKey,
       navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        fontFamily: 'NotoSans',
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff806334)),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        fontFamily: 'NotoSans',
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xffe7bf7b),
-          brightness: Brightness.dark,
-          surface: const Color(0xff192529),
-        ),
-      ),
+      theme: _lightTheme,
+      darkTheme: _darkTheme,
       themeMode: themeMode,
       home: switch (true) {
         _ when kIsWeb && !_dismissedInitialP2pLink && _hasInitialP2pLink =>

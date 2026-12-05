@@ -39,9 +39,26 @@ extension _MatchResourceTray on _MatchViewState {
         MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width &&
         MediaQuery.sizeOf(context).width < 600;
     final draft = _tradeDraft;
-    final tradeState = _tradeState;
-    int actual(Resource good) => inventoryOwner.stores[good] ?? 0;
-    int delta(Resource good) => draft?.delta(tradeState, good) ?? 0;
+    final discarding = _discardComposerOpen;
+    late final tradeState = _tradeState;
+    final stores = inventoryOwner.stores;
+    final give = draft?.gives(tradeState);
+    final take = draft?.wants(tradeState);
+    int actual(Resource good) => stores[good] ?? 0;
+    int delta(Resource good) => discarding
+        ? -(_discardSelection[good] ?? 0)
+        : (take?[good] ?? 0) - (give?[good] ?? 0);
+    bool canRemove(Resource good) => discarding
+        ? (_discardSelection[good] ?? 0) > 0
+        : (give?[good] ?? 0) > 0;
+    void remove(Resource good) {
+      if (discarding) {
+        _removeDiscard(good);
+      } else if (draft != null) {
+        _updateView(() => draft.removeGive(good));
+      }
+    }
+
     TextStyle countStyle() => TextStyle(
       fontSize: tight ? 14 : 17,
       height: 1.2,
@@ -96,9 +113,12 @@ extension _MatchResourceTray on _MatchViewState {
     }
 
     VoidCallback? tapFor(Resource r) {
+      if (discarding) {
+        return _canSelectDiscard(r) ? () => _selectDiscard(r) : null;
+      }
       if (draft != null) {
         if (draft.canGive(tradeState, r) ||
-            (!draft.bank && (draft.gives(tradeState)[r] ?? 0) > 0)) {
+            (!draft.bank && (give?[r] ?? 0) > 0)) {
           return () => _tradeGive(r);
         }
         return null;
@@ -108,18 +128,23 @@ extension _MatchResourceTray on _MatchViewState {
 
     Color deltaColor(Resource r) =>
         delta(r) > 0 ? const Color(0xff73d9c0) : const Color(0xffe5c183);
-    final tiles = <Widget>[
-      for (final r in Resource.values)
-        Tooltip(
-          waitDuration: const Duration(milliseconds: 1200),
-          message: draft == null
-              ? '${r.displayName}: ${actual(r)}'
-              : '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to give; use minus to remove.',
+    Widget tile(Resource r) {
+      final onTap = tapFor(r);
+      return Tooltip(
+        waitDuration: const Duration(milliseconds: 1200),
+        message: switch (true) {
+          _ when discarding =>
+            '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to discard; use minus to return.',
+          _ when draft == null => '${r.displayName}: ${actual(r)}',
+          _ =>
+            '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to give; use minus to remove.',
+        },
+        child: Semantics(
+          identifier: 'resource-tile-${r.name}',
+          button: onTap != null,
           child: GestureDetector(
-            onTap: tapFor(r),
-            onLongPress: draft != null && (draft.gives(tradeState)[r] ?? 0) > 0
-                ? () => _updateView(() => draft.removeGive(r))
-                : null,
+            onTap: onTap,
+            onLongPress: canRemove(r) ? () => remove(r) : null,
             child: ResourceRewardPulse(
               key: ValueKey('resource-tile-${r.name}'),
               deferAnimation: deferAnimation,
@@ -182,24 +207,34 @@ extension _MatchResourceTray on _MatchViewState {
                         right: -4,
                         child: changeLabel(delta(r)),
                       ),
-                    if (draft != null && (draft.gives(tradeState)[r] ?? 0) > 0)
+                    if (canRemove(r))
                       Positioned(
                         top: 0,
                         left: 0,
                         child: Semantics(
                           button: true,
-                          label: 'Remove ${r.displayName} from offer',
+                          identifier: discarding
+                              ? 'discard-remove-${r.name}'
+                              : 'trade-remove-give-${r.name}',
+                          label: discarding
+                              ? 'Return ${r.displayName}'
+                              : 'Remove ${r.displayName} from offer',
                           child: Tooltip(
-                            message: 'Remove ${r.displayName} from offer',
+                            message: discarding
+                                ? 'Return ${r.displayName}'
+                                : 'Remove ${r.displayName} from offer',
                             waitDuration: const Duration(milliseconds: 1200),
                             child: GestureDetector(
-                              key: ValueKey('trade-remove-give-${r.name}'),
+                              key: ValueKey(
+                                discarding
+                                    ? 'discard-remove-${r.name}'
+                                    : 'trade-remove-give-${r.name}',
+                              ),
                               behavior: HitTestBehavior.opaque,
-                              onTap: () =>
-                                  _updateView(() => draft.removeGive(r)),
+                              onTap: () => remove(r),
                               child: SizedBox(
-                                width: 24,
-                                height: 24,
+                                width: discarding ? 18 : 24,
+                                height: discarding ? 18 : 24,
                                 child: Align(
                                   alignment: Alignment.topLeft,
                                   child: Transform.translate(
@@ -227,7 +262,10 @@ extension _MatchResourceTray on _MatchViewState {
             ),
           ),
         ),
-    ];
+      );
+    }
+
+    final tiles = [for (final good in Resource.values) tile(good)];
     if (horizontal) {
       return Center(
         child: SizedBox(

@@ -25,7 +25,7 @@ extension _MatchMobileControls on _MatchViewState {
   );
 
   Widget _mobileLayout() {
-    if (_tradeComposerOpen) return _map(mobileFullscreen: true);
+    if (_resourceComposerOpen) return _map(mobileFullscreen: true);
     if (_mobilePage != null) {
       final tactical = s.tactical != null && !widget.observing;
       final showBackArrow = !tactical || !isCompactLandscape(context);

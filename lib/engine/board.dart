@@ -175,7 +175,9 @@ class BoardTopology {
   BoardTopology._(this.vertices, this.edges, this.tileVertices);
 
   /// Fixed evenly spaced coastal docks, derived from topology for replay stability.
-  List<Dock> get docks {
+  late final List<Dock> docks = _buildDocks();
+
+  List<Dock> _buildDocks() {
     final coast = edges.where((edge) => edge.tiles.length == 1).toList()
       ..sort((a, b) {
         double angle(BoardEdge e) => math.atan2(
@@ -195,10 +197,10 @@ class BoardTopology {
       Resource.ore,
       null,
     ];
-    return [
+    return List.unmodifiable([
       for (var i = 0; i < goods.length; i++)
         Dock(coast[i * coast.length ~/ goods.length], goods[i]),
-    ];
+    ]);
   }
 
   final List<BoardVertex> vertices;

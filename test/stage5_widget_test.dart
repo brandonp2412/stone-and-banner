@@ -205,8 +205,15 @@ void main() {
           .onPressed,
       isNull,
     );
+    final preview = find.byKey(const ValueKey('trade-offer-preview'));
+    String previewText() =>
+        tester.widget<Text>(preview).textSpan!.toPlainText();
+    expect(previewText(), 'Give\uFFFCGet');
+    await captureLayout(tester, 'trade-empty-summary');
     await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pump();
+    expect(previewText(), 'Give 1 wood\uFFFCGet');
+    expect(previewText(), isNot(contains('…')));
     await tester.tap(find.byKey(const ValueKey('trade-get-wool')));
     await tester.pump();
 

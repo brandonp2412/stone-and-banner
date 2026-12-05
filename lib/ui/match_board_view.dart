@@ -2,6 +2,22 @@ part of 'match_screen.dart';
 
 const _raidHudMaxWidth = 180.0;
 
+// The board, its accessibility targets and the action panel read the same
+// immutable match snapshot. Calculate each candidate list once for that view.
+class _BoardLegalTargets {
+  _BoardLegalTargets(this.state);
+
+  final MatchState state;
+  late final villages = MatchEngine.legalVertices(state);
+  late final upgrades = MatchEngine.legalUpgrades(state);
+  late final roads = MatchEngine.legalEdges(state);
+  late final recruits = [
+    for (var v = 0; v < state.topology.vertices.length; v++)
+      if (MatchEngine.legalRecruit(state, v)) v,
+  ];
+  late final junctions = <int>{...villages, ...upgrades, ...recruits};
+}
+
 extension _MatchBoardView on _MatchViewState {
   Offset _eventAnchor(Size size) {
     final g = BoardGeometry(size);
@@ -192,14 +208,12 @@ extension _MatchBoardView on _MatchViewState {
           tiles.addAll(availableTargets);
         case _Move.inspect:
           if (s.phase == MatchPhase.actions) {
-            vertices.addAll(MatchEngine.legalVertices(s));
-            vertices.addAll(MatchEngine.legalUpgrades(s));
+            vertices.addAll(_boardTargets.villages);
+            vertices.addAll(_boardTargets.upgrades);
             vertices.addAll(s.sites.keys);
             vertices.addAll(s.guards.keys);
-            for (var v = 0; v < s.topology.vertices.length; v++) {
-              if (MatchEngine.legalRecruit(s, v)) vertices.add(v);
-            }
-            edges.addAll(MatchEngine.legalEdges(s));
+            vertices.addAll(_boardTargets.recruits);
+            edges.addAll(_boardTargets.roads);
             edges.addAll(s.roads.keys.where((e) => s.roads[e] == s.active));
           }
         default:
@@ -258,6 +272,138 @@ extension _MatchBoardView on _MatchViewState {
               // Legal semantic targets depend on match state and layout, not
               // on the cursor. Preserve their widget identity on hover.
               final targetAnchors = _boardTargetAnchors(size);
+              final geometry = BoardGeometry(size);
+              late final legalRoads = _boardTargets.roads;
+              late final selectedTargets = availableTargets;
+              late final inspectVertices = _boardTargets.junctions;
+              late final inspectRoads = [
+                ...legalRoads,
+                for (final entry in s.roads.entries)
+                  if (entry.value == s.active) entry.key,
+              ];
+              final previewRoads =
+                  !widget.observing &&
+                  !_choosingCardTarget &&
+                  viewerSeat == s.actingSeat &&
+                  s.tactical == null &&
+                  (move == _Move.road ||
+                      (move == _Move.inspect && s.phase == MatchPhase.actions));
+              final staticMap = <Widget>[
+                ValueListenableBuilder<int>(
+                  valueListenable: _tabletopRevision,
+                  builder: (context, revision, _) => _TerrainLayer(
+                    surface: (
+                      board: s.board,
+                      size: size,
+                      pixelRatio: View.of(context).devicePixelRatio,
+                      artRevision: revision,
+                    ),
+                    banditTargeting:
+                        !widget.observing &&
+                        s.tactical == null &&
+                        move == _Move.bandit,
+                    banditTile: s.banditTile,
+                  ),
+                ),
+                _ProductionLayer(
+                  state: s,
+                  size: size,
+                  pixelRatio: View.of(context).devicePixelRatio,
+                  pulse: _numberPulseController,
+                ),
+                RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('board-bandit-paint'),
+                    painter: _BanditPainter(
+                      s.board,
+                      s.banditTile,
+                      _banditBlockController,
+                      _humiliatedBanditTile,
+                    ),
+                  ),
+                ),
+              ];
+              final docks = IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _DockPainter(s.board, s.topology),
+                  ),
+                ),
+              );
+              final effects = <Widget>[
+                if (_destruction case final loss?)
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        key: const ValueKey('card-destruction-effect'),
+                        painter: _DestructionPainter(
+                          s,
+                          loss,
+                          _destructionMotion,
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                if (!widget.fastForwardingBots && _destruction == null)
+                  BoardEventEffects(
+                    key: const ValueKey('board-event-effects'),
+                    eventIndex: s.events.length,
+                    event: s.events.isEmpty || s.events.last is ResolveInvasion
+                        ? null
+                        : s.events.last,
+                    anchor: _eventAnchor(size),
+                  ),
+                // Later bot moves must not replace the
+                // invasion burst before it finishes.
+                BoardEventEffects(
+                  key: ValueKey(('invasion-effects', s.seed)),
+                  eventIndex: s.invasions,
+                  event: const ResolveInvasion(),
+                  anchor: geometry.center,
+                ),
+              ];
+              // Keep paint and effect widgets stable between pointer updates.
+              // A road preview invalidates the pieces only when its edge changes.
+              Widget? mapPieces;
+              int? previousRoad;
+              Widget pieces(int? road) {
+                if (mapPieces case final cached? when road == previousRoad) {
+                  return cached;
+                }
+                previousRoad = road;
+                return mapPieces = RepaintBoundary(
+                  child: CustomPaint(
+                    key: const ValueKey('board-interactive-paint'),
+                    painter: _Painter(
+                      _boardTargets,
+                      widget.observing || s.tactical != null
+                          ? _Move.inspect
+                          : move,
+                      selectedGuard,
+                      showTargets:
+                          !widget.observing &&
+                          !_choosingCardTarget &&
+                          viewerSeat == s.actingSeat &&
+                          s.tactical == null,
+                      hoveredRoad: road,
+                      cardRoadTargets: _mapCardEdges,
+                      cardVertexTargets: _mapCardVertices,
+                      cardTileTargets: _mapCardTiles,
+                      animatedRoad: _animatedRoad,
+                      animatedRoadStart: _animatedRoadStart,
+                      roadReveal: _roadReveal,
+                      roadBreak: _roadBreakController,
+                      brokenRoads: _brokenRoadRoute,
+                      roadBreakVertex: _roadBreakVertex,
+                      roadCelebration: _crownRoadController,
+                      highlightedRoads: _crownRoadRoute,
+                    ),
+                    child: const SizedBox.expand(),
+                  ),
+                );
+              }
+
               return ValueListenableBuilder<Offset?>(
                 valueListenable: _boardHoverPosition,
                 builder: (context, hoverPosition, _) {
@@ -266,7 +412,16 @@ extension _MatchBoardView on _MatchViewState {
                   // Keep the instruction strip outside the interactive map coordinates.
                   final hover = hoverPosition == null
                       ? null
-                      : _boardHover(hoverPosition, size);
+                      : _boardHover(
+                          hoverPosition,
+                          geometry,
+                          targets: selectedTargets,
+                          inspectVertices: () => inspectVertices,
+                          inspectRoads: () => inspectRoads,
+                        );
+                  final hoveredRoad = hoverPosition != null && previewRoads
+                      ? _roadNear(hoverPosition, geometry, legalRoads)
+                      : null;
                   return Align(
                     alignment: Alignment.topCenter,
                     child: SizedBox(
@@ -304,87 +459,9 @@ extension _MatchBoardView on _MatchViewState {
                               child: Stack(
                                 fit: StackFit.expand,
                                 children: [
-                                  ValueListenableBuilder<int>(
-                                    valueListenable: _tabletopRevision,
-                                    builder: (context, revision, _) =>
-                                        _TerrainLayer(
-                                          surface: (
-                                            board: s.board,
-                                            size: size,
-                                            pixelRatio: View.of(context)
-                                                .devicePixelRatio,
-                                            artRevision: revision,
-                                          ),
-                                          banditTargeting:
-                                              !widget.observing &&
-                                              s.tactical == null &&
-                                              move == _Move.bandit,
-                                          banditTile: s.banditTile,
-                                        ),
-                                  ),
-                                  _ProductionLayer(
-                                    state: s,
-                                    size: size,
-                                    pixelRatio: View.of(context)
-                                        .devicePixelRatio,
-                                    pulse: _numberPulseController,
-                                  ),
-                                  RepaintBoundary(
-                                    child: CustomPaint(
-                                      key: const ValueKey(
-                                        'board-interactive-paint',
-                                      ),
-                                      painter: _Painter(
-                                        s,
-                                        widget.observing || s.tactical != null
-                                            ? _Move.inspect
-                                            : move,
-                                        selectedGuard,
-                                        devicePixelRatio: View.of(context)
-                                            .devicePixelRatio,
-                                        boardOrigin: () =>
-                                            (context.findRenderObject()!
-                                                    as RenderBox)
-                                                .localToGlobal(Offset.zero),
-                                        showTargets:
-                                            !widget.observing &&
-                                            !_choosingCardTarget &&
-                                            viewerSeat == s.actingSeat &&
-                                            s.tactical == null,
-                                        hoveredRoad:
-                                            hoverPosition != null &&
-                                                !widget.observing &&
-                                                !_choosingCardTarget &&
-                                                viewerSeat == s.actingSeat &&
-                                                s.tactical == null &&
-                                                (move == _Move.road ||
-                                                    (move == _Move.inspect &&
-                                                        s.phase ==
-                                                            MatchPhase.actions))
-                                            ? _roadNear(
-                                                hoverPosition,
-                                                BoardGeometry(size),
-                                                MatchEngine.legalEdges(s),
-                                              )
-                                            : null,
-                                        cardRoadTargets: _mapCardEdges,
-                                        cardVertexTargets: _mapCardVertices,
-                                        cardTileTargets: _mapCardTiles,
-                                        animatedRoad: _animatedRoad,
-                                        animatedRoadStart: _animatedRoadStart,
-                                        roadReveal: _roadReveal,
-                                        roadBreak: _roadBreakController,
-                                        brokenRoads: _brokenRoadRoute,
-                                        roadBreakVertex: _roadBreakVertex,
-                                        roadCelebration: _crownRoadController,
-                                        highlightedRoads: _crownRoadRoute,
-                                        banditBlock: _banditBlockController,
-                                        humiliatedBanditTile:
-                                            _humiliatedBanditTile,
-                                      ),
-                                      child: const SizedBox.expand(),
-                                    ),
-                                  ),
+                                  ...staticMap,
+                                  pieces(hoveredRoad),
+                                  docks,
                                   Stack(
                                     fit: StackFit.expand,
                                     children: [
@@ -437,48 +514,7 @@ extension _MatchBoardView on _MatchViewState {
                                             ),
                                           ),
                                         ),
-                                      if (_destruction case final loss?)
-                                        IgnorePointer(
-                                          child: RepaintBoundary(
-                                            child: CustomPaint(
-                                              key: const ValueKey(
-                                                'card-destruction-effect',
-                                              ),
-                                              painter: _DestructionPainter(
-                                                s,
-                                                loss,
-                                                _destructionMotion,
-                                              ),
-                                              child: const SizedBox.expand(),
-                                            ),
-                                          ),
-                                        ),
-                                      if (!widget.fastForwardingBots &&
-                                          _destruction == null)
-                                        BoardEventEffects(
-                                          key: const ValueKey(
-                                            'board-event-effects',
-                                          ),
-                                          eventIndex: s.events.length,
-                                          event:
-                                              s.events.isEmpty ||
-                                                  s.events.last
-                                                      is ResolveInvasion
-                                              ? null
-                                              : s.events.last,
-                                          anchor: _eventAnchor(size),
-                                        ),
-                                      // Later bot moves must not replace the
-                                      // invasion burst before it finishes.
-                                      BoardEventEffects(
-                                        key: ValueKey((
-                                          'invasion-effects',
-                                          s.seed,
-                                        )),
-                                        eventIndex: s.invasions,
-                                        event: const ResolveInvasion(),
-                                        anchor: BoardGeometry(size).center,
-                                      ),
+                                      ...effects,
                                     ],
                                   ),
                                 ],

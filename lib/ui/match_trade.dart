@@ -397,9 +397,6 @@ class _TradeDraft {
       ? {if (bankTimes > 0) take: receipt(s, take) * bankTimes}
       : {if (!any) ...extraTake, if (!any && takeCount > 0) take: takeCount};
 
-  int delta(MatchState s, Resource good) =>
-      (wants(s)[good] ?? 0) - (gives(s)[good] ?? 0);
-
   Resource _bankDestination(MatchState s, Resource offered) =>
       Resource.values.firstWhere(
         (good) => good != offered && (s.bank[good] ?? 0) >= receipt(s, good),
@@ -852,7 +849,7 @@ class _TradeTopPanel extends StatelessWidget {
       TextSpan(
         children: [
           TextSpan(
-            text: 'Give ${gives.isEmpty ? "…" : tradeBundleText(gives)}',
+            text: gives.isEmpty ? 'Give' : 'Give ${tradeBundleText(gives)}',
             style: TextStyle(color: gold),
           ),
           const WidgetSpan(
@@ -865,7 +862,7 @@ class _TradeTopPanel extends StatelessWidget {
           TextSpan(
             text: switch (true) {
               _ when draft.any => 'Get ${draft.anyCount} of anything',
-              _ when wants.isEmpty => 'Get …',
+              _ when wants.isEmpty => 'Get',
               _ => 'Get ${tradeBundleText(wants)}',
             },
             style: TextStyle(color: mint),

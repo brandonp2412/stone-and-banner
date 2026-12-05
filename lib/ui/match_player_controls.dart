@@ -218,16 +218,18 @@ extension _MatchPlayerControls on _MatchViewState {
 
   List<double> _desktopPlayerWidths(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
+    final style = DefaultTextStyle.of(context).style;
+    final direction = Directionality.of(context);
     double textWidth(String text, double fontSize, {bool bold = false}) {
       final painter = TextPainter(
         text: TextSpan(
           text: text,
-          style: DefaultTextStyle.of(context).style.copyWith(
+          style: style.copyWith(
             fontSize: fontSize,
             fontWeight: bold ? FontWeight.w700 : FontWeight.normal,
           ),
         ),
-        textDirection: Directionality.of(context),
+        textDirection: direction,
         textScaler: scaler,
         maxLines: 1,
       )..layout();
@@ -236,6 +238,12 @@ extension _MatchPlayerControls on _MatchViewState {
       return measured;
     }
 
+    late final turnSubtitle = textWidth('Respond · 8:88', 10);
+    final scoreWidth = textWidth(' /${s.balance.renownTarget}', 10);
+    final iconWidth = scaler.scale(20) * 1.4;
+    final scaledLabelSize = scaler.scale(12);
+    final minWidth = 124.0 * scaledLabelSize / 12;
+    final maxWidth = 260.0 * scaledLabelSize / 12;
     double desktopWidth(int seat) {
       final name = textWidth(s.players[seat].id, 12, bold: true);
       // Reserve the widest normal turn label so the cards do not jump
@@ -245,19 +253,10 @@ extension _MatchPlayerControls on _MatchViewState {
               textWidth('Respond · 8:88 · Road +2', 10),
               textWidth('Crown road · +2 Renown', 10),
             )
-          : textWidth('Respond · 8:88', 10);
+          : turnSubtitle;
       final content =
-          math.max(name, subtitle) +
-          29 +
-          6 +
-          10 +
-          2 +
-          scaler.scale(20) * 1.4 +
-          textWidth(' /${s.balance.renownTarget}', 10);
-      return content.ceilToDouble().clamp(
-        124.0 * scaler.scale(12) / 12,
-        260.0 * scaler.scale(12) / 12,
-      );
+          math.max(name, subtitle) + 29 + 6 + 10 + 2 + iconWidth + scoreWidth;
+      return content.ceilToDouble().clamp(minWidth, maxWidth);
     }
 
     return List.generate(s.players.length, desktopWidth);

@@ -17,8 +17,9 @@ class MatchEngine {
   static const bankSupply = 19;
   static const roadLimit = 15;
   static const roadCost = {Resource.wood: 1, Resource.brick: 1};
-  static Map<Resource, int> effectiveRoadCost(MatchState s) =>
-      s.current.level(StrategyDeck.innovation) >= s.balance.stoneworksTier
+  static Map<Resource, int> effectiveRoadCost(MatchState s, {int? seat}) =>
+      s.players[seat ?? s.active].level(StrategyDeck.innovation) >=
+          s.balance.stoneworksTier
       ? {Resource.wood: 1}
       : roadCost;
   static const villageCost = {
@@ -177,8 +178,6 @@ class MatchEngine {
       };
       if (rate < dockRate) dockRate = rate;
     }
-    final best = [for (var i = 0; i < s.players.length; i++) score(s, i)]
-        .reduce((a, b) => a > b ? a : b);
     final commerce = s.players[player].level(StrategyDeck.commerce);
     if (commerce >= 4) {
       return dockRate < s.balance.guildRate ? dockRate : s.balance.guildRate;
@@ -186,10 +185,15 @@ class MatchEngine {
     if (commerce >= 2) {
       return dockRate < s.balance.marketRate ? dockRate : s.balance.marketRate;
     }
-    final base = best - score(s, player) >= 3 && !s.catchupUsed.contains(player)
-        ? s.balance.catchupRate
-        : 4;
-    return dockRate < base ? dockRate : base;
+    if (!s.catchupUsed.contains(player) && s.balance.catchupRate < dockRate) {
+      final threshold = score(s, player) + 3;
+      for (var i = 0; i < s.players.length; i++) {
+        if (i != player && score(s, i) >= threshold) {
+          return s.balance.catchupRate;
+        }
+      }
+    }
+    return dockRate;
   }
 
   static int bankTradeReceipt(MatchState s, Resource receive) {
@@ -266,33 +270,35 @@ class MatchEngine {
   static bool legalRoad(MatchState s, int edge) {
     if (edge < 0 ||
         edge >= s.topology.edges.length ||
-        s.roads.containsKey(edge)) {
-      return false;
-    }
-    if (s.roads.values.where((p) => p == s.active).length >= roadLimit) {
+        s.roads.containsKey(edge) ||
+        !_canBuildRoad(s)) {
       return false;
     }
     final e = s.topology.edges[edge];
     if (s.phase == MatchPhase.setupRoad) {
       return e.a == s.pendingVillage || e.b == s.pendingVillage;
     }
-    if (s.phase != MatchPhase.actions || !affordable(s, effectiveRoadCost(s))) {
+    return _canExtendRoadAt(s, e.a) || _canExtendRoadAt(s, e.b);
+  }
+
+  static bool _canBuildRoad(MatchState s) =>
+      (s.phase == MatchPhase.setupRoad ||
+          (s.phase == MatchPhase.actions &&
+              affordable(s, effectiveRoadCost(s)))) &&
+      s.roads.values.where((p) => p == s.active).length < roadLimit;
+
+  static bool _canExtendRoadAt(MatchState s, int vertex) {
+    final guard = s.guards[vertex];
+    if (s.events.length >= s.invasionInvitesFromEvent &&
+        guard != null &&
+        guard.owner != s.active) {
       return false;
     }
-    bool linked(int vertex) {
-      if (s.events.length >= s.invasionInvitesFromEvent) {
-        if (s.guards[vertex] case final GuardPiece guard) {
-          if (guard.owner != s.active) return false;
-        }
-      }
-      if (s.sites[vertex] case final Site site) return site.owner == s.active;
-      return s.topology.vertices[vertex].edges.any(
-            (other) => s.roads[other] == s.active,
-          ) &&
-          _notIsolatedByOpponent(s, vertex);
-    }
-
-    return linked(e.a) || linked(e.b);
+    if (s.sites[vertex] case final Site site) return site.owner == s.active;
+    return s.topology.vertices[vertex].edges.any(
+          (other) => s.roads[other] == s.active,
+        ) &&
+        _notIsolatedByOpponent(s, vertex);
   }
 
   static bool legalUpgrade(MatchState s, int vertex) {
@@ -492,10 +498,21 @@ class MatchEngine {
       if (legalVillage(s, v)) v,
   ];
 
-  static List<int> legalEdges(MatchState s) => [
-    for (var e = 0; e < s.topology.edges.length; e++)
-      if (legalRoad(s, e)) e,
-  ];
+  static List<int> legalEdges(MatchState s) {
+    if (!_canBuildRoad(s)) return [];
+    final setup = s.phase == MatchPhase.setupRoad;
+    final linked = List<bool?>.filled(s.topology.vertices.length, null);
+    bool canExtendAt(int vertex) =>
+        linked[vertex] ??= _canExtendRoadAt(s, vertex);
+    return [
+      for (final edge in s.topology.edges)
+        if (!s.roads.containsKey(edge.id) &&
+            (setup
+                ? edge.a == s.pendingVillage || edge.b == s.pendingVillage
+                : canExtendAt(edge.a) || canExtendAt(edge.b)))
+          edge.id,
+    ];
+  }
 
   static List<int> legalUpgrades(MatchState s) => [
     for (final v in s.sites.keys)

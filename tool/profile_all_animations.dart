@@ -3,13 +3,20 @@
 // Mock preferences prevent reading or overwriting a player's saved game.
 // --dart-define=AUDIT_TARGET=network runs alternating network decode A/B trials.
 // --dart-define=AUDIT_TARGET=trade repeats accepted-trade profiling.
+// --dart-define=AUDIT_TARGET=playthrough drives a complete hot-seat match.
+// --dart-define=AUDIT_TARGET=opening profiles its first 24 moves.
+// --dart-define=AUDIT_TARGET=starts repeats dice, trade open and trade submit.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as dev;
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
+import 'package:stone_and_banner/engine/ai.dart';
+import 'package:stone_and_banner/engine/heuristic_ai.dart';
 import 'package:stone_and_banner/engine/advanced.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/cards.dart';
@@ -30,6 +37,9 @@ import 'package:stone_and_banner/ui/resource_icon.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  const layoutDetail = bool.fromEnvironment('AUDIT_LAYOUT_DETAIL');
+  debugProfileLayoutsEnabled = layoutDetail;
+  debugProfileBuildsEnabled = layoutDetail;
   // The benchmark must never read or write a real player's preferences.
   // ignore: invalid_use_of_visible_for_testing_member
   SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
@@ -55,10 +65,11 @@ class _ScenarioState extends State<_Scenario> {
   int generation = 0;
   bool skip = false, online = false, undo = false, live = false;
   String? emote;
-  int serial = 0;
+  int serial = 0, pointer = 0;
   final captureKey = GlobalKey();
   final liveKey = GlobalKey();
   final timings = <ui.FrameTiming>[];
+  final _playMarkers = <Map<String, Object?>>[];
   @override
   void initState() {
     super.initState();
@@ -114,18 +125,28 @@ class _ScenarioState extends State<_Scenario> {
     await delay(1250);
   }
 
-  Future<void> measure(
+  Future<void> measure(String name, VoidCallback change, {int ms = 1800}) =>
+      measureSequence(name, () async {
+        setState(change);
+        await delay(ms);
+      });
+
+  Future<void> measureSequence(
     String name,
-    VoidCallback change, {
-    int ms = 1800,
-  }) async {
+    Future<void> Function() sequence,
+  ) async {
     timings.clear();
+    _playMarkers.clear();
     final start = dev.Timeline.now;
     dev.Timeline.instantSync('AUDIT_START', arguments: {'scenario': name});
-    setState(change);
-    await delay(ms);
+    await sequence();
     final end = dev.Timeline.now;
     dev.Timeline.instantSync('AUDIT_END', arguments: {'scenario': name});
+    if (const bool.fromEnvironment('AUDIT_LAYOUT_DETAIL')) {
+      // Detailed build events can fill the VM timeline ring before Flutter's
+      // asynchronous frame-timing batch arrives.
+      debugPrint('AUDIT_TRACE ${jsonEncode({'startUs': start, 'endUs': end})}');
+    }
     // Flutter batches timings; drain the final batch and exclude frames from
     // preparation, even when they arrive after the trial has started.
     await delay(1100);
@@ -133,10 +154,29 @@ class _ScenarioState extends State<_Scenario> {
       final stamp = f.timestampInMicroseconds(ui.FramePhase.vsyncStart);
       return stamp >= start && stamp < end;
     }).toList();
-    report(name, sample, start, end);
     // Give the VM-service collector an idle window, rather than serializing
     // a multi-megabyte trace during the next animation.
     const captureDir = String.fromEnvironment('AUDIT_CAPTURE_DIR');
+    if (captureDir.isNotEmpty) {
+      if (_playMarkers.isNotEmpty) {
+        final frames = [
+          for (final frame in sample)
+            [
+              frame.timestampInMicroseconds(ui.FramePhase.vsyncStart),
+              frame.buildDuration.inMicroseconds,
+              frame.rasterDuration.inMicroseconds,
+              frame.totalSpan.inMicroseconds,
+              frame.vsyncOverhead.inMicroseconds,
+              frame.timestampInMicroseconds(ui.FramePhase.rasterStart) -
+                  frame.timestampInMicroseconds(ui.FramePhase.buildFinish),
+            ],
+        ];
+        await File('$captureDir/$start.frames.json').writeAsString(
+          jsonEncode({'frames': frames, 'markers': _playMarkers}),
+        );
+      }
+    }
+    report(name, sample, start, end);
     if (captureDir.isNotEmpty) {
       final ack = File('$captureDir/$start.ack');
       final watch = Stopwatch()..start();
@@ -363,7 +403,346 @@ class _ScenarioState extends State<_Scenario> {
     controller.ai.pause();
   }
 
+  RenderBox controlBox(String id) {
+    RenderBox? box;
+    void visit(Element element) {
+      if (element.widget.key == ValueKey<String>(id)) {
+        if (box != null) throw StateError('Duplicate control: $id');
+        box = element.renderObject! as RenderBox;
+      }
+      element.visitChildren(visit);
+    }
+
+    (liveKey.currentContext! as Element).visitChildren(visit);
+    final control = box;
+    if (control == null) throw StateError('Missing control: $id');
+    return control;
+  }
+
+  Offset controlCenter(String id) {
+    final box = controlBox(id);
+    return box.localToGlobal(box.size.center(Offset.zero));
+  }
+
+  void playMarker(String name, [Map<String, Object?> arguments = const {}]) {
+    _playMarkers.add({'name': name, 'ts': dev.Timeline.now, 'args': arguments});
+    dev.Timeline.instantSync(name, arguments: arguments);
+  }
+
+  Future<void> hoverBoard() async {
+    final box = controlBox('realm-map');
+    final origin = box.localToGlobal(Offset.zero);
+    final size = box.size;
+    playMarker('PLAY_HOVER');
+    for (var i = 0; i < 72; i++) {
+      GestureBinding.instance.handlePointerEvent(
+        PointerHoverEvent(
+          position:
+              origin +
+              Offset(
+                size.width * (.5 + .30 * math.sin(i * .09)),
+                size.height * (.5 + .32 * math.cos(i * .06)),
+              ),
+          kind: ui.PointerDeviceKind.mouse,
+        ),
+      );
+      await delay(16);
+    }
+    playMarker('PLAY_HOVER_END');
+  }
+
+  void tap(Offset position) {
+    final binding = GestureBinding.instance;
+    final id = ++pointer;
+    binding.handlePointerEvent(
+      PointerDownEvent(pointer: id, position: position),
+    );
+    binding.handlePointerEvent(PointerUpEvent(pointer: id, position: position));
+  }
+
+  Future<void> tapControl(String id) async {
+    tap(controlCenter(id));
+    await WidgetsBinding.instance.endOfFrame;
+  }
+
+  Future<bool> playControls(MatchState before, MatchEvent move) async {
+    switch (move) {
+      case PlaceVillage(:final vertex)
+          when before.phase == MatchPhase.setupVillage:
+        await tapControl('board-vertex-$vertex');
+      case PlaceRoad(:final edge) when before.phase == MatchPhase.setupRoad:
+        await tapControl('board-edge-$edge');
+      case RollDice() || EndTurn() || ResolveInvasion():
+        await tapControl('turn-${before.phase.name}');
+      case MoveBandit(:final tile, :final victim):
+        await tapControl('board-tile-$tile');
+        if (victim != null) {
+          // The pointer must hit the victim after the sheet slides into place.
+          await delay(275);
+          await tapControl('bandit-victim-$victim');
+        }
+      case BankExchange(:final give, :final receive, :final times):
+        final tile = 'resource-tile-${give.name}';
+        await tapControl(tile);
+        await delay(275);
+        await tapControl('trade-get-${receive.name}');
+        for (var lot = 1; lot < times; lot++) {
+          await tapControl(tile);
+        }
+        await tapControl('trade-submit');
+      case DiscardResources(:final goods):
+        for (final MapEntry(:key, :value) in goods.entries) {
+          for (var count = 0; count < value; count++) {
+            await tapControl('resource-tile-${key.name}');
+          }
+        }
+        await tapControl('discard-confirm');
+      case RespondTactical(:final choice, :final cardIndex, :final good):
+        await tapControl(switch (choice) {
+          TacticalChoice.pass => 'tactical-pass',
+          TacticalChoice.intercept => 'tactical-intercept',
+          TacticalChoice.counter => 'tactical-counter-$cardIndex',
+          TacticalChoice.aid => 'tactical-aid-${good!.name}',
+        });
+      default:
+        return false;
+    }
+    return true;
+  }
+
+  Future<void> playThrough({bool openingOnly = false}) async {
+    const policy = HeuristicAi();
+    const seed = int.fromEnvironment('AUDIT_SEED', defaultValue: 85);
+    final initial = MatchEngine.newGame(
+      ['Ada', 'Ben', 'Cora', 'Dee'],
+      seed,
+      cardDeckVersion: 4,
+    );
+    final moves = <MatchEvent>[];
+    var next = initial;
+    final moveLimit = openingOnly ? 24 : 3000;
+    while (next.phase != MatchPhase.finished && moves.length < moveLimit) {
+      final choice = policy.choose(next);
+      if (choice == null) {
+        throw StateError('Seed $seed did not finish at move ${moves.length}');
+      }
+      final move = AiActionAdapter.settleTradeResponse(next, choice);
+      moves.add(move);
+      next = MatchEngine.apply(next, move);
+    }
+
+    if (!openingOnly && next.phase != MatchPhase.finished) {
+      throw StateError('Seed $seed did not finish within $moveLimit moves');
+    }
+
+    setState(() => live = true);
+    await delay(1600);
+    final dynamic controller = liveKey.currentState;
+    controller.setState(() {
+      controller.match = initial;
+      controller.page = app.Page.board;
+      controller.handoff = true;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+
+    final counts = <String, int>{};
+    var taps = 0;
+    final hoverRounds = <int>{};
+    final batchSize = openingOnly ? 2 : 12;
+    for (var first = 0; first < moves.length; first += batchSize) {
+      final batch = moves.skip(first).take(batchSize);
+      await measureSequence('playthrough ${first + 1}', () async {
+        for (final move in batch) {
+          if (controller.handoff == true) {
+            playMarker('PLAY_HANDOFF');
+            tap(controlCenter('match-ready'));
+            await delay(650);
+          }
+          final before = controller.match as MatchState;
+          if (before.phase == MatchPhase.actions &&
+              before.round % 8 == 0 &&
+              hoverRounds.add(before.round)) {
+            await hoverBoard();
+          }
+          final type = move.runtimeType.toString();
+          counts.update(type, (count) => count + 1, ifAbsent: () => 1);
+          playMarker('PLAY_ACTION', {
+            'action': type,
+            'ordinal': before.events.length + 1,
+            'round': before.round,
+          });
+          if (await playControls(before, move)) {
+            taps++;
+          } else {
+            controller.dispatch(move);
+          }
+          await delay(20);
+          final after = controller.match as MatchState;
+          if (after.events.length != before.events.length + 1 ||
+              jsonEncode(after.events.last.toJson()) !=
+                  jsonEncode(move.toJson())) {
+            throw StateError(
+              'Move ${before.events.length + 1} failed: ${move.toJson()}',
+            );
+          }
+          final duration = switch (move) {
+            RollDice() => 1650,
+            ResolveInvasion() => 2900,
+            PlaceVillage() ||
+            PlaceRoad() ||
+            UpgradeSite() ||
+            MoveBandit() ||
+            PlayStrategyCard() => 780,
+            _ => 350,
+          };
+          await delay(after.phase == MatchPhase.finished ? 6000 : duration);
+          playMarker('PLAY_ACTION_END');
+        }
+      });
+    }
+    final finished = controller.match as MatchState;
+    if (MatchEngine.snapshot(finished) != MatchEngine.snapshot(next)) {
+      throw StateError('Live play-through did not match its planned replay');
+    }
+    debugPrint(
+      'PLAYTHROUGH ${jsonEncode({'seed': seed, 'moves': moves.length, 'round': finished.round, 'winner': MatchEngine.winner(finished), 'pointerMoves': taps, 'coverage': counts})}',
+    );
+  }
+
+  Future<void> profileActionStarts() async {
+    const policy = HeuristicAi();
+    const layoutDetail = bool.fromEnvironment('AUDIT_LAYOUT_DETAIL');
+    var position = MatchEngine.newGame(
+      ['Ada', 'Ben', 'Cora', 'Dee'],
+      85,
+      cardDeckVersion: 4,
+    );
+    (MatchState, RollDice)? roll;
+    (MatchState, BankExchange)? trade;
+    while (position.phase != MatchPhase.finished &&
+        position.events.length < 3000 &&
+        (roll == null || trade == null)) {
+      final choice = policy.choose(position);
+      if (choice == null) break;
+      final move = AiActionAdapter.settleTradeResponse(position, choice);
+      final after = MatchEngine.apply(position, move);
+      if (position.round >= 8 && position.offers.isEmpty) {
+        if (move is RollDice &&
+            after.phase == MatchPhase.actions &&
+            after.current.stores.entries.any(
+              (entry) =>
+                  entry.value > (position.current.stores[entry.key] ?? 0),
+            )) {
+          roll ??= (position, move);
+        }
+        if (move is BankExchange && move.times == 1) {
+          trade ??= (position, move);
+        }
+      }
+      position = after;
+    }
+    if (roll == null || trade == null) {
+      throw StateError('Missing action start fixtures');
+    }
+    setState(() => live = true);
+    await delay(1600);
+    final dynamic controller = liveKey.currentState;
+
+    Future<void> showPosition(MatchState before) async {
+      controller.setState(() => controller.page = app.Page.home);
+      await WidgetsBinding.instance.endOfFrame;
+      controller.setState(() {
+        controller.match = before;
+        controller.page = app.Page.board;
+        controller.handoff = false;
+      });
+      await delay(450);
+    }
+
+    final (rollPosition, rollMove) = roll;
+    final (tradePosition, tradeMove) = trade;
+    const trials = int.fromEnvironment('AUDIT_START_TRIALS', defaultValue: 8);
+    for (var trial = 0; trial < trials; trial++) {
+      await showPosition(rollPosition);
+      await measureSequence('dice start', () async {
+        playMarker('PLAY_ACTION', {'action': 'RollDice', 'ordinal': trial + 1});
+        await playControls(rollPosition, rollMove);
+        if ((controller.match as MatchState).rollCount !=
+            rollPosition.rollCount + 1) {
+          throw StateError('Roll button did not commit');
+        }
+        await delay(layoutDetail ? 100 : 1800);
+        playMarker('PLAY_ACTION_END');
+      });
+      await showPosition(tradePosition);
+      await measureSequence('trade start', () async {
+        playMarker('PLAY_ACTION', {
+          'action': 'OpenTrade',
+          'ordinal': trial + 1,
+        });
+        await tapControl('resource-tile-${tradeMove.give.name}');
+        controlBox('trade-submit');
+        await delay(layoutDetail ? 100 : 400);
+        playMarker('PLAY_ACTION_END');
+      });
+      if (trial == trials - 1) await captureActionFrame('trade');
+      await measureSequence('trade submit', () async {
+        playMarker('PLAY_ACTION', {
+          'action': 'BankExchange',
+          'ordinal': trial + 1,
+        });
+        await tapControl('trade-get-${tradeMove.receive.name}');
+        await tapControl('trade-submit');
+        if ((controller.match as MatchState).events.length !=
+            tradePosition.events.length + 1) {
+          throw StateError('Bank exchange did not commit');
+        }
+        await delay(layoutDetail ? 100 : 500);
+        playMarker('PLAY_ACTION_END');
+      });
+    }
+    await showPosition(rollPosition);
+    await playControls(rollPosition, rollMove);
+    await delay(650);
+    await captureActionFrame('dice');
+  }
+
+  Future<void> captureActionFrame(String name) async {
+    const captureDir = String.fromEnvironment('AUDIT_CAPTURE_DIR');
+    if (captureDir.isEmpty) return;
+    final boundary =
+        captureKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final image = await boundary.toImage();
+    try {
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      await File('$captureDir/$name.png').writeAsBytes(
+        png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes),
+      );
+    } finally {
+      image.dispose();
+    }
+  }
+
+  void reportDisplay() {
+    final view = View.of(context);
+    debugPrint(
+      'PLAY_DISPLAY ${jsonEncode({'width': view.physicalSize.width / view.devicePixelRatio, 'height': view.physicalSize.height / view.devicePixelRatio, 'devicePixelRatio': view.devicePixelRatio, 'refreshRate': view.display.refreshRate})}',
+    );
+  }
+
   Future<void> runScenario() async {
+    reportDisplay();
+    const target = String.fromEnvironment('AUDIT_TARGET');
+    if (target == 'starts') {
+      await profileActionStarts();
+      debugPrint('AUDIT_COMPLETE');
+      return;
+    }
+    if (target == 'playthrough' || target == 'opening') {
+      await playThrough(openingOnly: target == 'opening');
+      debugPrint('AUDIT_COMPLETE');
+      return;
+    }
     await delay(1000);
     if (const String.fromEnvironment('AUDIT_TARGET') == 'webrtc') {
       await profileWebRtc();

@@ -157,6 +157,7 @@ void main() {
   });
 
   for (final size in [
+    const Size(1440, 900),
     const Size(800, 600),
     const Size(390, 844),
     const Size(844, 390),
@@ -197,6 +198,23 @@ void main() {
       await tester.pumpAndSettle();
       final button = find.byKey(const ValueKey('auto-discard'));
       expect(button, findsOneWidget);
+      final tray = find.byKey(const ValueKey('resource-tile-wheat'));
+      await tester.tap(tray);
+      await tester.pump();
+      expect(find.text('1 / 4 selected'), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('resource-preview-wheat')))
+            .data,
+        '3',
+      );
+      await tester.tap(tray);
+      await tester.pump();
+      expect(find.text('2 / 4 selected'), findsOneWidget);
+      expect(state.players[0].stores[Resource.wheat], 4);
+      await tester.tap(find.byKey(const ValueKey('discard-remove-wheat')));
+      await tester.pump();
+      expect(find.text('1 / 4 selected'), findsOneWidget);
       if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
         await tester.runAsync(
           () => capture(
@@ -236,33 +254,26 @@ void main() {
     );
     await tester.pumpAndSettle();
     final confirm = find.byKey(const ValueKey('discard-confirm'));
-    expect(
-      tester
-          .widget<ActionChip>(
-            find.byKey(const ValueKey('transfer-DISCARD-add-coin')),
-          )
-          .onPressed,
-      isNull,
-    );
+    await tester.tap(find.byKey(const ValueKey('resource-tile-coin')));
+    await tester.pump();
+    expect(find.text('0 / 4 selected'), findsOneWidget);
     expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     for (var i = 0; i < 4; i++) {
-      await tester.tap(
-        find.byKey(const ValueKey('transfer-DISCARD-add-wheat')),
-      );
+      await tester.tap(find.byKey(const ValueKey('resource-tile-wheat')));
       await tester.pump();
     }
     expect(find.text('4 / 4 selected'), findsOneWidget);
     expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
-    for (final good in Resource.values) {
-      expect(
-        tester
-            .widget<ActionChip>(
-              find.byKey(ValueKey('transfer-DISCARD-add-${good.name}')),
-            )
-            .onPressed,
-        isNull,
-      );
-    }
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wheat')));
+    await tester.pump();
+    expect(find.text('4 / 4 selected'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('discard-return-wheat')));
+    await tester.pump();
+    expect(find.text('3 / 4 selected'), findsOneWidget);
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wheat')));
+    await tester.pump();
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect((events.single as DiscardResources).goods, {Resource.wheat: 4});
@@ -316,10 +327,9 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('restore-discard')));
     await tester.pumpAndSettle();
     for (var i = 0; i < 4; i++) {
-      await tester.tap(
-        find.byKey(const ValueKey('transfer-DISCARD-add-wheat')),
-      );
+      await tester.tap(find.byKey(const ValueKey('resource-tile-wheat')));
       await tester.pump();
+      expect(find.text('${i + 1} / 4 selected'), findsOneWidget);
     }
     await tester.tap(find.byKey(const ValueKey('discard-confirm')));
     await tester.pumpAndSettle();

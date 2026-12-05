@@ -59,120 +59,105 @@ class _DiceRollState extends State<DiceRoll>
   }
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: Material(
-      type: MaterialType.transparency,
+  Widget build(BuildContext context) {
+    final colors = [
+      gameColor(context, const Color(0xffefd6a3)),
+      gameColor(context, const Color(0xff70d8bf)),
+    ];
+    final labelStyle = Theme.of(context).textTheme.headlineSmall?.copyWith(
+      color: gameColor(context, Colors.white),
+      shadows: Theme.of(context).brightness == Brightness.dark
+          ? const [Shadow(blurRadius: 4, color: Colors.black)]
+          : null,
+    );
+    final labelDecoration = BoxDecoration(
+      color: gameColor(
+        context,
+        const Color(0x9914242b),
+        light: const Color(0xfffffaf2),
+      ),
+      borderRadius: BorderRadius.circular(12),
+    );
+    Widget label(String text) => Semantics(
+      liveRegion: true,
       child: Container(
-        padding: const EdgeInsets.all(24),
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            final t = _controller.value;
-            final landed = t >= .65;
-            return Column(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: labelDecoration,
+        child: Text(text, style: labelStyle),
+      ),
+    );
+
+    Widget dice(double t, Widget message) {
+      final landed = t >= .65;
+      final remaining = landed ? 0.0 : 1 - t / .65;
+      final travel = math.pow(remaining, 3).toDouble();
+      final height = landed
+          ? 0.0
+          : 120 * travel -
+                48 * remaining * math.sin(t / .65 * math.pi * 3).abs();
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ExcludeSemantics(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                ExcludeSemantics(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (var i = 0; i < 2; i++)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          child: Transform.translate(
-                            offset: Offset(
-                              switch (true) {
-                                _ when landed => 0,
-                                _ =>
-                                  (i == 0 ? -180 : 160) *
-                                      math.pow(1 - t / .65, 3).toDouble(),
-                              },
-                              landed
-                                  ? 0
-                                  : 120 * math.pow(1 - t / .65, 3).toDouble() -
-                                        48 *
-                                            (1 - t / .65) *
-                                            math
-                                                .sin(t / .65 * math.pi * 3)
-                                                .abs(),
-                            ),
-                            child: Transform.rotate(
-                              angle: switch (true) {
-                                _ when landed => 0,
-                                _ =>
-                                  (1 - t / .65) * math.pi * (i == 0 ? 4 : -4),
-                              },
-                              child: RepaintBoundary(
-                                child: CustomPaint(
-                                  size: const Size(64, 64),
-                                  painter: _DiePainter(
-                                    switch (true) {
-                                      _ when landed =>
-                                        (i == 0 ? widget.first : widget.second),
-                                      _ => 1 + ((t * 30).floor() + i * 3) % 6,
-                                    },
-                                    i == 0
-                                        ? gameColor(
-                                            context,
-                                            const Color(0xffefd6a3),
-                                          )
-                                        : gameColor(
-                                            context,
-                                            const Color(0xff70d8bf),
-                                          ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                for (var i = 0; i < 2; i++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Transform.translate(
+                      offset: Offset((i == 0 ? -180 : 160) * travel, height),
+                      child: Transform.rotate(
+                        angle: remaining * math.pi * (i == 0 ? 4 : -4),
+                        child: RepaintBoundary(
+                          child: CustomPaint(
+                            size: const Size(64, 64),
+                            painter: _DiePainter(switch (true) {
+                              _ when !landed =>
+                                1 + ((t * 30).floor() + i * 3) % 6,
+                              _ => i == 0 ? widget.first : widget.second,
+                            }, colors[i]),
                           ),
                         ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Semantics(
-                  liveRegion: true,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: gameColor(
-                        context,
-                        const Color(0x9914242b),
-                        light: const Color(0xfffffaf2),
                       ),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      switch (true) {
-                        _ when landed =>
-                          widget.first == 0
-                              ? 'Awaiting the realm’s roll'
-                              : '${widget.first} + ${widget.second} = ${widget.first + widget.second}',
-                        _ => 'Rolling…',
-                      },
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            color: gameColor(context, Colors.white),
-                            shadows:
-                                Theme.of(context).brightness == Brightness.dark
-                                ? const [
-                                    Shadow(blurRadius: 4, color: Colors.black),
-                                  ]
-                                : null,
-                          ),
                     ),
                   ),
-                ),
               ],
-            );
-          },
+            ),
+          ),
+          const SizedBox(height: 24),
+          message,
+        ],
+      );
+    }
+
+    // The text is unchanged during flight, and the entire overlay is still
+    // once the dice have landed. Keep those subtrees out of the tick rebuild.
+    final rolling = label('Rolling…');
+    late final settled = dice(
+      1,
+      label(
+        widget.first == 0
+            ? 'Awaiting the realm’s roll'
+            : '${widget.first} + ${widget.second} = ${widget.first + widget.second}',
+      ),
+    );
+    return Center(
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              final t = _controller.value;
+              return t >= .65 ? settled : dice(t, rolling);
+            },
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _DiePainter extends CustomPainter {

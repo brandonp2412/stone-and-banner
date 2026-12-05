@@ -174,7 +174,7 @@ extension _MatchBoardInteraction on _MatchViewState {
   }
 
   Future<void> _offerRoadExtension() async {
-    final available = MatchEngine.legalEdges(s).isNotEmpty;
+    final available = _boardTargets.roads.isNotEmpty;
     final choose = await showDialog<bool>(
       context: context,
       builder: (context) => CompactAlertDialog(
@@ -364,13 +364,18 @@ extension _MatchBoardInteraction on _MatchViewState {
     }
   }
 
-  String? _boardHover(Offset point, Size size) {
+  String? _boardHover(
+    Offset point,
+    BoardGeometry g, {
+    required List<int> targets,
+    required Set<int> Function() inspectVertices,
+    required List<int> Function() inspectRoads,
+  }) {
     if (widget.observing ||
         s.tactical != null ||
         (s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat))) {
       return null;
     }
-    final g = BoardGeometry(size);
     if (_choosingCardTarget) {
       if (_mapCardUsesRoads && _roadNear(point, g, _mapCardEdges) != null) {
         return 'Play ${_mapCard!.name} · build this road';
@@ -394,7 +399,7 @@ extension _MatchBoardInteraction on _MatchViewState {
     }
     if (move == _Move.road) {
       return switch (true) {
-        _ when _roadNear(point, g, availableTargets) == null => null,
+        _ when _roadNear(point, g, targets) == null => null,
         _ =>
           s.phase == MatchPhase.setupRoad
               ? 'Place starting road · free'
@@ -402,7 +407,7 @@ extension _MatchBoardInteraction on _MatchViewState {
       };
     }
     if (move == _Move.bandit) {
-      for (final id in availableTargets) {
+      for (final id in targets) {
         if ((point - g.tile(s.board.tiles[id].position)).distance < g.radius) {
           return 'Move Bandit here · click to choose a neighbour';
         }
@@ -414,7 +419,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         30,
         g.radius * (move == _Move.village || move == _Move.upgrade ? .5 : .45),
       );
-      for (final id in availableTargets) {
+      for (final id in targets) {
         if ((point - g.vertex(s.topology.vertices[id])).distance <= radius) {
           return '$_instruction · click to select';
         }
@@ -451,16 +456,11 @@ extension _MatchBoardInteraction on _MatchViewState {
     }
     final village = _ownedVillageAt(point, g);
     if (village != null) {
-      return MatchEngine.legalUpgrades(s).contains(village)
+      return _boardTargets.upgrades.contains(village)
           ? 'Upgrade village · ${_upgradeCostLabel()}'
           : 'Village · not enough resources to upgrade';
     }
-    for (final id in {
-      ...MatchEngine.legalVertices(s),
-      ...MatchEngine.legalUpgrades(s),
-      for (var v = 0; v < s.topology.vertices.length; v++)
-        if (MatchEngine.legalRecruit(s, v)) v,
-    }) {
+    for (final id in inspectVertices()) {
       if ((point - g.vertex(s.topology.vertices[id])).distance <=
           math.min(18, g.radius * .3)) {
         return switch (true) {
@@ -473,11 +473,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         };
       }
     }
-    final road = _roadNear(point, g, [
-      ...MatchEngine.legalEdges(s),
-      for (final entry in s.roads.entries)
-        if (entry.value == s.active) entry.key,
-    ]);
+    final road = _roadNear(point, g, inspectRoads());
     if (road == null) return null;
     return s.roads[road] == s.active
         ? 'Extend your road · click to see options'
@@ -499,8 +495,8 @@ extension _MatchBoardInteraction on _MatchViewState {
     final g = BoardGeometry(size);
     if (move == _Move.village || move == _Move.upgrade) {
       final legal = move == _Move.village
-          ? MatchEngine.legalVertices(s)
-          : MatchEngine.legalUpgrades(s);
+          ? _boardTargets.villages
+          : _boardTargets.upgrades;
       int? best;
       var distance = double.infinity;
       for (final id in legal) {
@@ -514,7 +510,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         send(move == _Move.village ? PlaceVillage(best) : UpgradeSite(best));
       }
     } else if (move == _Move.road) {
-      final best = _roadNear(tap, g, MatchEngine.legalEdges(s));
+      final best = _roadNear(tap, g, _boardTargets.roads);
       if (best != null) {
         send(PlaceRoad(best));
       }
@@ -612,31 +608,67 @@ extension _MatchBoardInteraction on _MatchViewState {
       if (victims.isEmpty) {
         send(MoveBandit(best));
       } else {
-        final chosen = await showDialog<int>(
+        final chosen = await showModalBottomSheet<int>(
           context: context,
-          barrierDismissible: true,
-          builder: (context) => CompactAlertDialog(
-            title: const Text('Bandit · choose who to rob'),
-            content: const Text(
-              'Choose a neighbour. The good is drawn from their hand using the saved seed.',
-            ),
-            actions: [
-              TextButton(
-                key: ValueKey('board-dialog-cancel'),
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              for (final n in victims)
-                FilledButton(
-                  key: ValueKey('bandit-victim-$n'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: seatColors[n],
-                    foregroundColor: const Color(0xff172025),
+          useSafeArea: true,
+          isScrollControlled: true,
+          constraints: const BoxConstraints(maxWidth: 680),
+          backgroundColor: gameColor(context, const Color(0xff182a31)),
+          sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+              ? AnimationStyle.noAnimation
+              : const AnimationStyle(duration: Duration(milliseconds: 250)),
+          builder: (context) => SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Column(
+                key: const ValueKey('bandit-victim-sheet'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Semantics(
+                        identifier: 'board-dialog-cancel',
+                        child: IconButton(
+                          key: const ValueKey('board-dialog-cancel'),
+                          tooltip: 'Cancel',
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          onPressed: () => Navigator.pop(context),
+                        ),
+                      ),
+                      Expanded(
+                        child: Text(
+                          'Bandit · choose who to rob',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    ],
                   ),
-                  onPressed: () => Navigator.pop(context, n),
-                  child: Text(s.players[n].id),
-                ),
-            ],
+                  const Text('Choose a neighbour to steal a random resource.'),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final n in victims)
+                        Semantics(
+                          identifier: 'bandit-victim-$n',
+                          child: FilledButton(
+                            key: ValueKey('bandit-victim-$n'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: seatColors[n],
+                              foregroundColor: const Color(0xff172025),
+                            ),
+                            onPressed: () => Navigator.pop(context, n),
+                            child: Text(s.players[n].id),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
         );
         if (chosen != null && mounted) {
@@ -648,7 +680,7 @@ extension _MatchBoardInteraction on _MatchViewState {
         // A direct tap on the middle of a road is unambiguous even when
         // the expanded hit areas of adjacent buildings overlap it.
         final roadTargets = <int>{
-          ...MatchEngine.legalEdges(s),
+          ..._boardTargets.roads,
           for (final road in s.roads.entries)
             if (road.value == s.active) road.key,
         };
@@ -733,14 +765,13 @@ extension _MatchBoardInteraction on _MatchViewState {
           return;
         }
         final village = _ownedVillageAt(tap, g);
-        if (village != null &&
-            !MatchEngine.legalUpgrades(s).contains(village)) {
+        if (village != null && !_boardTargets.upgrades.contains(village)) {
           return;
         }
         for (final vertex in {
           ?village,
-          ...MatchEngine.legalVertices(s),
-          ...MatchEngine.legalUpgrades(s),
+          ..._boardTargets.villages,
+          ..._boardTargets.upgrades,
           for (var v = 0; v < s.topology.vertices.length; v++)
             if (MatchEngine.legalRecruit(s, v)) v,
         }) {
@@ -827,7 +858,7 @@ extension _MatchBoardInteraction on _MatchViewState {
           return;
         }
         final near = _roadNear(tap, g, [
-          ...MatchEngine.legalEdges(s),
+          ..._boardTargets.roads,
           for (final road in s.roads.entries)
             if (road.value == s.active) road.key,
         ]);
@@ -928,17 +959,14 @@ extension _MatchBoardInteraction on _MatchViewState {
   }
 
   List<int> get availableTargets => switch (move) {
-    _Move.village => MatchEngine.legalVertices(s),
-    _Move.road => MatchEngine.legalEdges(s),
-    _Move.upgrade => MatchEngine.legalUpgrades(s),
+    _Move.village => _boardTargets.villages,
+    _Move.road => _boardTargets.roads,
+    _Move.upgrade => _boardTargets.upgrades,
     _Move.fortify => [
       for (final v in s.sites.keys)
         if (MatchEngine.legalFort(s, v)) v,
     ],
-    _Move.recruit => [
-      for (var v = 0; v < s.topology.vertices.length; v++)
-        if (MatchEngine.legalRecruit(s, v)) v,
-    ],
+    _Move.recruit => _boardTargets.recruits,
     _Move.activate => [
       for (final v in s.guards.keys)
         if (MatchEngine.legalActivate(s, v)) v,

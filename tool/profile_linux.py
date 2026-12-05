@@ -17,7 +17,14 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--target", default="")
     parser.add_argument("--port", type=int, default=19431)
+    parser.add_argument("--seed", type=int, default=85)
+    parser.add_argument("--start-trials", type=int, default=8,
+                        help="Number of repetitions with --target starts")
+    parser.add_argument("--layout-detail", action="store_true",
+                        help="Record render object layouts for focused diagnostics")
     args = parser.parse_args()
+    if args.start_trials < 1:
+        parser.error("--start-trials must be positive")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     for name in ("config", "data", "acks"):
@@ -30,6 +37,9 @@ def main():
            "tool/profile_all_animations.dart",
            f"--vm-service-port={args.port}",
            f"--dart-define=AUDIT_TARGET={args.target}",
+           f"--dart-define=AUDIT_SEED={args.seed}",
+           f"--dart-define=AUDIT_START_TRIALS={args.start_trials}",
+           f"--dart-define=AUDIT_LAYOUT_DETAIL={str(args.layout_detail).lower()}",
            f"--dart-define=AUDIT_CAPTURE_DIR={out / 'acks'}"]
     root = Path(__file__).resolve().parents[1]
 
@@ -48,6 +58,7 @@ def main():
                                 start_new_session=True)
         url = None
         seen = set()
+        early_traces = {}
         try:
             deadline = time.monotonic() + 1200
             while time.monotonic() < deadline:
@@ -65,7 +76,18 @@ def main():
                         isolates[0]["id"] if isolates else None,
                     )
                 for line in content.splitlines():
-                    if not url or not line.startswith("AUDIT {"):
+                    if not url:
+                        continue
+                    if line.startswith("AUDIT_TRACE {"):
+                        window = json.loads(line[len("AUDIT_TRACE "):])
+                        start = window["startUs"]
+                        if start not in seen and start not in early_traces:
+                            early_traces[start] = rpc(
+                                url, "getVMTimeline", timeOriginMicros=start,
+                                timeExtentMicros=window["endUs"] - start,
+                            )
+                        continue
+                    if not line.startswith("AUDIT {"):
                         continue
                     trial = json.loads(line[6:])
                     if trial["frames"] == 0:
@@ -75,8 +97,13 @@ def main():
                         continue
                     end = trial["endUs"]
                     stem = out / f"{len(seen) + 1:03d}"
-                    trace = rpc(url, "getVMTimeline", timeOriginMicros=start,
-                                timeExtentMicros=end - start)
+                    frame_data = out / "acks" / f"{start}.frames.json"
+                    if frame_data.is_file():
+                        frame_data.rename(stem.with_suffix(".frames.json"))
+                    trace = early_traces.pop(start, None)
+                    if trace is None:
+                        trace = rpc(url, "getVMTimeline", timeOriginMicros=start,
+                                    timeExtentMicros=end - start)
                     stem.with_suffix(".timeline.json").write_text(json.dumps(trace))
                     markers = [e for e in trace["traceEvents"]
                                if e.get("name") == "AUDIT_START"
@@ -101,6 +128,8 @@ def main():
                     print(json.dumps(trial), flush=True)
                     seen.add(start)
                     (out / "acks" / f"{start}.ack").touch()
+                if "Unhandled Exception:" in content:
+                    raise RuntimeError(f"Profile app failed. See {out / 'run.log'}")
                 if "AUDIT_COMPLETE" in content:
                     return
                 if proc.poll() is not None:

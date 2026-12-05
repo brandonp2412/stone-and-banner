@@ -230,6 +230,12 @@ void main() {
           .data!;
       final before = tester.getRect(wood);
       await tester.tap(wood);
+      await tester.pump();
+      final panel = find.byKey(const ValueKey('inline-trade-panel'));
+      final initialTop = tester.getTopLeft(panel).dy;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.getTopLeft(panel).dy, lessThan(initialTop));
+      expect(tester.getRect(wood), before);
       await tester.pumpAndSettle();
       expect(find.byType(Dialog), findsNothing);
       expect(tester.getRect(wood), before);

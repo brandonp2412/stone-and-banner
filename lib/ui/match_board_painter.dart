@@ -212,6 +212,10 @@ class _TerrainLayer extends StatefulWidget {
 }
 
 class _TerrainLayerState extends State<_TerrainLayer> {
+  // Hot-seat handoffs remount the map. Retain the last static surface across
+  // those remounts, with separate image handles for the cache and each layer.
+  static (_TerrainSurface, ui.Image)? _recent;
+
   ui.Image? _image;
   bool _rasterizing = false;
 
@@ -233,6 +237,11 @@ class _TerrainLayerState extends State<_TerrainLayer> {
   Future<void> _rasterize() async {
     if (_rasterizing) return;
     final surface = widget.surface;
+    if (_recent case (final cachedSurface, final image)
+        when cachedSurface == surface) {
+      setState(() => _image = image.clone());
+      return;
+    }
     final size = surface.size;
     if (surface.artRevision == 0 || size.isEmpty || !size.isFinite) return;
     _rasterizing = true;
@@ -246,6 +255,8 @@ class _TerrainLayerState extends State<_TerrainLayer> {
     try {
       final image = await picture.toImage(width, height);
       if (mounted && widget.surface == surface) {
+        _recent?.$2.dispose();
+        _recent = (surface, image.clone());
         setState(() => _image = image);
       } else {
         image.dispose();
@@ -392,6 +403,9 @@ class _ProductionAtlas {
   final Map<int, Offset> origins;
   static const columns = 5;
 
+  _ProductionAtlas clone() =>
+      _ProductionAtlas(image.clone(), cell, ratio, origins);
+
   Rect _source(int index) => Rect.fromLTWH(
     (index % columns * cell).toDouble(),
     (index ~/ columns * cell).toDouble(),
@@ -450,6 +464,8 @@ class _ProductionLayer extends StatefulWidget {
 }
 
 class _ProductionLayerState extends State<_ProductionLayer> {
+  static ((Board, Size, double), _ProductionAtlas)? _recent;
+
   _ProductionAtlas? _atlas;
   bool _rasterizing = false;
   (Board, Size, double) get _surface =>
@@ -476,6 +492,11 @@ class _ProductionLayerState extends State<_ProductionLayer> {
   Future<void> _rasterize() async {
     if (_rasterizing) return;
     final surface = _surface;
+    if (_recent case (final cachedSurface, final atlas)
+        when cachedSurface == surface) {
+      setState(() => _atlas = atlas.clone());
+      return;
+    }
     final (board, size, ratio) = surface;
     final geometry = BoardGeometry(size);
     final radius = geometry.radius;
@@ -524,7 +545,10 @@ class _ProductionLayerState extends State<_ProductionLayer> {
         cell * ((shadow + columns) ~/ columns),
       );
       if (mounted && _surface == surface) {
-        setState(() => _atlas = _ProductionAtlas(image, cell, ratio, origins));
+        final atlas = _ProductionAtlas(image, cell, ratio, origins);
+        _recent?.$2.image.dispose();
+        _recent = (surface, atlas.clone());
+        setState(() => _atlas = atlas);
       } else {
         image.dispose();
       }
@@ -718,19 +742,15 @@ void _paintProductionShadow(Canvas canvas, Offset c, double tokenRadius) {
 
 class _Painter extends CustomPainter {
   _Painter(
-    this.state,
+    this.targets,
     this.mode,
     this.selectedGuard, {
-    required this.devicePixelRatio,
-    required this.boardOrigin,
     required this.roadReveal,
     required this.roadBreak,
     required this.brokenRoads,
     required this.roadBreakVertex,
     required this.roadCelebration,
     required this.highlightedRoads,
-    required this.banditBlock,
-    this.humiliatedBanditTile,
     this.showTargets = true,
     this.hoveredRoad,
     this.cardRoadTargets = const {},
@@ -743,15 +763,11 @@ class _Painter extends CustomPainter {
            roadReveal,
            roadCelebration,
            roadBreak,
-           banditBlock,
-           resourceIconStyle,
-           resourceIconsRevision,
            _tabletopRevision,
          ]),
        );
-  final MatchState state;
-  final double devicePixelRatio;
-  final Offset Function() boardOrigin;
+  final _BoardLegalTargets targets;
+  MatchState get state => targets.state;
   final bool showTargets;
   final int? hoveredRoad;
   final Set<int> cardRoadTargets, cardVertexTargets, cardTileTargets;
@@ -765,143 +781,44 @@ class _Painter extends CustomPainter {
   final int? roadBreakVertex;
   final Animation<double> roadCelebration;
   final List<int> highlightedRoads;
-  final Animation<double> banditBlock;
-  final int? humiliatedBanditTile;
 
   late final Set<int> _legalVertices = switch (true) {
     _ when !showTargets => const <int>{},
-    _ => <int>{
-      ...switch (mode) {
-        _Move.inspect => {
-          ...MatchEngine.legalVertices(state),
-          ...MatchEngine.legalUpgrades(state),
-          for (var v = 0; v < state.topology.vertices.length; v++)
-            if (MatchEngine.legalRecruit(state, v)) v,
-        },
-        _Move.village => MatchEngine.legalVertices(state).toSet(),
-        _Move.upgrade => MatchEngine.legalUpgrades(state).toSet(),
-        _Move.fortify => {
-          for (final v in state.sites.keys)
-            if (MatchEngine.legalFort(state, v)) v,
-        },
-        _Move.recruit => {
-          for (var v = 0; v < state.topology.vertices.length; v++)
-            if (MatchEngine.legalRecruit(state, v)) v,
-        },
-        _Move.activate => {
-          for (final v in state.guards.keys)
-            if (MatchEngine.legalActivate(state, v)) v,
-        },
-        _Move.promote => {
-          for (final v in state.guards.keys)
-            if (MatchEngine.legalPromote(state, v)) v,
-        },
-        _Move.guardMove =>
-          selectedGuard == null
-              ? {
-                  for (final v in state.guards.keys)
-                    if (state.guards[v]!.owner == state.active &&
-                        state.guards[v]!.active &&
-                        state.guards[v]!.actedTurn != state.turnSerial &&
-                        MatchEngine.legalGuardDestinations(state, v).isNotEmpty)
-                      v,
-                }
-              : MatchEngine.legalGuardDestinations(
-                  state,
-                  selectedGuard!,
-                ).toSet(),
-        _ => <int>{},
+    _ => switch (mode) {
+      _Move.inspect => targets.junctions,
+      _Move.village => targets.villages.toSet(),
+      _Move.upgrade => targets.upgrades.toSet(),
+      _Move.fortify => {
+        for (final v in state.sites.keys)
+          if (MatchEngine.legalFort(state, v)) v,
       },
+      _Move.recruit => targets.recruits.toSet(),
+      _Move.activate => {
+        for (final v in state.guards.keys)
+          if (MatchEngine.legalActivate(state, v)) v,
+      },
+      _Move.promote => {
+        for (final v in state.guards.keys)
+          if (MatchEngine.legalPromote(state, v)) v,
+      },
+      _Move.guardMove =>
+        selectedGuard == null
+            ? {
+                for (final v in state.guards.keys)
+                  if (state.guards[v]!.owner == state.active &&
+                      state.guards[v]!.active &&
+                      state.guards[v]!.actedTurn != state.turnSerial &&
+                      MatchEngine.legalGuardDestinations(state, v).isNotEmpty)
+                    v,
+              }
+            : MatchEngine.legalGuardDestinations(state, selectedGuard!).toSet(),
+      _ => <int>{},
     },
   };
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = BoardGeometry(size);
-    // Paint the Bandit above every hex, including its humiliation stamp.
-    {
-      final i = state.banditTile;
-      final c = g.tile(state.board.tiles[i].position);
-      final radius = g.radius;
-      if (i == state.banditTile) {
-        // Keep the production number unobscured; shame the bandit whenever
-        // the blocked number rolls or a guard stops a theft.
-        final bandit = state.board.tiles[i].productionNumber == null
-            ? c
-            : c + Offset(radius * .51, -radius * .29);
-        final progress = banditBlock.value;
-        final humiliation = humiliatedBanditTile == i && progress < 1
-            ? math.sin(progress * math.pi).abs()
-            : 0.0;
-        canvas.save();
-        canvas.translate(
-          bandit.dx +
-              math.sin(progress * math.pi * 12) * radius * .12 * humiliation,
-          bandit.dy + radius * .08 * humiliation,
-        );
-        canvas.rotate(math.sin(progress * math.pi * 7) * .24 * humiliation);
-        canvas.scale(1 + .23 * humiliation, 1 - .32 * humiliation);
-        final sprite = _tabletopArt['bandit'];
-        if (sprite != null) {
-          _paintTabletop(
-            canvas,
-            sprite,
-            _spriteBounds(sprite, Offset.zero, radius * .42),
-          );
-        } else {
-          canvas.drawCircle(
-            Offset.zero,
-            radius * .22,
-            Paint()..color = const Color(0xff262d37),
-          );
-          _paintBoardLabel(
-            canvas,
-            'B',
-            Offset.zero,
-            radius * .22,
-            Colors.white,
-          );
-        }
-        canvas.restore();
-        if (humiliation > .03) {
-          canvas.drawCircle(
-            bandit,
-            radius * (.25 + humiliation * .18),
-            Paint()
-              ..color = const Color(0xffff6565).withValues(alpha: humiliation)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 3.5,
-          );
-          final stamp = Rect.fromCenter(
-            center:
-                bandit +
-                Offset(-radius * .20, -radius * (.34 + .08 * humiliation)),
-            width: radius * 1.22,
-            height: radius * .37,
-          );
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(stamp, const Radius.circular(6)),
-            Paint()
-              ..color = const Color(0xff9a292c)
-                  .withValues(alpha: .95 * humiliation),
-          );
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(stamp, const Radius.circular(6)),
-            Paint()
-              ..color = const Color(0xffffefbf).withValues(alpha: humiliation)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.5,
-          );
-          _paintBoardLabel(
-            canvas,
-            'NOPE!',
-            stamp.center,
-            radius * .27,
-            Colors.white.withValues(alpha: humiliation),
-          );
-        }
-      }
-    }
     // Only preview the edge under the pointer; previews are not built roads.
     final legalRoads = showTargets && hoveredRoad != null
         ? <int>{hoveredRoad!}
@@ -1137,69 +1054,6 @@ class _Painter extends CustomPainter {
           ..strokeWidth = 5,
       );
     }
-    // A dock is a local feature of its own coastal edge. Keep the badge
-    // immediately offshore rather than moving it into a remote side gutter.
-    for (final dock in state.topology.docks) {
-      final a = g.vertex(state.topology.vertices[dock.edge.a]);
-      final b = g.vertex(state.topology.vertices[dock.edge.b]);
-      final tile = g.tile(state.board.tiles[dock.edge.tiles.single].position);
-      final label = TextPainter(
-        text: TextSpan(
-          text: dock.resource == null ? '3:1' : '2:1',
-          style: const TextStyle(
-            fontFamily: 'NotoSans',
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: Color(0xffffe5b2),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      final layout = coastalDockBadge(
-        size: size,
-        a: a,
-        b: b,
-        tileCenter: tile,
-        hasResource: dock.resource != null,
-      );
-      final badge = layout.badge;
-      final gold = Paint()
-        ..color = const Color(0xffc0ac85).withValues(alpha: .7)
-        ..strokeWidth = 1.0
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(layout.shore, layout.connection, gold);
-      // Mark the actual trading edge, without covering the ownership road.
-      canvas.drawCircle(
-        layout.shore,
-        3,
-        Paint()..color = const Color(0xff182a31),
-      );
-      canvas.drawCircle(layout.shore, 1.8, gold);
-      final frame = RRect.fromRectAndRadius(badge, const Radius.circular(5));
-      canvas.drawRRect(frame, Paint()..color = const Color(0xff182a31));
-      canvas.drawRRect(
-        frame,
-        Paint()
-          ..color = const Color(0xffc7ac78).withValues(alpha: .4)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = .6,
-      );
-      if (dock.resource case final resource?) {
-        paintResourceIcon(
-          canvas,
-          Offset(badge.left + 10, badge.center.dy),
-          14,
-          resource,
-        );
-      }
-      final textCenter =
-          badge.center + Offset(dock.resource == null ? 0 : 8, 0);
-      label.paint(
-        canvas,
-        textCenter - Offset(label.width / 2, label.height / 2),
-      );
-      label.dispose();
-    }
   }
 
   // Geometric marks are fixed decorations for each terrain.
@@ -1230,42 +1084,14 @@ class _Painter extends CustomPainter {
     }
   }
 
-  @override
-  SemanticsBuilderCallback get semanticsBuilder => (size) {
-    final g = BoardGeometry(size);
-    return [
-      for (final dock in state.topology.docks)
-        CustomPainterSemantics(
-          rect: coastalDockBadge(
-            size: size,
-            a: g.vertex(state.topology.vertices[dock.edge.a]),
-            b: g.vertex(state.topology.vertices[dock.edge.b]),
-            tileCenter: g.tile(
-              state.board.tiles[dock.edge.tiles.single].position,
-            ),
-            hasResource: dock.resource != null,
-          ).badge,
-          properties: SemanticsProperties(
-            label: '${dock.label} port',
-            textDirection: TextDirection.ltr,
-          ),
-        ),
-    ];
-  };
-
-  @override
-  bool shouldRebuildSemantics(_Painter old) =>
-      !identical(old.state.topology, state.topology);
-
   bool _sameTargets(Set<int> a, Set<int> b) =>
       a.length == b.length && a.containsAll(b);
 
-  // A passive board has no legal-target overlays. Hand/bank/offer changes
-  // must not invalidate the board's pieces and static port labels.
-  bool _samePassiveBoard(MatchState before, MatchState after) =>
+  // Inventory and offer changes only affect this layer when they change
+  // which junctions are highlighted.
+  bool _samePieces(MatchState before, MatchState after) =>
       identical(before.board, after.board) &&
       identical(before.topology, after.topology) &&
-      before.banditTile == after.banditTile &&
       mapEquals(before.roads, after.roads) &&
       mapEquals(before.sites, after.sites) &&
       mapEquals(before.guards, after.guards) &&
@@ -1275,10 +1101,11 @@ class _Painter extends CustomPainter {
   @override
   bool shouldRepaint(_Painter old) =>
       (!identical(old.state, state) &&
-          (showTargets ||
-              old.showTargets ||
-              !_samePassiveBoard(old.state, state))) ||
-      old.devicePixelRatio != devicePixelRatio ||
+          (!_samePieces(old.state, state) ||
+              (showTargets &&
+                  !_sameTargets(old._legalVertices, _legalVertices)) ||
+              (state.phase == MatchPhase.setupVillage) !=
+                  (old.state.phase == MatchPhase.setupVillage))) ||
       old.mode != mode ||
       old.showTargets != showTargets ||
       old.hoveredRoad != hoveredRoad ||
@@ -1293,7 +1120,205 @@ class _Painter extends CustomPainter {
       old.roadBreakVertex != roadBreakVertex ||
       !identical(old.brokenRoads, brokenRoads) ||
       old.roadCelebration != roadCelebration ||
-      !identical(old.highlightedRoads, highlightedRoads) ||
-      old.banditBlock != banditBlock ||
-      old.humiliatedBanditTile != humiliatedBanditTile;
+      !identical(old.highlightedRoads, highlightedRoads);
+}
+
+// A blocked roll shakes the bandit without redrawing the roads and pieces.
+class _BanditPainter extends CustomPainter {
+  _BanditPainter(this.board, this.tile, this.motion, this.humiliatedTile)
+    : super(repaint: Listenable.merge([motion, _tabletopRevision]));
+
+  final Board board;
+  final int tile;
+  final Animation<double> motion;
+  final int? humiliatedTile;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final geometry = BoardGeometry(size);
+    final center = geometry.tile(board.tiles[tile].position);
+    final radius = geometry.radius;
+    // Keep the production number unobscured; shame the bandit whenever
+    // the blocked number rolls or a guard stops a theft.
+    final bandit = board.tiles[tile].productionNumber == null
+        ? center
+        : center + Offset(radius * .51, -radius * .29);
+    final progress = motion.value;
+    final humiliation = humiliatedTile == tile && progress < 1
+        ? math.sin(progress * math.pi).abs()
+        : 0.0;
+    canvas.save();
+    canvas.translate(
+      bandit.dx +
+          math.sin(progress * math.pi * 12) * radius * .12 * humiliation,
+      bandit.dy + radius * .08 * humiliation,
+    );
+    canvas.rotate(math.sin(progress * math.pi * 7) * .24 * humiliation);
+    canvas.scale(1 + .23 * humiliation, 1 - .32 * humiliation);
+    final sprite = _tabletopArt['bandit'];
+    if (sprite != null) {
+      _paintTabletop(
+        canvas,
+        sprite,
+        _spriteBounds(sprite, Offset.zero, radius * .42),
+      );
+    } else {
+      canvas.drawCircle(
+        Offset.zero,
+        radius * .22,
+        Paint()..color = const Color(0xff262d37),
+      );
+      _paintBoardLabel(canvas, 'B', Offset.zero, radius * .22, Colors.white);
+    }
+    canvas.restore();
+    if (humiliation > .03) {
+      canvas.drawCircle(
+        bandit,
+        radius * (.25 + humiliation * .18),
+        Paint()
+          ..color = const Color(0xffff6565).withValues(alpha: humiliation)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.5,
+      );
+      final stamp = Rect.fromCenter(
+        center:
+            bandit + Offset(-radius * .20, -radius * (.34 + .08 * humiliation)),
+        width: radius * 1.22,
+        height: radius * .37,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(stamp, const Radius.circular(6)),
+        Paint()
+          ..color = const Color(0xff9a292c)
+              .withValues(alpha: .95 * humiliation),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(stamp, const Radius.circular(6)),
+        Paint()
+          ..color = const Color(0xffffefbf).withValues(alpha: humiliation)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+      _paintBoardLabel(
+        canvas,
+        'NOPE!',
+        stamp.center,
+        radius * .27,
+        Colors.white.withValues(alpha: humiliation),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BanditPainter old) =>
+      !identical(old.board, board) ||
+      old.tile != tile ||
+      old.motion != motion ||
+      old.humiliatedTile != humiliatedTile;
+}
+
+// Docks depend only on board geometry and icon art. Keep them out of the
+// display list rebuilt by road previews and board-piece animations.
+class _DockPainter extends CustomPainter {
+  _DockPainter(this.board, this.topology)
+    : super(
+        repaint: Listenable.merge([resourceIconStyle, resourceIconsRevision]),
+      );
+
+  final Board board;
+  final BoardTopology topology;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = BoardGeometry(size);
+    TextPainter layoutRatio(String ratio) => TextPainter(
+      text: TextSpan(
+        text: ratio,
+        style: const TextStyle(
+          fontFamily: 'NotoSans',
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Color(0xffffe5b2),
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final generalRatio = layoutRatio('3:1');
+    final specificRatio = layoutRatio('2:1');
+    final gold = Paint()
+      ..color = const Color(0xffc0ac85).withValues(alpha: .7)
+      ..strokeWidth = 1.0
+      ..strokeCap = StrokeCap.round;
+    final badgeFill = Paint()..color = const Color(0xff182a31);
+    final badgeOutline = Paint()
+      ..color = const Color(0xffc7ac78).withValues(alpha: .4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .6;
+    // Keep each dock immediately offshore from its own trading edge.
+    for (final dock in topology.docks) {
+      final a = g.vertex(topology.vertices[dock.edge.a]);
+      final b = g.vertex(topology.vertices[dock.edge.b]);
+      final tile = g.tile(board.tiles[dock.edge.tiles.single].position);
+      final label = dock.resource == null ? generalRatio : specificRatio;
+      final layout = coastalDockBadge(
+        size: size,
+        a: a,
+        b: b,
+        tileCenter: tile,
+        hasResource: dock.resource != null,
+      );
+      final badge = layout.badge;
+      canvas.drawLine(layout.shore, layout.connection, gold);
+      // Mark the actual trading edge, without covering the ownership road.
+      canvas.drawCircle(layout.shore, 3, badgeFill);
+      canvas.drawCircle(layout.shore, 1.8, gold);
+      final frame = RRect.fromRectAndRadius(badge, const Radius.circular(5));
+      canvas.drawRRect(frame, badgeFill);
+      canvas.drawRRect(frame, badgeOutline);
+      if (dock.resource case final resource?) {
+        paintResourceIcon(
+          canvas,
+          Offset(badge.left + 10, badge.center.dy),
+          14,
+          resource,
+        );
+      }
+      final textCenter =
+          badge.center + Offset(dock.resource == null ? 0 : 8, 0);
+      label.paint(
+        canvas,
+        textCenter - Offset(label.width / 2, label.height / 2),
+      );
+    }
+    generalRatio.dispose();
+    specificRatio.dispose();
+  }
+
+  @override
+  SemanticsBuilderCallback get semanticsBuilder => (size) {
+    final g = BoardGeometry(size);
+    return [
+      for (final dock in topology.docks)
+        CustomPainterSemantics(
+          rect: coastalDockBadge(
+            size: size,
+            a: g.vertex(topology.vertices[dock.edge.a]),
+            b: g.vertex(topology.vertices[dock.edge.b]),
+            tileCenter: g.tile(board.tiles[dock.edge.tiles.single].position),
+            hasResource: dock.resource != null,
+          ).badge,
+          properties: SemanticsProperties(
+            label: '${dock.label} port',
+            textDirection: TextDirection.ltr,
+          ),
+        ),
+    ];
+  };
+
+  @override
+  bool shouldRebuildSemantics(_DockPainter old) =>
+      !identical(old.board, board) || !identical(old.topology, topology);
+
+  @override
+  bool shouldRepaint(_DockPainter old) => shouldRebuildSemantics(old);
 }
