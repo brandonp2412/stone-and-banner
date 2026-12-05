@@ -65,9 +65,61 @@ jobs:
           google-chrome --version
           chromedriver --version
           dart run tool/capture_readme_screenshots.dart --web build/web --url http://127.0.0.1/stone-and-banner/ --chromium "$(command -v google-chrome)" --profile ${{ matrix.profile }} --jobs 2 --gallery build/screenshot-gallery
+      - name: Upload README screenshots
+        if: matrix.profile == 'phoneScreenshots'
+        uses: actions/upload-artifact@v4
+        with:
+          name: readme-screenshots
+          path: build/screenshot-gallery/dark/phoneScreenshots/*.png
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: screenshot-diagnostics-${{ matrix.profile }}
           path: build/screenshot-diagnostics/
           if-no-files-found: ignore
+
+  publish-readme-screenshots:
+    name: Publish README screenshots
+    needs: [checks, screenshot-gallery]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-readme-screenshots
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: readme-screenshots
+      - uses: actions/download-artifact@v4
+        with:
+          name: readme-screenshots
+          path: ${{ runner.temp }}/readme-screenshots
+      - name: Publish the latest successful main build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CAPTURES: ${{ runner.temp }}/readme-screenshots
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$latest" != "$GITHUB_SHA" ]; then
+            echo "A newer main revision exists; skipping stale screenshots."
+            exit 0
+          fi
+          for image in 01-board 02-trade 03-realm 05-build 06-cards 07-multiplayer 08-results; do
+            test -s "$CAPTURES/$image.png"
+            cp "$CAPTURES/$image.png" "$image.png"
+          done
+          test -s "$CAPTURES/11-bot-setup.png"
+          cp "$CAPTURES/11-bot-setup.png" 04-bot-setup.png
+          git add -- 01-board.png 02-trade.png 03-realm.png 04-bot-setup.png 05-build.png 06-cards.png 07-multiplayer.png 08-results.png
+          if git diff --cached --quiet; then
+            echo "README screenshots are unchanged."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Refresh README screenshots from $GITHUB_SHA"
+          git push origin HEAD:refs/heads/readme-screenshots
