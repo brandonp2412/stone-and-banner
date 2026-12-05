@@ -652,7 +652,9 @@ abstract final class AiActionAdapter {
     for (final offer in s.offers) {
       if (offer.canRespond(s.active)) {
         actions.add(RespondTrade(s.active, false, offerId: offer.id));
-        if (!offer.wantsAny && canPayTrade(s.current.stores, offer.wants)) {
+        if (!offer.wantsAny &&
+            !s.pendingDiscards.containsKey(offer.proposer) &&
+            canPayTrade(s.current.stores, offer.wants)) {
           actions.add(RespondTrade(s.active, true, offerId: offer.id));
         }
         if (canPropose) {

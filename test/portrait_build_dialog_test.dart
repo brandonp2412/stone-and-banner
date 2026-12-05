@@ -132,6 +132,12 @@ void main() {
         expect(rect.top, greaterThanOrEqualTo(0));
         expect(rect.bottom, lessThanOrEqualTo(size.height));
         expect(tester.takeException(), isNull);
+        if (frame == 0) {
+          expect(
+            find.ancestor(of: panel, matching: find.byType(Opacity)),
+            findsNothing,
+          );
+        }
         if (frame == 7 && size.width == 393) {
           await expectLater(
             find.byType(MaterialApp),

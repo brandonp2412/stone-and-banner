@@ -263,7 +263,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   int _botOfferSeconds = 30;
   int? _expiredBotOfferId;
   bool _discardMinimized = false;
-  int _discardSecondsLeft = 45;
+  final _discardClock = ValueNotifier(45);
   bool _discardTimeoutSent = false;
   final Map<Resource, int> _discardSelection = {};
 
@@ -446,7 +446,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _botOfferSeconds = 30;
       }
       if (incomingBotOffer != null && !widget.observing) {
-        if (_botOfferSeconds > 0) setState(() => _botOfferSeconds--);
+        if (_botOfferSeconds > 0) _botOfferSeconds--;
         if (_botOfferSeconds == 0 &&
             _expiredBotOfferId != incomingBotOffer.id) {
           _expiredBotOfferId = incomingBotOffer.id;
@@ -462,8 +462,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       if (s.pendingDiscards.containsKey(viewerSeat) &&
           s.canDiscard(viewerSeat) &&
           !widget.observing) {
-        if (_discardSecondsLeft > 0) setState(() => _discardSecondsLeft--);
-        if (_discardSecondsLeft == 0 && !_discardTimeoutSent) {
+        if (_discardClock.value > 0) _discardClock.value--;
+        if (_discardClock.value == 0 && !_discardTimeoutSent) {
           _discardTimeoutSent = true;
           send(
             DiscardResources(
@@ -684,7 +684,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                Text('${_discardSecondsLeft}s', style: TextStyle(color: muted)),
+                ValueListenableBuilder<int>(
+                  valueListenable: _discardClock,
+                  builder: (context, seconds, _) =>
+                      Text('${seconds}s', style: TextStyle(color: muted)),
+                ),
                 const SizedBox(width: 8),
                 Text(
                   '$total / $required selected',
@@ -873,6 +877,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     _boardHoverPosition.dispose();
     _diceRoll.dispose();
     _turnSeconds.dispose();
+    _discardClock.dispose();
     _turnClock?.cancel();
     _boardEntrance.dispose();
     _roadController.dispose();
@@ -934,7 +939,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         (oldSeat != viewerSeat ||
             oldWidget.state.seed != s.seed ||
             !oldWidget.state.pendingDiscards.containsKey(viewerSeat))) {
-      _discardSecondsLeft = 45;
+      _discardClock.value = 45;
       _discardSelection.clear();
       _discardMinimized = false;
       _discardTimeoutSent = false;
@@ -1737,7 +1742,11 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   key: const ValueKey('restore-discard'),
                   onPressed: () => setState(() => _discardMinimized = false),
                   icon: const Icon(Icons.inventory_2_outlined),
-                  label: Text('Discard · ${_discardSecondsLeft}s'),
+                  label: ValueListenableBuilder<int>(
+                    valueListenable: _discardClock,
+                    builder: (context, seconds, _) =>
+                        Text('Discard · ${seconds}s'),
+                  ),
                 ),
               ),
             if (showEmote && mobile && !emoteOnMap && !_resourceComposerOpen)

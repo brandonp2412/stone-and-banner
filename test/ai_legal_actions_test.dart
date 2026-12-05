@@ -76,6 +76,28 @@ void main() {
     },
   );
 
+  test('AI cannot accept an offer from a player still discarding', () {
+    final initial = newMatch(413).copyWith(phase: MatchPhase.actions);
+    final players = initial.players.toList();
+    players[0] = players[0].copyWith(stores: {Resource.wood: 3});
+    players[1] = players[1].copyWith(stores: {Resource.ore: 1});
+    final offered = MatchEngine.apply(
+      initial.copyWith(players: players),
+      const ProposeTrade(1, Resource.wood, 1, Resource.ore, 1),
+    );
+    final pending = offered.copyWith(
+      active: 1,
+      parallelDiscards: true,
+      pendingDiscards: {0: 1},
+    );
+    final replies = AiActionAdapter.observe(
+      pending,
+      1,
+    ).legalActions.whereType<RespondTrade>();
+    expect(replies.single.accept, isFalse);
+    expect(() => MatchEngine.apply(pending, replies.single), returnsNormally);
+  });
+
   test('setup and dice emit only accepted engine events', () {
     var state = newMatch(13);
     for (var i = 0; i < 13; i++) {

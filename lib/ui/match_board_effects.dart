@@ -182,133 +182,129 @@ extension _MatchBoardEffects on _MatchViewState {
           ),
         );
       }
-      return Opacity(
-        opacity: fade,
-        child: Container(
-          key: const ValueKey('city-fall-animation'),
-          color: gameColor(
-            context,
-            const Color(0xff3c0715),
-          ).withValues(alpha: .72),
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              child: LayoutBuilder(
-                builder: (context, bounds) => Transform.translate(
-                  offset: Offset(shake, math.sin(t * 22) * 5),
-                  child: Transform.scale(
-                    scale:
-                        (0.75 +
-                                .38 *
-                                    Curves.elasticOut.transform(
-                                      t.clamp(0.0, 1.0),
-                                    ))
-                            .clamp(0.0, 1.0),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: SizedBox(
-                        width: math.min(560, bounds.maxWidth),
-                        child: Container(
-                          key: const ValueKey('city-fall-panel'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 26,
-                            vertical: 28,
+      // Fade the tint directly and scale the card out without an opacity layer.
+      return Container(
+        key: const ValueKey('city-fall-animation'),
+        color: gameColor(
+          context,
+          const Color(0xff3c0715),
+        ).withValues(alpha: .72 * fade),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+            child: LayoutBuilder(
+              builder: (context, bounds) => Transform.translate(
+                offset: Offset(shake, math.sin(t * 22) * 5),
+                child: Transform.scale(
+                  scale:
+                      (0.75 +
+                              .38 *
+                                  Curves.elasticOut.transform(
+                                    t.clamp(0.0, 1.0),
+                                  ))
+                          .clamp(0.0, 1.0) *
+                      (t > .82 ? fade : 1),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(
+                      width: math.min(560, bounds.maxWidth),
+                      child: Container(
+                        key: const ValueKey('city-fall-panel'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 26,
+                          vertical: 28,
+                        ),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(24),
+                          color: gameColor(context, const Color(0xff1b101b)),
+                          border: Border.all(
+                            color: gameColor(context, const Color(0xffff6c43)),
+                            width: 3,
                           ),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(24),
-                            color: gameColor(context, const Color(0xff1b101b)),
-                            border: Border.all(
-                              color: gameColor(
-                                context,
-                                const Color(0xffff6c43),
-                              ),
-                              width: 3,
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xffff4b22)
+                                  .withValues(alpha: .5),
+                              blurRadius: 45,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xffff4b22)
-                                    .withValues(alpha: .5),
-                                blurRadius: 45,
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Wrap(
-                                alignment: WrapAlignment.center,
-                                children: [
-                                  for (final icon in [
-                                    Icons.bolt,
-                                    Icons.local_fire_department,
-                                    Icons.bolt,
-                                  ])
-                                    Icon(
-                                      icon,
-                                      color: gameColor(
-                                        context,
-                                        const Color(0xffff8861),
-                                      ),
-                                      size: 36,
+                          ],
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Wrap(
+                              alignment: WrapAlignment.center,
+                              children: [
+                                for (final icon in [
+                                  Icons.bolt,
+                                  Icons.local_fire_department,
+                                  Icons.bolt,
+                                ])
+                                  Icon(
+                                    icon,
+                                    color: gameColor(
+                                      context,
+                                      const Color(0xffff8861),
                                     ),
-                                ],
-                              ),
-                              Transform.rotate(
-                                angle: math.sin(t * 38) * (1 - t) * .23,
-                                child: Icon(
-                                  Icons.castle_rounded,
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xffff8861),
+                                    size: 36,
                                   ),
-                                  size: 84,
+                              ],
+                            ),
+                            Transform.rotate(
+                              angle: math.sin(t * 38) * (1 - t) * .23,
+                              child: Icon(
+                                Icons.castle_rounded,
+                                color: gameColor(
+                                  context,
+                                  const Color(0xffff8861),
                                 ),
+                                size: 84,
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                mine
-                                    ? 'YOUR CITY HAS FALLEN!'
-                                    : "${_fallenCityOwner!.toUpperCase()}'S CITY HAS FALLEN!",
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xffffd6a3),
-                                  ),
-                                  fontSize: 25,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 1.4,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              mine
+                                  ? 'YOUR CITY HAS FALLEN!'
+                                  : "${_fallenCityOwner!.toUpperCase()}'S CITY HAS FALLEN!",
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: gameColor(
+                                  context,
+                                  const Color(0xffffd6a3),
                                 ),
+                                fontSize: 25,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 1.4,
                               ),
-                              const SizedBox(height: 12),
-                              Text(
-                                mine
-                                    ? 'Your proud banners burn. The entire realm mocks your defeat.'
-                                    : 'The invaders grind another proud city into dust.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xffffb8aa),
-                                  ),
-                                  fontSize: 15,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              mine
+                                  ? 'Your proud banners burn. The entire realm mocks your defeat.'
+                                  : 'The invaders grind another proud city into dust.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: gameColor(
+                                  context,
+                                  const Color(0xffffb8aa),
                                 ),
+                                fontSize: 15,
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                '−$_fallenCityVp VICTORY ${_fallenCityVp == 1 ? 'POINT' : 'POINTS'}',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: gameColor(
-                                    context,
-                                    const Color(0xffff6555),
-                                  ),
-                                  fontSize: 21,
-                                  fontWeight: FontWeight.w900,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              '−$_fallenCityVp VICTORY ${_fallenCityVp == 1 ? 'POINT' : 'POINTS'}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: gameColor(
+                                  context,
+                                  const Color(0xffff6555),
                                 ),
+                                fontSize: 21,
+                                fontWeight: FontWeight.w900,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

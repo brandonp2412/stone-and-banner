@@ -1,6 +1,7 @@
 import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/match.dart';
@@ -14,6 +15,54 @@ import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('the hint entrance avoids full-screen opacity', (tester) async {
+    final target = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Stack(
+          children: [
+            Center(child: SizedBox(key: target, width: 60, height: 40)),
+            Positioned.fill(
+              child: FocusHint(
+                target: target,
+                onOpen: () {},
+                onDismiss: () {},
+                title: 'Build',
+                explanation: 'Build beside the road.',
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    expect(tester.hasRunningAnimations, isTrue);
+    final hint = find.byType(FocusHint);
+    final viewport = tester.getSize(hint);
+    final fading = tester
+        .renderObjectList(
+          find.descendant(
+            of: hint,
+            matching: find.byWidgetPredicate(
+              (widget) => widget is Opacity || widget is FadeTransition,
+            ),
+          ),
+        )
+        .where(
+          (box) => switch (box) {
+            RenderOpacity(:final opacity) => opacity > 0 && opacity < 1,
+            RenderAnimatedOpacity(:final opacity) =>
+              opacity.value > 0 && opacity.value < 1,
+            _ => false,
+          },
+        );
+    for (final box in fading) {
+      expect(box.paintBounds.width, lessThan(viewport.width));
+      expect(box.paintBounds.height, lessThan(viewport.height));
+    }
+  });
 
   Future<void> showMatch(
     WidgetTester tester,

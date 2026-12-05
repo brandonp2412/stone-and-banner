@@ -24,8 +24,31 @@ class FocusHint extends StatefulWidget {
   State<FocusHint> createState() => _FocusHintState();
 }
 
-class _FocusHintState extends State<FocusHint> {
+class _FocusHintState extends State<FocusHint>
+    with SingleTickerProviderStateMixin {
+  late final _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 350),
+  );
+  late final _opacity = _fade.drive(CurveTween(curve: Curves.easeOut));
+  late final _cardSlide = _opacity.drive(
+    Tween(begin: const Offset(0, .04), end: Offset.zero),
+  );
   Rect? _target;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_target != null && MediaQuery.disableAnimationsOf(context)) {
+      _fade.value = 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
 
   void _measure() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -38,81 +61,75 @@ class _FocusHintState extends State<FocusHint> {
       final rect =
           (target.localToGlobal(Offset.zero, ancestor: overlay) & target.size)
               .inflate(5);
-      if (rect != _target) setState(() => _target = rect);
+      if (rect == _target) return;
+      final firstMeasurement = _target == null;
+      setState(() => _target = rect);
+      if (MediaQuery.disableAnimationsOf(context)) {
+        _fade.value = 1;
+      } else if (firstMeasurement) {
+        _fade.forward();
+      }
     });
   }
 
   @override
   Widget build(BuildContext context) {
     _measure();
+    final target = _target;
+    if (target == null) return const AbsorbPointer(child: SizedBox.expand());
     return LayoutBuilder(
       builder: (context, bounds) {
         final padding = MediaQuery.paddingOf(context);
-        final target = _target;
         final landscape =
-            bounds.maxHeight < 500 ||
-            (target != null && target.height > bounds.maxHeight / 2);
+            bounds.maxHeight < 500 || target.height > bounds.maxHeight / 2;
         final width = math.min(landscape ? 288.0 : 340.0, bounds.maxWidth - 32);
-        final above = target != null && target.center.dy > bounds.maxHeight / 2;
-        return TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: target == null ? 0 : 1),
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-          builder: (context, opacity, child) =>
-              Opacity(opacity: opacity, child: child),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: () {},
-                  child: CustomPaint(painter: _FocusPainter(target)),
+        final above = target.center.dy > bounds.maxHeight / 2;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onTap: () {},
+                child: CustomPaint(
+                  // A group fade here would rasterize the entire screen into
+                  // an offscreen buffer while gameplay is animating underneath.
+                  painter: _FocusPainter(target, _opacity),
                 ),
               ),
-              if (target != null)
-                Positioned.fromRect(
-                  rect: target,
-                  child: Semantics(
-                    label: widget.actionLabel,
-                    button: true,
-                    child: GestureDetector(
-                      onTap: widget.onOpen,
-                      behavior: HitTestBehavior.opaque,
-                      child: const SizedBox.expand(),
-                    ),
-                  ),
+            ),
+            Positioned.fromRect(
+              rect: target,
+              child: Semantics(
+                label: widget.actionLabel,
+                button: true,
+                child: GestureDetector(
+                  onTap: widget.onOpen,
+                  behavior: HitTestBehavior.opaque,
+                  child: const SizedBox.expand(),
                 ),
-              Positioned(
-                left: switch (true) {
-                  _ when target == null => 16,
-                  _ =>
-                    (landscape
-                            ? target.right + 16
-                            : target.center.dx - width / 2)
-                        .clamp(16.0, bounds.maxWidth - width - 16),
-                },
-                width: width,
-                top: switch (true) {
-                  _ when landscape => padding.top + 16,
-                  _ =>
-                    above
-                        ? null
-                        : math.max(
-                            padding.top + 16,
-                            (target?.bottom ?? 70) + 16,
-                          ),
-                },
-                bottom: switch (true) {
-                  _ when landscape => null,
-                  _ =>
-                    above
-                        ? math.max(
-                            padding.bottom + 16,
-                            bounds.maxHeight - target.top + 16,
-                          )
-                        : null,
-                },
+              ),
+            ),
+            Positioned(
+              left:
+                  (landscape ? target.right + 16 : target.center.dx - width / 2)
+                      .clamp(16.0, bounds.maxWidth - width - 16),
+              width: width,
+              top: switch (true) {
+                _ when landscape => padding.top + 16,
+                _ =>
+                  above ? null : math.max(padding.top + 16, target.bottom + 16),
+              },
+              bottom: switch (true) {
+                _ when landscape => null,
+                _ =>
+                  above
+                      ? math.max(
+                          padding.bottom + 16,
+                          bounds.maxHeight - target.top + 16,
+                        )
+                      : null,
+              },
+              child: SlideTransition(
+                position: _cardSlide,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: math.max(100, switch (true) {
@@ -122,7 +139,7 @@ class _FocusHintState extends State<FocusHint> {
                         above
                             ? target.top - padding.top - 32
                             : bounds.maxHeight -
-                                  (target?.bottom ?? 70) -
+                                  target.bottom -
                                   padding.bottom -
                                   32,
                     }),
@@ -194,8 +211,8 @@ class _FocusHintState extends State<FocusHint> {
                   ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         );
       },
     );
@@ -203,27 +220,32 @@ class _FocusHintState extends State<FocusHint> {
 }
 
 class _FocusPainter extends CustomPainter {
-  _FocusPainter(this.target);
-  final Rect? target;
+  _FocusPainter(this.target, this.opacity) : super(repaint: opacity);
+  final Rect target;
+  final Animation<double> opacity;
+
   @override
   void paint(Canvas canvas, Size size) {
+    final alpha = opacity.value;
+    if (alpha == 0) return;
     final backdrop = Path()..addRect(Offset.zero & size);
-    if (target == null) return;
-    final focus = RRect.fromRectAndRadius(target!, const Radius.circular(10));
+    final focus = RRect.fromRectAndRadius(target, const Radius.circular(10));
+    const backdropColor = Color(0xb8101e25);
     final hole = Path()..addRRect(focus);
     canvas.drawPath(
       Path.combine(PathOperation.difference, backdrop, hole),
-      Paint()..color = const Color(0xb8101e25),
+      Paint()..color = backdropColor.withValues(alpha: backdropColor.a * alpha),
     );
     canvas.drawRRect(
       focus,
       Paint()
-        ..color = const Color(0xffefd6a3)
+        ..color = const Color(0xffefd6a3).withValues(alpha: alpha)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2,
     );
   }
 
   @override
-  bool shouldRepaint(_FocusPainter oldDelegate) => oldDelegate.target != target;
+  bool shouldRepaint(_FocusPainter oldDelegate) =>
+      oldDelegate.target != target || oldDelegate.opacity != opacity;
 }

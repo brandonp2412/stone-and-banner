@@ -1,0 +1,3 @@
+- Prevents the AI from accepting trades while an opponent is still discarding
+- Reduces rendering overhead in focus hints and city-fall animations
+- Updates discard countdowns without rebuilding the match screen

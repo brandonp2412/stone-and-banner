@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/balance.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
@@ -237,6 +238,38 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  testWidgets('the discard countdown leaves the rolling board mounted', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var state = seven();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, refresh) => MatchView(
+            state: state,
+            onEvent: (event) => refresh(() {
+              state = MatchEngine.apply(state, event);
+            }),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 800));
+    await tester.tap(find.byKey(const ValueKey('turn-roll')));
+    await tester.pump();
+    expect(find.text('45s'), findsOneWidget);
+    final board = find.byKey(const ValueKey('board-interactive-paint'));
+    final original = tester.widget(board);
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(find.text('44s'), findsOneWidget);
+    expect(tester.widget(board), same(original));
+  });
 
   testWidgets('modal requires exact selection and submits chosen resources', (
     tester,
