@@ -34,6 +34,7 @@ import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
+import 'package:stone_and_banner/ui/text_cache.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,9 +46,14 @@ Future<void> main() async {
   SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
   await loadResourceIconPack(resourceIconStyle.value);
   await loadTabletopArt();
+  prewarmFallbackGlyphs();
   runApp(
     MaterialApp(
-      theme: ThemeData(brightness: Brightness.dark, fontFamily: 'NotoSans'),
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        fontFamily: 'NotoSans',
+        fontFamilyFallback: const [],
+      ),
       home: const _Scenario(),
     ),
   );

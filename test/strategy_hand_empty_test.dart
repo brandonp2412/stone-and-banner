@@ -17,11 +17,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            child: StrategyHand(
-              state: state,
-              onEvent: (_) {},
-              onOpenRealm: () => opened = true,
-            ),
+            child: StrategyHand(state: state, onOpenRealm: () => opened = true),
           ),
         ),
       ),

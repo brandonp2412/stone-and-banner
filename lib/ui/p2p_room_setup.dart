@@ -322,7 +322,7 @@ extension _P2pRoomSetup on _P2pRoomPageState {
             ),
           if (!kIsWeb) ...[
             const SizedBox(height: 8),
-            TextButton.icon(
+            OutlinedButton.icon(
               key: const ValueKey('p2p-lan-mode'),
               onPressed: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const LanRoomPage()),

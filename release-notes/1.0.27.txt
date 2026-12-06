@@ -1,0 +1,5 @@
+- Smoother play: fewer dropped frames from first-time text and emoji, board labels, build buttons and the card panel
+- Hot-seat handoffs reveal the next player's board without a pause
+- Larger home screen title and buttons on wide windows; "Offline" is now "Play offline"
+- Empty match history has a button back to the home screen
+- Clearer wording for tactical responses, plus tidier settings and player labels

@@ -133,14 +133,16 @@ class TacticalPanel extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          'Response allowance: ${state.reactionsUsed.contains(responder) ? 'spent' : 'available'}',
-          style: TextStyle(fontSize: 11),
+          state.reactionsUsed.contains(responder)
+              ? 'You have already responded this round.'
+              : 'You can respond once this round.',
+          style: const TextStyle(fontSize: 12),
         ),
         if (!online)
           TextButton(
             onPressed: () => onEvent(TimeoutTactical(w.id, responder)),
             child: const Text(
-              'Skip / timeout fallback',
+              'Skip for now',
               key: ValueKey('tactical-timeout'),
             ),
           ),

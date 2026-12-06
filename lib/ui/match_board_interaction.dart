@@ -55,72 +55,19 @@ extension _MatchBoardInteraction on _MatchViewState {
     if (matches.isEmpty) {
       return;
     }
-    PlayStrategyCard? selected;
-    if (matches.length == 1) {
-      final option = matches.single;
-      final card = _mapCard;
-      if (card != null && StrategyCards.isOffensive(card.power)) {
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => CompactAlertDialog(
-            title: Text(card.name),
-            content: Text(
-              'Target: ${s.players[option.target!].id}. ${card.description}',
-            ),
-            actions: [
-              Semantics(
-                identifier: 'offensive-card-cancel',
-                child: TextButton(
-                  key: const ValueKey('offensive-card-cancel'),
-                  onPressed: () => Navigator.pop(dialogContext, false),
-                  child: const Text('Cancel'),
-                ),
-              ),
-              Semantics(
-                identifier: 'offensive-card-confirm',
-                child: FilledButton(
-                  key: const ValueKey('offensive-card-confirm'),
-                  onPressed: () => Navigator.pop(dialogContext, true),
-                  child: const Text('Play card'),
-                ),
-              ),
-            ],
-          ),
-        );
-        if (confirmed == true) selected = option;
-      } else {
-        selected = option;
-      }
-    } else {
-      final choices = {
-        for (final option in matches)
-          if (option.receive != null) option.receive!: option,
-      };
-      selected = await showDialog<PlayStrategyCard>(
-        context: context,
-        builder: (dialogContext) => CompactAlertDialog(
-          title: Text('Play ${_mapCard?.name ?? 'card'}'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Choose which resource to take:'),
-              for (final entry in choices.entries)
-                ListTile(
-                  leading: ResourceIcon(entry.key, size: 24),
-                  title: Text(entry.key.displayName),
-                  onTap: () => Navigator.pop(dialogContext, entry.value),
-                ),
-            ],
-          ),
-        ),
-      );
+    final card = _mapCard;
+    // An offensive card is confirmed, and a rival's resource is chosen, in
+    // the card composer above the resource tray.
+    if (matches.length > 1 ||
+        (card != null && StrategyCards.isOffensive(card.power))) {
+      _openCardFromMap(matches);
+      return;
     }
-    if (mounted &&
-        selected != null &&
-        _choosingCardTarget &&
+    final selected = matches.single;
+    if (_choosingCardTarget &&
         s.active == viewerSeat &&
         _mapCardOptions.any(
-          (option) => mapEquals(option.toJson(), selected!.toJson()),
+          (option) => mapEquals(option.toJson(), selected.toJson()),
         )) {
       send(selected);
     }

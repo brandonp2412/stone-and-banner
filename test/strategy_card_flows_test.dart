@@ -3,9 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/cards.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/strategy_hand.dart';
-import 'package:stone_and_banner/ui/labels.dart';
 
+import 'action_helpers.dart';
 import 'strategy_cards_test.dart' as fixtures;
 
 void main() {
@@ -49,68 +50,100 @@ void main() {
             ),
             home: Scaffold(
               body: StatefulBuilder(
-                builder: (_, refresh) => SingleChildScrollView(
-                  child: StrategyHand(
-                    state: state,
-                    onEvent: (event) {
-                      accepted.add(event);
-                      refresh(() => state = MatchEngine.apply(state, event));
-                    },
-                  ),
+                builder: (_, refresh) => MatchView(
+                  state: state,
+                  visibleSeat: initial.active,
+                  onEvent: (event) {
+                    accepted.add(event);
+                    refresh(() => state = MatchEngine.apply(state, event));
+                  },
                 ),
               ),
             ),
           ),
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(ValueKey('hand-card-${card.id}-0')));
+        await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
         await tester.pumpAndSettle();
+        await scrollToAction(tester, 'strategy-hand');
+        final held = find.byKey(ValueKey('hand-card-${card.id}-0'));
+        await tester.ensureVisible(held);
+        await tester.pumpAndSettle();
+        await tester.tap(held);
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('inline-card-panel')), findsOneWidget);
         final option = MatchEngine.legalCardPlays(initial, 0).first;
-        final targetLabel = switch (card.power) {
-          CardPower.freeRoad => 'Build road on edge ${option.vertex! + 1}',
-          CardPower.freeFort => 'Fortify junction ${option.vertex! + 1}',
-          CardPower.activate =>
-            'Activate Guard at junction ${option.vertex! + 1}',
-          CardPower.promote =>
-            'Promote Guard at junction ${option.vertex! + 1}',
-          CardPower.exhaust =>
-            'Stand down rival Guard at junction ${option.vertex! + 1}',
-          CardPower.moveBandit =>
-            'Move Bandit to hex ${option.tile! + 1} '
-                '(${terrainLabel(initial.board.tiles[option.tile!].land)})',
-          _ => null,
-        };
-        if (targetLabel != null) expect(find.text(targetLabel), findsOneWidget);
-        final confirm = find.byKey(const ValueKey('card-play'));
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
-        expect(accepted, isEmpty);
-        final group = switch (card.power) {
-          CardPower.seizeGood => 'player-${option.target}',
-          CardPower.swap ||
-          CardPower.portSwap ||
-          CardPower.leverageSwap => 'give-${option.give!.name}',
-          _ => null,
-        };
-        if (group != null) {
-          final groupTile = find.byKey(ValueKey('card-group-$group'));
-          await tester.ensureVisible(groupTile);
-          await tester.tap(groupTile);
+        final play = find.byKey(const ValueKey('card-play'));
+
+        if (StrategyHand.usesMap(card.power)) {
+          await tester.tap(find.byKey(const ValueKey('card-choose-map')));
           await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('cancel-card-map-target')),
+            findsOneWidget,
+          );
+          expect(accepted, isEmpty);
+          final anchor = switch (card.power) {
+            CardPower.freeRoad ||
+            CardPower.sabotageRoad => 'board-edge-${option.vertex}',
+            CardPower.moveBandit ||
+            CardPower.massExhaust => 'board-tile-${option.tile}',
+            CardPower.seizeGood =>
+              'board-vertex-${initial.sites.keys.firstWhere((v) => initial.sites[v]!.owner == option.target)}',
+            _ => 'board-vertex-${option.vertex}',
+          };
+          await tester.tapAt(tester.getCenter(find.byKey(ValueKey(anchor))));
+          await tester.pumpAndSettle();
+          // Offensive cards and rival goods are settled above the tray.
+          if (accepted.isEmpty) {
+            expect(
+              find.byKey(const ValueKey('inline-card-panel')),
+              findsOneWidget,
+            );
+            if (option.receive != null &&
+                tester.widget<FilledButton>(play).onPressed == null) {
+              await tester.tap(
+                find.byKey(ValueKey('card-receive-${option.receive!.name}')),
+              );
+              await tester.pumpAndSettle();
+            }
+            await tester.tap(play);
+            await tester.pumpAndSettle();
+          }
+        } else {
+          final automatic = MatchEngine.legalCardPlays(initial, 0).length == 1;
+          expect(
+            tester.widget<FilledButton>(play).onPressed,
+            automatic ? isNotNull : isNull,
+          );
+          if (option.give != null) {
+            await tester.tap(
+              find.byKey(ValueKey('resource-tile-${option.give!.name}')),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(ValueKey('card-remove-give-${option.give!.name}')),
+              findsOneWidget,
+            );
+          }
+          if (option.receive != null) {
+            final receive = find.byKey(
+              ValueKey('card-receive-${option.receive!.name}'),
+            );
+            await tester.ensureVisible(receive);
+            await tester.pumpAndSettle();
+            await tester.tap(receive);
+            await tester.pumpAndSettle();
+          }
+          expect(accepted, isEmpty);
+          expect(tester.widget<FilledButton>(play).onPressed, isNotNull);
+          await tester.tap(play);
+          await tester.pumpAndSettle();
+          expect(accepted.single.toJson(), option.toJson());
         }
-        final target = find.byKey(
-          ValueKey(
-            'card-option-${option.vertex ?? '-'}-${option.tile ?? '-'}-'
-            '${option.target ?? '-'}-${option.give?.name ?? '-'}-${option.receive?.name ?? '-'}',
-          ),
-        );
-        await tester.ensureVisible(target);
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-        expect(tester.widget<FilledButton>(confirm).onPressed, isNotNull);
-        await tester.tap(confirm);
-        await tester.pumpAndSettle();
         expect(accepted.single, isA<PlayStrategyCard>());
         expect(state.current.cards, isEmpty);
+        expect(find.byKey(const ValueKey('inline-card-panel')), findsNothing);
         expect(find.byType(Dialog), findsNothing);
         fixtures.checkConservation(state);
         fixtures.checkCards(state);

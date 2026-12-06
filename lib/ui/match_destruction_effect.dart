@@ -159,21 +159,23 @@ class _DestructionPainter extends CustomPainter {
 
     final name = site?.structure.name.toUpperCase() ?? 'ROAD';
     final message = loss.annexed ? '$name CAPTURED' : '$name DESTROYED';
-    final text = TextPainter(
-      text: TextSpan(
-        text: message,
-        style: TextStyle(
-          color: const Color(0xffffe4ce)
-              .withValues(alpha: (fade * 2).clamp(0.0, 1.0)),
-          fontFamily: 'NotoSans',
-          fontSize: 13,
-          fontWeight: FontWeight.w900,
-          letterSpacing: .6,
-          shadows: const [Shadow(color: Colors.black, blurRadius: 5)],
-        ),
+    TextSpan span(Color ink) => TextSpan(
+      text: message,
+      style: TextStyle(
+        color: ink,
+        fontFamily: 'NotoSans',
+        fontSize: 13,
+        fontWeight: FontWeight.w900,
+        letterSpacing: .6,
+        shadows: const [Shadow(color: Colors.black, blurRadius: 5)],
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    );
+    // One layout serves every frame; the fading ink only repaints.
+    const ink = Color(0xffffe4ce);
+    final text = _bannerText.get(
+      message,
+      () => TextPainter(text: span(ink), textDirection: TextDirection.ltr),
+    )..text = span(ink.withValues(alpha: (fade * 2).clamp(0.0, 1.0)));
     final position =
         center -
         Offset(text.width / 2, radius * .65 + blast * 12 + text.height);
@@ -189,8 +191,9 @@ class _DestructionPainter extends CustomPainter {
       Paint()..color = const Color(0xff481710).withValues(alpha: fade * .9),
     );
     text.paint(canvas, clamped);
-    text.dispose();
   }
+
+  static final _bannerText = LaidOutTextCache(capacity: 16);
 
   @override
   bool shouldRepaint(covariant _DestructionPainter oldDelegate) =>

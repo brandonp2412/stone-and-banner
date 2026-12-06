@@ -199,7 +199,7 @@ extension _AppSetup on _StoneBannerAppState {
                 controller: names[i],
                 textCapitalization: TextCapitalization.words,
                 decoration: InputDecoration(
-                  labelText: 'Player ${i + 1}',
+                  labelText: 'Seat ${i + 1}',
                   isDense: isCompactLandscape(context),
                   contentPadding: isCompactLandscape(context)
                       ? const EdgeInsets.symmetric(horizontal: 12, vertical: 9)

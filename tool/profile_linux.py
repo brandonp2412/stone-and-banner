@@ -41,6 +41,10 @@ def main():
            f"--dart-define=AUDIT_START_TRIALS={args.start_trials}",
            f"--dart-define=AUDIT_LAYOUT_DETAIL={str(args.layout_detail).lower()}",
            f"--dart-define=AUDIT_CAPTURE_DIR={out / 'acks'}"]
+    if args.layout_detail:
+        # Per-render-object events otherwise overflow the timeline ring
+        # buffer and drop the first frame of each trial.
+        cmd.append("--endless-trace-buffer")
     root = Path(__file__).resolve().parents[1]
 
     def rpc(url, method, **params):

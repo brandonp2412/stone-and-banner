@@ -40,20 +40,33 @@ extension _MatchResourceTray on _MatchViewState {
         MediaQuery.sizeOf(context).width < 600;
     final draft = _tradeDraft;
     final discarding = _discardComposerOpen;
+    final card = _cardComposerOpen ? _cardDraft : null;
+    final cardPreview = card?.preview;
     late final tradeState = _tradeState;
     final stores = inventoryOwner.stores;
     final give = draft?.gives(tradeState);
     final take = draft?.wants(tradeState);
     int actual(Resource good) => stores[good] ?? 0;
-    int delta(Resource good) => discarding
-        ? -(_discardSelection[good] ?? 0)
-        : (take?[good] ?? 0) - (give?[good] ?? 0);
-    bool canRemove(Resource good) => discarding
-        ? (_discardSelection[good] ?? 0) > 0
-        : (give?[good] ?? 0) > 0;
+    int delta(Resource good) => switch (true) {
+      _ when discarding => -(_discardSelection[good] ?? 0),
+      _ when cardPreview != null => cardPreview[good] ?? 0,
+      _ => (take?[good] ?? 0) - (give?[good] ?? 0),
+    };
+    bool canRemove(Resource good) => switch (true) {
+      _ when discarding => (_discardSelection[good] ?? 0) > 0,
+      _ when card != null => card.give == good,
+      _ => (give?[good] ?? 0) > 0,
+    };
+    final removeId = switch (true) {
+      _ when discarding => 'discard-remove',
+      _ when card != null => 'card-remove-give',
+      _ => 'trade-remove-give',
+    };
     void remove(Resource good) {
       if (discarding) {
         _removeDiscard(good);
+      } else if (card != null) {
+        _cardGive(good);
       } else if (draft != null) {
         _updateView(() => draft.removeGive(good));
       }
@@ -116,6 +129,9 @@ extension _MatchResourceTray on _MatchViewState {
       if (discarding) {
         return _canSelectDiscard(r) ? () => _selectDiscard(r) : null;
       }
+      if (_cardDraft != null) {
+        return card != null && card.canGive(r) ? () => _cardGive(r) : null;
+      }
       if (draft != null) {
         if (draft.canGive(tradeState, r) ||
             (!draft.bank && (give?[r] ?? 0) > 0)) {
@@ -131,16 +147,22 @@ extension _MatchResourceTray on _MatchViewState {
     Widget tile(Resource r) {
       final onTap = tapFor(r);
       return Tooltip(
-        waitDuration: const Duration(milliseconds: 1200),
+        waitDuration: const Duration(milliseconds: 500),
         message: switch (true) {
           _ when discarding =>
             '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to discard; use minus to return.',
-          _ when draft == null => '${r.displayName}: ${actual(r)}',
+          _ when card != null && card.choosesGive =>
+            '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to give; use minus to change.',
+          _ when draft == null && delta(r) == 0 =>
+            '${r.displayName}: ${actual(r)}',
+          _ when draft == null =>
+            '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}',
           _ =>
             '${r.displayName}: ${actual(r)} → ${actual(r) + delta(r)}. Tap to give; use minus to remove.',
         },
         child: Semantics(
           identifier: 'resource-tile-${r.name}',
+          label: '${r.displayName}: ${actual(r)}',
           button: onTap != null,
           child: GestureDetector(
             onTap: onTap,
@@ -213,9 +235,7 @@ extension _MatchResourceTray on _MatchViewState {
                         left: 0,
                         child: Semantics(
                           button: true,
-                          identifier: discarding
-                              ? 'discard-remove-${r.name}'
-                              : 'trade-remove-give-${r.name}',
+                          identifier: '$removeId-${r.name}',
                           label: discarding
                               ? 'Return ${r.displayName}'
                               : 'Remove ${r.displayName} from offer',
@@ -225,11 +245,7 @@ extension _MatchResourceTray on _MatchViewState {
                                 : 'Remove ${r.displayName} from offer',
                             waitDuration: const Duration(milliseconds: 1200),
                             child: GestureDetector(
-                              key: ValueKey(
-                                discarding
-                                    ? 'discard-remove-${r.name}'
-                                    : 'trade-remove-give-${r.name}',
-                              ),
+                              key: ValueKey('$removeId-${r.name}'),
                               behavior: HitTestBehavior.opaque,
                               onTap: () => remove(r),
                               child: SizedBox(

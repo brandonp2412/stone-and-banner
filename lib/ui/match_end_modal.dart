@@ -313,8 +313,8 @@ class _MatchEndModalState extends State<MatchEndModal>
               key: const ValueKey('match-finale-dialog'),
               insetPadding: const EdgeInsets.symmetric(horizontal: 10),
               backgroundColor: Colors.transparent,
-              shadowColor: Colors.black87,
-              elevation: 20,
+              shadowColor: Colors.transparent,
+              elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(26),
               ),

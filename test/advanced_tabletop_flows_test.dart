@@ -15,7 +15,7 @@ void main() {
     for (final response in [
       'Counter: Boundary Dispute',
       'Pass',
-      'Skip / timeout fallback',
+      'Skip for now',
     ]) {
       testWidgets('Governance $response at scale $scale', (tester) async {
         tester.view.physicalSize = scale == 1

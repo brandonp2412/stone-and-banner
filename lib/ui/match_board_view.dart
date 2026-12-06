@@ -108,7 +108,14 @@ extension _MatchBoardView on _MatchViewState {
         key: const ValueKey('raid-defense-hud'),
         constraints: BoxConstraints(
           minWidth: mobileFullscreen ? 0 : 145,
-          maxWidth: mobileFullscreen ? 145 : _raidHudMaxWidth,
+          maxWidth: switch (true) {
+            _ when !mobileFullscreen => _raidHudMaxWidth,
+            _
+                when MediaQuery.sizeOf(context).height >
+                    MediaQuery.sizeOf(context).width =>
+              240,
+            _ => 145,
+          },
         ),
         child: Container(
           key: mobileFullscreen
@@ -154,23 +161,35 @@ extension _MatchBoardView on _MatchViewState {
                   ],
                 ),
                 const SizedBox(height: 3),
-                Text(
-                  'Raid $raidProgress / ${s.raidInterval} rounds',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.15,
-                    color: raidProgress > 0 ? accent : null,
-                    fontWeight: roundsRemaining <= 2 ? FontWeight.w700 : null,
-                  ),
-                ),
-                Text(
-                  'Defence $defence / $strength',
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.15,
-                    color: roundsRemaining <= 2 && defence < strength
-                        ? accent
-                        : null,
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Raid $raidProgress / ${s.raidInterval} rounds',
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.15,
+                          color: raidProgress > 0 ? accent : null,
+                          fontWeight: roundsRemaining <= 2
+                              ? FontWeight.w700
+                              : null,
+                        ),
+                      ),
+                      const Text(' · ', style: TextStyle(fontSize: 11)),
+                      Text(
+                        'Defence $defence / $strength',
+                        style: TextStyle(
+                          fontSize: 11,
+                          height: 1.15,
+                          color: roundsRemaining <= 2 && defence < strength
+                              ? accent
+                              : null,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

@@ -31,6 +31,7 @@ extension _MatchTrade on _MatchViewState {
     bool fromTray = false,
   }) async {
     if (_tradeComposerOpen ||
+        _cardDraft != null ||
         widget.archivedReplay ||
         (counter == null && !_canOpenTrade) ||
         (counter == null &&
@@ -139,7 +140,9 @@ extension _MatchTrade on _MatchViewState {
   /// the same offer remains in the Trade tab without a floating reminder.
   void _scheduleIncomingTrade() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // Revealing a suspended view updates it, which schedules this again.
       if (!mounted ||
+          widget.suspended ||
           _rollingDice != null ||
           _incomingTradeOpen ||
           _tradeComposerOpen ||

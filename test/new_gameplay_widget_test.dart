@@ -127,10 +127,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hand-card-surveyor-0')));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byType(Dialog),
+        of: find.byKey(const ValueKey('inline-card-panel')),
         matching: find.textContaining('Lay one connected road'),
       ),
       findsOneWidget,
@@ -213,7 +213,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hand-card-surveyor-0')));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('card-choose-map')));
     await tester.pump(const Duration(milliseconds: 250));
     final target = find.byKey(const ValueKey('cancel-card-map-target'));

@@ -156,7 +156,10 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
             dense: widget.compact,
             contentPadding: padding,
             title: const Text('App version'),
-            subtitle: Text(snapshot.data?.version ?? '—'),
+            subtitle: Text(
+              snapshot.data?.version ??
+                  (snapshot.hasError ? 'Unavailable' : 'Loading…'),
+            ),
             trailing: const Icon(Icons.open_in_new, size: 20),
             onTap: () => _openLink(_releasesUrl),
           ),

@@ -702,7 +702,7 @@ extension _MatchPlayerControls on _MatchViewState {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 15,
+                          fontSize: 17,
                           height: 1.2,
                           fontWeight: FontWeight.w700,
                           color: gameColor(context, const Color(0xffefd6a3)),
@@ -713,7 +713,7 @@ extension _MatchPlayerControls on _MatchViewState {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 13,
                           height: 1.2,
                           color: gameColor(context, const Color(0xffabbfc2)),
                         ),
@@ -794,7 +794,7 @@ extension _MatchPlayerControls on _MatchViewState {
             44.0,
           _ => _compact ? 48.0 : 54.0,
         };
-        const indicatorWeight = 2.0;
+        const indicatorWeight = 3.0;
         final height = math.max(
           baseHeight,
           20 +
@@ -881,7 +881,13 @@ extension _MatchPlayerControls on _MatchViewState {
                       context,
                       const Color(0xffe5c183),
                     ),
-                    textColor: const Color(0xff28271e),
+                    textColor:
+                        ThemeData.estimateBrightnessForColor(
+                              gameColor(context, const Color(0xffe5c183)),
+                            ) ==
+                            Brightness.dark
+                        ? Colors.white
+                        : const Color(0xff28271e),
                     offset: const Offset(8, -3),
                     label: Text(
                       '$_cardCount',

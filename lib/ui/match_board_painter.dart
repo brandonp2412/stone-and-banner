@@ -369,6 +369,9 @@ class _TerrainPainter extends CustomPainter {
       (banditTargeting && old.banditTile != banditTile);
 }
 
+// Board painters repaint on every animation frame; keep the label layouts.
+final _boardLabels = LaidOutTextCache(capacity: 256);
+
 void _paintBoardLabel(
   Canvas canvas,
   String value,
@@ -376,7 +379,7 @@ void _paintBoardLabel(
   double size,
   Color color,
 ) {
-  final p = TextPainter(
+  TextPainter layout() => TextPainter(
     text: TextSpan(
       text: value,
       style: TextStyle(
@@ -387,9 +390,16 @@ void _paintBoardLabel(
       ),
     ),
     textDirection: TextDirection.ltr,
-  )..layout();
+  );
+  // Fading labels are rare and brief; their changing ink is not cached.
+  if (color.a < 1) {
+    final p = layout()..layout();
+    p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
+    p.dispose();
+    return;
+  }
+  final p = _boardLabels.get((value, size, color), layout);
   p.paint(canvas, c - Offset(p.width / 2, p.height / 2));
-  p.dispose();
 }
 
 // Each stationary token is rasterized at its actual physical-pixel position.

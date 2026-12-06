@@ -39,6 +39,7 @@ import 'network/friends.dart';
 import 'ui/landing_hall.dart';
 
 import 'ui/replay_import_dialog.dart';
+import 'ui/text_cache.dart';
 
 part 'app_setup.dart';
 part 'app_settings.dart';
@@ -69,6 +70,8 @@ Future<void> main() async {
     }
   }
   runApp(StoneBannerApp(initialAndroidInvites: initialInvites));
+  // Web fetches fallback fonts over the network; only native apps prewarm.
+  if (!kIsWeb) prewarmFallbackGlyphs();
 }
 
 enum Page { home, board, rules, setup }
@@ -605,7 +608,30 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   Page page = Page.home;
   MatchState? match;
-  bool handoff = false;
+
+  /// Hot-seat privacy screen between human players.
+  bool get handoff => _handoff;
+  set handoff(bool value) {
+    if (value && !_handoff) {
+      // Each handoff gives the next player a fresh board, built offstage one
+      // frame after the handoff screen appears, so revealing it is cheap.
+      _handoffGeneration++;
+      _boardPrebuilt = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _handoff && !_boardPrebuilt) {
+          setState(() => _boardPrebuilt = true);
+        }
+      });
+    } else if (!value && _handoff) {
+      _revealedEvents = match?.events.length;
+    }
+    _handoff = value;
+  }
+
+  bool _handoff = false;
+  int _handoffGeneration = 0;
+  bool _boardPrebuilt = false;
+  int? _revealedEvents;
   int seats = 3;
   final names = [
     for (var i = 1; i <= 6; i++) TextEditingController(text: 'Player $i'),
@@ -992,20 +1018,48 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   // Theme construction generates tonal palettes. Reuse them as the match
   // controller rebuilds for moves and seat handoffs.
+  // NotoSans is bundled. Linux Material type otherwise names five system
+  // fallback families, and fontconfig resolves them for every new text style,
+  // dropping frames the first time each weight appears. Missing symbols still
+  // use the platform's default fallback.
+  static const _noFamilyFallback = <String>[];
   late final _lightTheme = ThemeData(
     useMaterial3: true,
     fontFamily: 'NotoSans',
+    fontFamilyFallback: _noFamilyFallback,
     colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xff806334)),
+    chipTheme: ChipThemeData(
+      selectedColor: const Color(0xfff2d3a0),
+      secondarySelectedColor: const Color(0xfff2d3a0),
+      side: const BorderSide(color: Color(0xff9a8466)),
+      secondaryLabelStyle: const TextStyle(
+        fontWeight: FontWeight.w700,
+        color: Color(0xff2a1d08),
+      ),
+    ),
   );
   late final _darkTheme = ThemeData(
     useMaterial3: true,
     fontFamily: 'NotoSans',
+    fontFamilyFallback: _noFamilyFallback,
     colorScheme: ColorScheme.fromSeed(
       seedColor: const Color(0xffe7bf7b),
       brightness: Brightness.dark,
       surface: const Color(0xff192529),
     ),
   );
+
+  /// Keeps the next player's board out of sight, input, focus, semantics and
+  /// animation behind the handoff screen. The same widget types wrap the
+  /// board when revealed, so revealing it does not rebuild it.
+  Widget _handoffBoard({required bool hidden, required Widget child}) =>
+      Offstage(
+        offstage: hidden,
+        child: TickerMode(
+          enabled: !hidden,
+          child: ExcludeFocus(excluding: hidden, child: child),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1078,11 +1132,12 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                     null,
                   _ => AppBar(
                     actions: [
-                      IconButton(
-                        tooltip: 'Settings',
-                        icon: const Icon(Icons.settings),
-                        onPressed: () => _showSettings(context),
-                      ),
+                      if (page != Page.home)
+                        IconButton(
+                          tooltip: 'Settings',
+                          icon: const Icon(Icons.settings),
+                          onPressed: () => _showSettings(context),
+                        ),
                     ],
                     toolbarHeight: 48,
                     centerTitle: false,
@@ -1173,44 +1228,59 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                           ),
                         ),
                         _ => switch (true) {
-                          _ when handoff => const SizedBox.expand(),
-                          _ => MatchView(
-                            key: ValueKey(current.seed),
-                            state: current,
-                            onEvent: dispatch,
-                            onUndo: _turnUndo.canUndo(current)
-                                ? _undoMove
-                                : null,
-                            onPlayAgain: _playAgain,
-                            onHome: () {
-                              _pauseAi();
-                              setState(() => page = Page.home);
-                            },
-                            onRules: () {
-                              _pauseAi();
-                              setState(() => page = Page.rules);
-                            },
-                            onSettings: () => _showSettings(context),
-                            pauseInBackground: pauseInBackground,
-                            computerSeats: aiSeats,
-                            visibleSeat: oneHumanMatch ? 0 : current.actingSeat,
-                            observing: aiActing,
-                            fastForwardingBots:
-                                _skippingBots && !_destructionPause.active,
-                            cardDestruction: _cardDestruction,
-                            autoSkipBots: autoSkipBots,
-                            onAutoSkipBotsChanged: _setAutoSkipBots,
-                            onFastForward: aiActing && !autoSkipBots
-                                ? _fastForwardBots
-                                : null,
-                            tradeReplyAllowed:
-                                oneHumanMatch &&
-                                (!autoSkipBots || !_skippingBots) &&
-                                current.offers.any(
-                                  (offer) =>
-                                      offer.proposer == current.active &&
-                                      offer.canRespond(0),
-                                ),
+                          _ when handoff && !_boardPrebuilt =>
+                            const SizedBox.expand(),
+                          _ => _handoffBoard(
+                            hidden: handoff,
+                            child: MatchView(
+                              // The key holds while the board is revealed; a
+                              // move during a handoff rebuilds it hidden.
+                              key: ValueKey((
+                                current.seed,
+                                _handoffGeneration,
+                                handoff
+                                    ? current.events.length
+                                    : _revealedEvents,
+                              )),
+                              suspended: handoff,
+                              state: current,
+                              onEvent: dispatch,
+                              onUndo: _turnUndo.canUndo(current)
+                                  ? _undoMove
+                                  : null,
+                              onPlayAgain: _playAgain,
+                              onHome: () {
+                                _pauseAi();
+                                setState(() => page = Page.home);
+                              },
+                              onRules: () {
+                                _pauseAi();
+                                setState(() => page = Page.rules);
+                              },
+                              onSettings: () => _showSettings(context),
+                              pauseInBackground: pauseInBackground,
+                              computerSeats: aiSeats,
+                              visibleSeat: oneHumanMatch
+                                  ? 0
+                                  : current.actingSeat,
+                              observing: aiActing,
+                              fastForwardingBots:
+                                  _skippingBots && !_destructionPause.active,
+                              cardDestruction: _cardDestruction,
+                              autoSkipBots: autoSkipBots,
+                              onAutoSkipBotsChanged: _setAutoSkipBots,
+                              onFastForward: aiActing && !autoSkipBots
+                                  ? _fastForwardBots
+                                  : null,
+                              tradeReplyAllowed:
+                                  oneHumanMatch &&
+                                  (!autoSkipBots || !_skippingBots) &&
+                                  current.offers.any(
+                                    (offer) =>
+                                        offer.proposer == current.active &&
+                                        offer.canRespond(0),
+                                  ),
+                            ),
                           ),
                         },
                       },

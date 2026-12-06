@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'compact_layout.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show mapEquals;
+import 'package:flutter/foundation.dart' show listEquals, mapEquals;
 import 'package:flutter/semantics.dart' show SemanticsProperties;
 
 import 'game_colors.dart';
@@ -27,6 +27,7 @@ import '../engine/match.dart';
 import '../network/room_protocol.dart';
 import '../network/p2p_transport.dart';
 import 'strategy_hand.dart';
+import 'strategy_card_art.dart';
 import 'labels.dart';
 import 'resource_harvest.dart';
 import 'resource_icon.dart';
@@ -43,6 +44,7 @@ import 'bot_turn_transition.dart';
 import 'invasion_meter.dart';
 
 import 'match_tactical_panel.dart';
+import 'text_cache.dart';
 
 part 'match_board_painter.dart';
 part 'match_board_interaction.dart';
@@ -50,6 +52,7 @@ part 'match_board_view.dart';
 part 'match_board_effects.dart';
 part 'match_destruction_effect.dart';
 part 'match_trade.dart';
+part 'match_card_composer.dart';
 part 'match_player_controls.dart';
 part 'match_mobile_controls.dart';
 part 'match_action_panel.dart';
@@ -101,6 +104,7 @@ class MatchView extends StatefulWidget {
     this.networkEmote,
     this.networkEmoteSeat,
     this.networkEmoteSerial = 0,
+    this.suspended = false,
   });
   final MatchState state;
   final ValueChanged<MatchEvent> onEvent;
@@ -131,6 +135,11 @@ class MatchView extends StatefulWidget {
   final String? networkEmote;
   final int? networkEmoteSeat;
   final int networkEmoteSerial;
+
+  /// Built ahead of a hot-seat handoff while the handoff screen covers it.
+  /// The turn clock, incoming-trade dialog and keyboard shortcuts wait until
+  /// the player reveals the board. The caller hides and mutes the view.
+  final bool suspended;
   @override
   State<MatchView> createState() => _MatchViewState();
 }
@@ -256,6 +265,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   bool _incomingTradeOpen = false;
   _TradeDraft? _tradeDraft;
   bool get _tradeComposerOpen => _tradeDraft != null;
+  _CardDraft? _cardDraft;
+  bool get _cardComposerOpen =>
+      _cardDraft != null && !_tradeComposerOpen && !_discardComposerOpen;
   int? _incomingDialogOfferId;
   BuildContext? _incomingDialogContext;
   final Set<int> _notifiedTradeOfferIds = {};
@@ -414,7 +426,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     unawaited(_loadHints());
     _scheduleIncomingTrade();
     _turnClock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
+      if (!mounted || widget.suspended) return;
       if (widget.online && widget.readOnlineTurnSeconds != null) {
         final remaining = widget.readOnlineTurnSeconds!();
         if (remaining != null) _secondsLeft = remaining;
@@ -597,7 +609,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       !_discardMinimized &&
       s.canDiscard(viewerSeat);
 
-  bool get _resourceComposerOpen => _tradeComposerOpen || _discardComposerOpen;
+  bool get _resourceComposerOpen =>
+      _tradeComposerOpen || _discardComposerOpen || _cardDraft != null;
 
   int get _discardTotal => _discardSelection.values.fold(0, (a, b) => a + b);
 
@@ -799,7 +812,10 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   }
 
   final _panelScroll = List.generate(4, (_) => ScrollController());
-  ((MatchState, int, _Move, bool, Brightness), Widget)? _lastBuildGrid;
+  // Build controls keyed by what they display, so a state change that leaves
+  // a button unchanged neither rebuilds nor re-lays it out.
+  final _actionButtons = <_Move, (Object, Widget)>{};
+  (List<Widget>, Widget)? _lastBuildGrid;
 
   bool get _compact => MediaQuery.sizeOf(context).height < 350;
 
@@ -858,14 +874,20 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   void _backMobile() => setState(() => _mobilePage = null);
 
+  // Pages are keyed by tab, so gaining or spending the last card moves the
+  // other pages instead of rebuilding the whole panel. TabBarView follows the
+  // replacement controller itself.
   Widget _actionTabView(Widget Function(int) buildPage) => TabBarView(
-    key: ValueKey(_actionTabs.length),
     controller: _actionTabController,
     physics: s.tactical != null || _resourceComposerOpen
         ? const NeverScrollableScrollPhysics()
         : null,
     children: [
-      for (final tab in _actionTabs) Builder(builder: (_) => buildPage(tab)),
+      for (final tab in _actionTabs)
+        Builder(
+          key: ValueKey('action-page-$tab'),
+          builder: (_) => buildPage(tab),
+        ),
     ],
   );
 
@@ -1252,6 +1274,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         _mapCardOptions = const [];
       }
     }
+    _refreshCardDraft(oldWidget, oldSeat);
     if (oldWidget.state.active != s.active ||
         oldWidget.state.phase != s.phase) {
       choice = _Move.inspect;
@@ -1380,12 +1403,17 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         ModalRoute.of(context)?.isCurrent != true ||
         focusedContext?.widget is EditableText ||
         focusedContext?.findAncestorWidgetOfExactType<EditableText>() != null ||
-        _activeGameplayHint != null) {
+        _activeGameplayHint != null ||
+        widget.suspended) {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
       if (_discardComposerOpen) {
         _minimizeDiscard();
+        return KeyEventResult.handled;
+      }
+      if (_cardComposerOpen) {
+        _closeCard();
         return KeyEventResult.handled;
       }
       if (_hasActionSelection) {
@@ -1448,6 +1476,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
           _minimizeDiscard();
         } else if (!didPop && _tradeComposerOpen) {
           _closeTrade();
+        } else if (!didPop && _cardComposerOpen) {
+          _closeCard();
         } else if (!didPop && mobile && _mobilePage != null) {
           _backMobile();
         }
@@ -1676,11 +1706,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                           maxWidth: 680,
                                         ),
                                         child: TweenAnimationBuilder<double>(
-                                          key: ValueKey(
-                                            _discardComposerOpen
-                                                ? 'discard-sheet-entrance'
-                                                : 'trade-sheet-entrance',
-                                          ),
+                                          key: ValueKey(switch (true) {
+                                            _ when _discardComposerOpen =>
+                                              'discard-sheet-entrance',
+                                            _ when _tradeComposerOpen =>
+                                              'trade-sheet-entrance',
+                                            _ => 'card-sheet-entrance',
+                                          }),
                                           tween: Tween(begin: 1, end: 0),
                                           duration:
                                               MediaQuery.disableAnimationsOf(
@@ -1704,9 +1736,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                                   child: child,
                                                 ),
                                               ),
-                                          child: _discardComposerOpen
-                                              ? _discardTopPanel()
-                                              : _tradeTopPanel(),
+                                          child: switch (true) {
+                                            _ when _discardComposerOpen =>
+                                              _discardTopPanel(),
+                                            _ when _tradeComposerOpen =>
+                                              _tradeTopPanel(),
+                                            _ => _cardTopPanel(),
+                                          },
                                         ),
                                       ),
                                     ),

@@ -1,5 +1,3 @@
-import 'resource_label_finder.dart';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/match.dart';
@@ -40,17 +38,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: find.byType(Dialog),
+          of: find.byKey(const ValueKey('inline-card-panel')),
           matching: find.textContaining('Study the next harvest'),
         ),
         findsOneWidget,
       );
       final discard = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Discard this card'),
+        find.byKey(const ValueKey('card-discard')),
       );
       expect(discard.onPressed != null, phase == MatchPhase.actions);
       expect(
-        resourceLabel('Collect 1 wood'),
+        find.byKey(const ValueKey('card-receive-wood')),
         phase == MatchPhase.actions ? findsOneWidget : findsNothing,
       );
       await tester.tap(find.byKey(const ValueKey('card-close')));

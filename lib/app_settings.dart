@@ -75,7 +75,12 @@ extension _AppSettings on _StoneBannerAppState {
                 isDense: compact,
                 items: [
                   for (final mode in ThemeMode.values)
-                    DropdownMenuItem(value: mode, child: Text(mode.name)),
+                    DropdownMenuItem(
+                      value: mode,
+                      child: Text(
+                        '${mode.name[0].toUpperCase()}${mode.name.substring(1)}',
+                      ),
+                    ),
                 ],
                 onChanged: (value) async {
                   if (value == null) return;

@@ -19,7 +19,7 @@ void main() {
       const Size(1920, 1032),
     );
     for (final label in [
-      'Offline',
+      'Play offline',
       'Learn the rules',
       'Multiplayer',
       'Import replay',

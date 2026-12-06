@@ -225,6 +225,13 @@ class _EmptyHistory extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         const Text('Finished and replaced games appear here.'),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          key: const ValueKey('history-empty-home'),
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.home_outlined),
+          label: const Text('Back to home to play a match'),
+        ),
       ],
     ),
   );

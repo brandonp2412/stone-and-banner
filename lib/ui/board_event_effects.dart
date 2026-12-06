@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../engine/match.dart';
+import 'text_cache.dart';
 
 /// Spark, shockwave and floating icon effects drawn over the real map.
 ///
@@ -178,16 +179,17 @@ class _EventBurstPainter extends CustomPainter {
       );
       canvas.restore();
     }
-    final text = TextPainter(
-      text: TextSpan(
-        text: glyph,
-        style: TextStyle(
-          fontSize: invasion ? 54 : 37,
-          color: color.withValues(alpha: fade),
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
+    final fontSize = invasion ? 54.0 : 37.0;
+    TextSpan span(Color ink) => TextSpan(
+      text: glyph,
+      style: TextStyle(fontSize: fontSize, color: ink),
+    );
+    // The glyph keeps one layout for the whole burst. A colour change only
+    // repaints, so the fading ink does not lay the glyph out again.
+    final text = _glyphs.get(
+      (glyph, fontSize),
+      () => TextPainter(text: span(color), textDirection: TextDirection.ltr),
+    )..text = span(color.withValues(alpha: fade));
     final origin =
         center - Offset(text.width / 2, text.height / 2 + 30 * impulse);
     // Only the glyph needs group opacity. Keep the offscreen buffer small.
@@ -197,8 +199,9 @@ class _EventBurstPainter extends CustomPainter {
     );
     text.paint(canvas, origin);
     canvas.restore();
-    text.dispose();
   }
+
+  static final _glyphs = LaidOutTextCache(capacity: 16);
 
   @override
   bool shouldRepaint(covariant _EventBurstPainter oldDelegate) =>

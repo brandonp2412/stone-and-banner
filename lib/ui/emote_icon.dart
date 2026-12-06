@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'text_cache.dart';
+
 /// Reactions use the same pre-antialiased art in every Flutter renderer.
 /// Other activity symbols retain their existing system-emoji fallback.
 class GameEmoteIcon extends StatelessWidget {
@@ -30,14 +32,7 @@ class GameEmoteIcon extends StatelessWidget {
     if (art == null) {
       return Text(
         emoji,
-        style: TextStyle(
-          fontSize: size,
-          fontFamilyFallback: const [
-            'Noto Color Emoji',
-            'Apple Color Emoji',
-            'Segoe UI Emoji',
-          ],
-        ),
+        style: TextStyle(fontSize: size, fontFamilyFallback: emojiFontFallback),
       );
     }
     // Allow headroom for the existing elastic bounce and select against

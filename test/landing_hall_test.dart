@@ -60,7 +60,7 @@ void main() {
       }
       for (final entry in {
         'home-continue': 'Continue',
-        'home-new-match': 'Offline',
+        'home-new-match': 'Play offline',
         'home-multiplayer': 'Multiplayer',
       }.entries) {
         expect(
@@ -74,7 +74,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('home-new-match')),
-          matching: find.byIcon(Icons.wifi_off_rounded),
+          matching: find.byIcon(Icons.sports_esports_outlined),
         ),
         findsOneWidget,
       );

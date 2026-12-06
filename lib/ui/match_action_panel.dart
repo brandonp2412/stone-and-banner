@@ -12,6 +12,29 @@ extension _MatchActionPanel on _MatchViewState {
         (available || choice == action) &&
         phaseAllowsChoice &&
         _turnBlockReason == null;
+    final inputs = (
+      name,
+      cost,
+      enabled,
+      choice == action,
+      Theme.of(context).brightness,
+    );
+    if (_actionButtons[action] case (final previous, final button)
+        when previous == inputs) {
+      return button;
+    }
+    final button = _actionButton(action, icon, name, cost, enabled);
+    _actionButtons[action] = (inputs, button);
+    return button;
+  }
+
+  Widget _actionButton(
+    _Move action,
+    IconData icon,
+    String name,
+    String cost,
+    bool enabled,
+  ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Tooltip(
@@ -185,96 +208,88 @@ extension _MatchActionPanel on _MatchViewState {
   );
 
   Widget _buildGrid() {
-    // Draft edits leave the build controls unchanged. Retain the grid so
-    // opening the composer does not rebuild and lay out every action.
-    final inputs = (
-      s,
-      viewerSeat,
-      choice,
-      _turnBlockReason == null,
-      Theme.of(context).brightness,
-    );
-    if (_lastBuildGrid case (final previous, final grid)
-        when previous == inputs) {
-      return grid;
-    }
     final roadsBuilt = s.roads.values
         .where((seat) => seat == viewerSeat)
         .length;
-    final grid = AdaptiveActionGrid(
-      children: [
-        _buildAction(
-          _Move.road,
-          Icons.route,
-          'Road',
-          roadsBuilt >= MatchEngine.roadLimit
-              ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
-              : '${_costLabel(MatchEngine.effectiveRoadCost(s, seat: viewerSeat))} · ${MatchEngine.roadLimit - roadsBuilt} roads left',
-          _boardTargets.roads.isNotEmpty,
-        ),
-        _buildAction(
-          _Move.village,
-          Icons.holiday_village,
-          'Village',
-          _costLabel(MatchEngine.villageCost),
-          _boardTargets.villages.isNotEmpty,
-        ),
-        _buildAction(
-          _Move.upgrade,
-          Icons.location_city,
-          'Upgrade',
-          _upgradeCostLabel(),
-          _boardTargets.upgrades.isNotEmpty,
-        ),
+    final buttons = <Widget>[
+      _buildAction(
+        _Move.road,
+        Icons.route,
+        'Road',
+        roadsBuilt >= MatchEngine.roadLimit
+            ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
+            : '${_costLabel(MatchEngine.effectiveRoadCost(s, seat: viewerSeat))} · ${MatchEngine.roadLimit - roadsBuilt} roads left',
+        _boardTargets.roads.isNotEmpty,
+      ),
+      _buildAction(
+        _Move.village,
+        Icons.holiday_village,
+        'Village',
+        _costLabel(MatchEngine.villageCost),
+        _boardTargets.villages.isNotEmpty,
+      ),
+      _buildAction(
+        _Move.upgrade,
+        Icons.location_city,
+        'Upgrade',
+        _upgradeCostLabel(),
+        _boardTargets.upgrades.isNotEmpty,
+      ),
 
-        _buildAction(
-          _Move.fortify,
-          Icons.shield_outlined,
-          'Fortify',
-          _costLabel(MatchEngine.fortCost),
-          s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
+      _buildAction(
+        _Move.fortify,
+        Icons.shield_outlined,
+        'Fortify',
+        _costLabel(MatchEngine.fortCost),
+        s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
+      ),
+      _buildAction(
+        _Move.recruit,
+        Icons.person_add_alt,
+        'Recruit Guard',
+        _costLabel(
+          s.players[viewerSeat].level(StrategyDeck.governance) >= 4
+              ? {Resource.wool: 1}
+              : MatchEngine.recruitCost,
         ),
-        _buildAction(
-          _Move.recruit,
-          Icons.person_add_alt,
-          'Recruit Guard',
-          _costLabel(
-            s.players[viewerSeat].level(StrategyDeck.governance) >= 4
-                ? {Resource.wool: 1}
-                : MatchEngine.recruitCost,
-          ),
-          _boardTargets.recruits.isNotEmpty,
+        _boardTargets.recruits.isNotEmpty,
+      ),
+      _buildAction(
+        _Move.activate,
+        Icons.bolt,
+        'Activate Guard',
+        MatchEngine.activationCost(s).isEmpty
+            ? 'Free'
+            : _costLabel(MatchEngine.activationCost(s)),
+        s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
+      ),
+      _buildAction(
+        _Move.promote,
+        Icons.upgrade,
+        'Upgrade Guard',
+        'Sentinel to Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden to Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
+        s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
+      ),
+      _buildAction(
+        _Move.guardMove,
+        Icons.open_with,
+        'Move Guard',
+        'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
+        s.guards.keys.any(
+          (v) =>
+              s.guards[v]!.owner == s.active &&
+              MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
         ),
-        _buildAction(
-          _Move.activate,
-          Icons.bolt,
-          'Activate Guard',
-          MatchEngine.activationCost(s).isEmpty
-              ? 'Free'
-              : _costLabel(MatchEngine.activationCost(s)),
-          s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
-        ),
-        _buildAction(
-          _Move.promote,
-          Icons.upgrade,
-          'Upgrade Guard',
-          'Sentinel → Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden → Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
-          s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
-        ),
-        _buildAction(
-          _Move.guardMove,
-          Icons.open_with,
-          'Move Guard',
-          'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
-          s.guards.keys.any(
-            (v) =>
-                s.guards[v]!.owner == s.active &&
-                MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
-          ),
-        ),
-      ],
-    );
-    _lastBuildGrid = (inputs, grid);
+      ),
+    ];
+    // Unchanged buttons keep their widgets; when none changed, keep the grid
+    // too so a state change does not rebuild or re-lay out the panel.
+    if (_lastBuildGrid case (final previous, final grid)
+        when listEquals(previous, buttons)) {
+      return grid;
+    }
+    final grid = AdaptiveActionGrid(children: buttons);
+    _lastBuildGrid = (buttons, grid);
     return grid;
   }
 
@@ -345,10 +360,8 @@ extension _MatchActionPanel on _MatchViewState {
     if (tab == 2) {
       return [
         StrategyHand(
-          allowActions: _turnBlockReason == null && s.active == viewerSeat,
-          state: s.active == viewerSeat ? s : s.copyWith(active: viewerSeat),
-          onEvent: send,
-          onChooseOnMap: _chooseCardTarget,
+          state: _cardState,
+          onOpenCard: _openCard,
           selectedMapHandIndex: _choosingCardTarget
               ? _mapCardOptions.first.handIndex
               : null,
@@ -356,9 +369,6 @@ extension _MatchActionPanel on _MatchViewState {
           onOpenRealm: _mobilePage == null
               ? null
               : () => _openMobileCategory(3),
-          onlineOptions: widget.online
-              ? (widget.onlineView?['options'] as Map?)
-              : null,
         ),
       ];
     }
@@ -405,6 +415,26 @@ extension _MatchActionPanel on _MatchViewState {
         ),
       ),
     ];
+  }
+
+  String _developBlockReason(StrategyDeck track) {
+    if (s.active != viewerSeat) return 'Wait for your turn.';
+    if (s.phase != MatchPhase.actions) {
+      return 'Available during the action phase.';
+    }
+    if (!s.sites.values.any(
+      (site) => site.owner == viewerSeat && site.structure != Structure.village,
+    )) {
+      return 'Needs a Town or Capital.';
+    }
+    final level = s.players[viewerSeat].level(track);
+    if (!MatchEngine.affordable(
+      s,
+      MatchEngine.developmentCost(s, track, level + 1),
+    )) {
+      return 'Not enough goods yet.';
+    }
+    return 'Needs a ${terrainLabel(track.sourceLand)} hex next to a Town or Capital.';
   }
 
   Widget _developmentCard(StrategyDeck track) {
@@ -614,6 +644,18 @@ extension _MatchActionPanel on _MatchViewState {
                 color: ink,
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (!complete && !canDevelop && !widget.observing) ...[
+            const SizedBox(height: 4),
+            Text(
+              _developBlockReason(track),
+              key: ValueKey('develop-reason-${track.name}'),
+              style: TextStyle(
+                fontSize: 12,
+                fontStyle: FontStyle.italic,
+                color: muted,
               ),
             ),
           ],

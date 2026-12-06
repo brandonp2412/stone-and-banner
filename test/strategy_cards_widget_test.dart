@@ -1,5 +1,3 @@
-import 'resource_label_finder.dart';
-
 import 'dart:ui' show SemanticsAction;
 
 import 'action_helpers.dart';
@@ -64,20 +62,16 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('hand-card-forecast-0')));
         await tester.pumpAndSettle();
-        expect(find.text('No legal play right now.'), findsNothing);
+        expect(find.byKey(const ValueKey('inline-card-panel')), findsOneWidget);
         expect(
           tester
-              .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Play selected card'),
-              )
+              .widget<FilledButton>(find.byKey(const ValueKey('card-play')))
               .onPressed,
           isNull,
         );
         expect(
           tester
-              .widget<TextButton>(
-                find.widgetWithText(TextButton, 'Discard this card'),
-              )
+              .widget<TextButton>(find.byKey(const ValueKey('card-discard')))
               .onPressed,
           isNull,
         );
@@ -115,7 +109,11 @@ void main() {
     );
     await tester.tap(card);
     await tester.pumpAndSettle();
-    expect(resourceLabel('Collect 1 wood'), findsOneWidget);
+    final wood = tester.getSemantics(
+      find.byKey(const ValueKey('card-receive-wood')),
+    );
+    expect(wood.label, contains('Receive wood'));
+    expect(wood.getSemanticsData().flagsCollection.isButton, isTrue);
     semantics.dispose();
   });
 
@@ -156,13 +154,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.descendant(
-        of: find.byType(Dialog),
+        of: find.byKey(const ValueKey('inline-card-panel')),
         matching: find.textContaining('Study the next harvest'),
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const ValueKey('card-option---------wood')));
+    await tester.tap(find.byKey(const ValueKey('card-receive-wood')));
     await tester.pumpAndSettle();
+    // The tray previews the card's result before it is played.
+    expect(
+      tester
+          .widget<Text>(find.byKey(const ValueKey('resource-preview-wood')))
+          .data,
+      '${before + 1}',
+    );
     expect(state.current.cards, hasLength(1), reason: 'Selection is not play');
     await tester.tap(find.byKey(const ValueKey('card-play')));
     await tester.pumpAndSettle();
@@ -207,18 +212,15 @@ void main() {
       find.byKey(const ValueKey('hand-card-fortification-plans-0')),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No legal play right now.'), findsNothing);
     expect(
       tester
-          .widget<FilledButton>(
-            find.widgetWithText(FilledButton, 'Play selected card'),
-          )
+          .widget<FilledButton>(find.byKey(const ValueKey('card-play')))
           .onPressed,
       isNull,
     );
     await tester.tap(find.byKey(const ValueKey('card-discard')));
     await tester.pumpAndSettle();
-    expect(find.text('Discard this card?'), findsOneWidget);
+    expect(find.byKey(const ValueKey('card-confirm-discard')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('card-keep')));
     await tester.pumpAndSettle();
     expect(state.current.cards, hasLength(1));
@@ -263,26 +265,26 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hand-card-open-routes-0')));
     await tester.pumpAndSettle();
-    expect(find.text('Choose what to give'), findsOneWidget);
-    final group = find.byKey(const ValueKey('card-group-give-wood'));
-    await tester.tap(group);
+    final play = find.byKey(const ValueKey('card-play'));
+    expect(tester.widget<FilledButton>(play).onPressed, isNull);
+    // What to give is chosen on the resource tray, like a trade.
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pumpAndSettle();
-    expect(find.text('Choose a legal target or exchange'), findsOneWidget);
-    final option = find.byKey(const ValueKey('card-option-------wood-ore'));
-    await tester.scrollUntilVisible(
-      option,
-      80,
-      scrollable: find.descendant(
-        of: find.byKey(const ValueKey('card-options-list')),
-        matching: find.byType(Scrollable),
-      ),
-    );
-    await tester.tap(option);
+    expect(find.byKey(const ValueKey('card-remove-give-wood')), findsOneWidget);
+    expect(tester.widget<FilledButton>(play).onPressed, isNull);
+    final ore = find.byKey(const ValueKey('card-receive-ore'));
+    await tester.ensureVisible(ore);
+    await tester.tap(ore);
     await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(play).onPressed, isNotNull);
     expect(state.current.cards, hasLength(1));
-    await tester.tap(find.byKey(const ValueKey('card-play')));
+    final wood = state.current.stores[Resource.wood] ?? 0;
+    final oreHeld = state.current.stores[Resource.ore] ?? 0;
+    await tester.tap(play);
     await tester.pumpAndSettle();
     expect(state.current.cards, isEmpty);
+    expect(state.current.stores[Resource.wood], wood - 1);
+    expect(state.current.stores[Resource.ore], oreHeld + 1);
     expect(tester.takeException(), isNull);
   });
 }

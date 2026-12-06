@@ -65,8 +65,9 @@ class LandingHall extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     minimumSize: Size.fromHeight(secondaryHeight),
+                    textStyle: const TextStyle(fontSize: 15),
                   ),
-                  icon: Icon(icon, size: 18),
+                  icon: Icon(icon, size: 20),
                   label: Text(label),
                 ),
         );
@@ -83,7 +84,7 @@ class LandingHall extends StatelessWidget {
           vertical: compact ? 8 : 20,
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
+          constraints: const BoxConstraints(maxWidth: 520),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -91,7 +92,11 @@ class LandingHall extends StatelessWidget {
               Text(
                 'Stone & Banner',
                 style: TextStyle(
-                  fontSize: compact ? 25 : 32,
+                  fontSize: switch (true) {
+                    _ when compact => 25,
+                    _ when box.maxWidth > 900 => 44,
+                    _ => 32,
+                  },
                   fontWeight: FontWeight.w800,
                   color: gold,
                   height: 1.15,
@@ -100,7 +105,10 @@ class LandingHall extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 'Build, trade and defend your way to 17 Renown.',
-                style: TextStyle(color: muted, fontSize: 14),
+                style: TextStyle(
+                  color: muted,
+                  fontSize: box.maxWidth > 900 ? 16 : 14,
+                ),
               ),
               SizedBox(height: compact ? 8 : 22),
               if (onReconnect != null) ...[
@@ -127,8 +135,8 @@ class LandingHall extends StatelessWidget {
               ],
               action(
                 'home-new-match',
-                'Offline',
-                Icons.wifi_off_rounded,
+                'Play offline',
+                Icons.sports_esports_outlined,
                 onNew,
                 primary: onContinue == null && onReconnect == null,
                 prominent: true,

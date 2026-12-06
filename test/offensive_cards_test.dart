@@ -192,9 +192,7 @@ void main() {
           home: Scaffold(
             body: RepaintBoundary(
               key: const ValueKey('offensive-card-gallery'),
-              child: SingleChildScrollView(
-                child: StrategyHand(state: state, onEvent: (_) {}),
-              ),
+              child: SingleChildScrollView(child: StrategyHand(state: state)),
             ),
           ),
         ),
@@ -263,21 +261,25 @@ void main() {
       );
       await tester.tapAt(position);
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('offensive-card-confirm')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('inline-card-panel')), findsOneWidget);
+      expect(find.byKey(const ValueKey('card-target')), findsOneWidget);
+      // The card's cost is previewed on the resource tray before playing.
+      expect(find.byKey(const ValueKey('card-preview')), findsOneWidget);
       expect(events, isEmpty);
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('goldens/offensive_target_${size.width.toInt()}.png'),
       );
-      await tester.tap(find.byKey(const ValueKey('offensive-card-cancel')));
+      await tester.tap(find.byKey(const ValueKey('card-close')));
       await tester.pumpAndSettle();
       expect(events, isEmpty);
+      expect(
+        find.byKey(const ValueKey('cancel-card-map-target')),
+        findsOneWidget,
+      );
       await tester.tapAt(position);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('offensive-card-confirm')));
+      await tester.tap(find.byKey(const ValueKey('card-play')));
       await tester.pumpAndSettle();
       expect(events.single.toJson(), options.first.toJson());
       expect(tester.takeException(), isNull);
