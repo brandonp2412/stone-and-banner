@@ -41,9 +41,11 @@ try {
   assert.deepEqual(await readPresence(recipient.id), {[recipient.id]:false});
   assert.equal((await presence([recipient.id],recipient.secret)).status,403);
   assert.equal((await presence(['invalid'])).status,400);
-  assert.equal((await send(sender.secret)).status,409);
+  assert.equal((await send(sender.secret)).status,202);
   const receiver = await connect(recipient.id, recipient.secret);
   assert.equal((await receiver.receive()).op,'ready');
+  const queued = await receiver.receive();
+  assert.equal(queued.op,'invite'); assert.equal(queued.roomKey,roomKey);
   const another = identity();
   assert.deepEqual(await readPresence(recipient.id,another.id),
     {[recipient.id]:true,[another.id]:false});

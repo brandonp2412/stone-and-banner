@@ -118,10 +118,7 @@ void main() {
         final scoreBefore = MatchEngine.score(s, 0);
         s = MatchEngine.apply(s, DevelopTown(track));
         expect(s.current.level(track), level);
-        expect(
-          MatchEngine.score(s, 0) - scoreBefore,
-          track == StrategyDeck.commerce && level == 5 ? 1 : 0,
-        );
+        expect(MatchEngine.score(s, 0) - scoreBefore, level == 5 ? 1 : 0);
         expect(
           () => MatchEngine.apply(s, DevelopTown(track)),
           throwsStateError,

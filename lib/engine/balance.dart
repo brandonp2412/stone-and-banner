@@ -2,6 +2,7 @@
 class MatchBalance {
   const MatchBalance({
     this.reworkedRealmRewards = false,
+    this.realmRebalance = false,
     this.capstoneBasicBonus = 1,
     this.catchupRate = 3,
     this.reliefRolls = 3,
@@ -31,6 +32,10 @@ class MatchBalance {
 
   final bool reworkedRealmRewards;
 
+  /// Innovation III safe hand, Innovation V and Governance V Renown, and free
+  /// Guard activation at Governance IV. Older replays keep the old rules.
+  final bool realmRebalance;
+
   /// 0 preserves historical conversion; 1 rewards basic goods at max tier.
   final int capstoneBasicBonus;
   final int catchupRate;
@@ -58,6 +63,7 @@ class MatchBalance {
     discardConsecutiveSevenProtection: true,
     baseHandCapacity: 8,
     renownTarget: 17,
+    realmRebalance: true,
   );
   static const legacy = MatchBalance(
     capstoneBasicBonus: 0,
@@ -92,6 +98,7 @@ class MatchBalance {
 
   Map<String, int> toJson() => {
     if (reworkedRealmRewards) 'reworkedRealmRewards': 1,
+    if (realmRebalance) 'realmRebalance': 1,
     'capstoneBasicBonus': capstoneBasicBonus,
     'catchupRate': catchupRate,
     'reliefRolls': reliefRolls,
@@ -122,6 +129,7 @@ class MatchBalance {
 
     return MatchBalance(
       reworkedRealmRewards: read('reworkedRealmRewards', 0, 0, 1) == 1,
+      realmRebalance: read('realmRebalance', 0, 0, 1) == 1,
       capstoneBasicBonus: read('capstoneBasicBonus', 0, 0, 1),
       catchupRate: read('catchupRate', 3, 2, 4),
       reliefRolls: read('reliefRolls', 3, 2, 4),

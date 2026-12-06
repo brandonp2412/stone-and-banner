@@ -249,7 +249,9 @@ extension _MatchActionPanel on _MatchViewState {
           _Move.activate,
           Icons.bolt,
           'Activate Guard',
-          _costLabel(MatchEngine.activateCost),
+          MatchEngine.activationCost(s).isEmpty
+              ? 'Free'
+              : _costLabel(MatchEngine.activationCost(s)),
           s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
         ),
         _buildAction(

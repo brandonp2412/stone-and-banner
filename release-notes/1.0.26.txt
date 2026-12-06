@@ -1,0 +1,4 @@
+- Innovation III adds +2 safe hand size; Innovation V and Governance V each add +1 Renown in new matches
+- Governance IV makes activating Guards free in new matches
+- Invites to offline friends are now held for 30 minutes and delivered when they next open the app
+- Rules reference and development tooltips describe the new rewards

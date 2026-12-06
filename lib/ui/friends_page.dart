@@ -143,11 +143,18 @@ class _FriendsPageState extends State<FriendsPage> {
       final delivered = await friends.invite(friend, widget.hostName, key);
       if (!mounted) return;
       if (delivered) _sent.add(friend.id);
-      _notice(
-        delivered
-            ? 'Invitation sent to ${friend.name}'
-            : '${friend.name} is offline',
-      );
+      final queued =
+          friend.id.isNotEmpty &&
+          friends.presenceOf(friend.id) == FriendPresence.offline;
+      if (!delivered) {
+        _notice('${friend.name} is offline');
+      } else if (queued) {
+        _notice(
+          '${friend.name} is offline. They will get it when they open the app',
+        );
+      } else {
+        _notice('Invitation sent to ${friend.name}');
+      }
     } on Object catch (error) {
       _notice('$error');
     } finally {

@@ -53,7 +53,8 @@ final List<RuleSection> rulesReference = [
             'The first player to build a Capital also earns a permanent '
             'Charter Point worth 1 Renown. Guardian’s Honour earned from '
             'defending the realm is worth 1 Renown per award. Grand Bazaar '
-            'at Commerce V adds 1 Renown.',
+            'at Commerce V adds 1 Renown, as do Innovation V and Governance V '
+            'in new matches.',
       ),
       (
         title: 'Crown Road (longest road)',
@@ -233,11 +234,12 @@ final List<RuleSection> rulesReference = [
             '1. Scriptorium converts wood into paper.\n'
             '2. Stoneworks drops the brick cost of building Roads.\n'
             '3. Reservoir gives drought relief after two dry rolls, '
-            'regardless of your Renown.\n'
+            'regardless of your Renown, and raises your safe hand size by 2 '
+            '(new matches).\n'
             '4. Supply Network gives up to 2 of the basic good you have '
             'least of among those the bank has in stock.\n'
-            '5. Observatory produces 1 extra wood per Town or Capital harvest '
-            'and adds 1 realm defence.',
+            '5. Observatory produces 1 extra wood per Town or Capital harvest, '
+            'adds 1 realm defence and 1 Renown (new matches).',
       ),
       (
         title: 'Commerce (Sheep Pastures and cloth)',
@@ -257,9 +259,10 @@ final List<RuleSection> rulesReference = [
             '2. Watchtower adds 1 realm defence.\n'
             '3. Fortifications raises your safe hand size by 2 and '
             'protects your goods from Reaver looting.\n'
-            '4. Marshal’s Hall removes the ore cost of recruiting Guards.\n'
-            '5. High Council adds another 1 realm defence and produces '
-            '1 extra ore per Town or Capital harvest.',
+            '4. Marshal’s Hall removes the ore cost of recruiting Guards and, in '
+            'new matches, the wheat cost of activating them.\n'
+            '5. High Council adds another 1 realm defence, 1 Renown (new matches) '
+            'and produces 1 extra ore per Town or Capital harvest.',
       ),
     ],
   ),

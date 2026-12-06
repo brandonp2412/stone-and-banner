@@ -1846,12 +1846,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         'Build roads for 1 wood each.',
       (StrategyDeck.innovation, 2) => 'Unlock tier 2 Innovation draws.',
       (StrategyDeck.innovation, 3) =>
-        '${balance.stoneworksTier == 3 ? 'Build roads for 1 wood each. ' : ''}Drought relief starts after 2 dry rolls${balance.reworkedRealmRewards ? ' regardless of your Renown' : ''}.',
+        '${balance.stoneworksTier == 3 ? 'Build roads for 1 wood each. ' : ''}Drought relief starts after 2 dry rolls${balance.reworkedRealmRewards ? ' regardless of your Renown' : ''}.${balance.realmRebalance ? ' Safe hand size +2.' : ''}',
       (StrategyDeck.innovation, 4) =>
         balance.reworkedRealmRewards
             ? 'Get up to 2 of your scarcest basic resource in stock as drought relief.'
             : 'Drought relief gives your scarcest basic resource in stock.',
-      (StrategyDeck.innovation, 5) => '+1 invasion defence. $capstone',
+      (StrategyDeck.innovation, 5) =>
+        '${balance.realmRebalance ? '+1 Renown. ' : ''}+1 invasion defence. $capstone',
       (StrategyDeck.commerce, 2) => '${balance.marketRate}:1 bank trades.',
       (StrategyDeck.commerce, 3) =>
         balance.reworkedRealmRewards
@@ -1865,8 +1866,10 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       (StrategyDeck.governance, 2) => '+1 invasion defence.',
       (StrategyDeck.governance, 3) =>
         'Protect hand goods from raids. Safe hand size +2.',
-      (StrategyDeck.governance, 4) => 'Recruit Guards for 1 sheep each.',
-      (StrategyDeck.governance, 5) => '+1 more invasion defence. $capstone',
+      (StrategyDeck.governance, 4) =>
+        'Recruit Guards for 1 sheep each.${balance.realmRebalance ? ' Activate Guards for free.' : ''}',
+      (StrategyDeck.governance, 5) =>
+        '${balance.realmRebalance ? '+1 Renown. ' : ''}+1 more invasion defence. $capstone',
       _ => throw StateError('Invalid development tier: $tier'),
     };
   }

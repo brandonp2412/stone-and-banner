@@ -173,7 +173,7 @@ MatchState _apply(
       MatchEngine.legalActivate(s, event.vertex),
       'Cannot activate that Guard.',
     );
-    s = MatchEngine._pay(s, MatchEngine.activateCost);
+    s = MatchEngine._pay(s, MatchEngine.activationCost(s));
     s = s.copyWith(
       guards: {
         ...s.guards,

@@ -756,7 +756,9 @@ extension _MatchBoardInteraction on _MatchViewState {
                       send(ActivateGuard(vertex));
                     },
                     child: ResourceLabel(
-                      'Activate · ${_costLabel(MatchEngine.activateCost)}',
+                      MatchEngine.activationCost(s).isEmpty
+                          ? 'Activate · free'
+                          : 'Activate · ${_costLabel(MatchEngine.activationCost(s))}',
                     ),
                   ),
               ],

@@ -424,6 +424,16 @@ class FriendsController extends ChangeNotifier {
           body: jsonEncode({'name': name, 'roomKey': roomKey}),
         )
         .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 202) {
+      // Queued for their next sign-in on any platform. Also nudge Android.
+      unawaited(
+        push.post('invite', _secret!, {
+          'target': contact.id,
+          'roomKey': roomKey,
+        }),
+      );
+      return true;
+    }
     if (response.statusCode == 409) {
       return push.post('invite', _secret!, {
         'target': contact.id,

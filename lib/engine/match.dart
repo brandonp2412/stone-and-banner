@@ -156,6 +156,12 @@ class MatchEngine {
       (s.balance.reworkedRealmRewards &&
               player.level(StrategyDeck.commerce) >= 5
           ? 1
+          : 0) +
+      (s.balance.realmRebalance
+          ? [
+              StrategyDeck.innovation,
+              StrategyDeck.governance,
+            ].where((track) => player.level(track) >= 5).length
           : 0);
 
   static int? winner(MatchState s) {
@@ -398,8 +404,13 @@ class MatchEngine {
         guard.owner == s.active &&
         !guard.active &&
         guard.actedTurn != s.turnSerial &&
-        affordable(s, activateCost);
+        affordable(s, activationCost(s));
   }
+
+  static Map<Resource, int> activationCost(MatchState s) =>
+      s.balance.realmRebalance && s.current.level(StrategyDeck.governance) >= 4
+      ? const {}
+      : activateCost;
 
   static Map<Resource, int> promotionCost(GuardRank rank) => switch (rank) {
     GuardRank.sentinel => {Resource.ore: 1, Resource.wool: 1},
@@ -1313,6 +1324,9 @@ class MatchEngine {
     return s.balance.baseHandCapacity +
         forts * 2 +
         (p.level(StrategyDeck.governance) >= 3 ? 2 : 0) +
+        (s.balance.realmRebalance && p.level(StrategyDeck.innovation) >= 3
+            ? 2
+            : 0) +
         (p.level(StrategyDeck.commerce) >= 3 ? 2 : 0);
   }
 

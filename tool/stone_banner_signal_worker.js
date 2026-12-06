@@ -6,6 +6,9 @@ const MAX_MESSAGE = 20000;
 const SIGNAL_PROTOCOL = 2;
 const ROOM_KEY = /^[a-f0-9]{32}$/;
 const FRIEND_KEY = /^[a-f0-9]{64}$/;
+// Invites for offline friends are held briefly and delivered on next connect.
+const INVITE_TTL = 30 * 60000;
+const MAX_PENDING = 5;
 
 async function friendId(secret) {
   if (typeof secret !== 'string' || !FRIEND_KEY.test(secret)) return null;
@@ -144,6 +147,16 @@ export class SignalRoom {
           delivered++;
         } catch (_) {}
       }
+      if (!delivered && !limited && msg.op === 'invite') {
+        // Nobody is connected: queue it for the recipient's next sign-in.
+        const now = Date.now();
+        const pending = ((await this.state.storage.get('pending')) || [])
+          .filter(i => i.expires > now &&
+            !(i.from === msg.from && i.roomKey === msg.roomKey));
+        pending.push({...msg, expires: now + INVITE_TTL});
+        await this.state.storage.put('pending', pending.slice(-MAX_PENDING));
+        return new Response(JSON.stringify({delivered:false, queued:true}), {status: 202});
+      }
       return new Response(JSON.stringify({delivered:delivered > 0}),
         {status: delivered ? 200 : limited ? 429 : 409});
     }
@@ -255,6 +268,12 @@ export class SignalRoom {
         }
         ws.serializeAttachment({...identity, authenticated:true, lastSeen:Date.now()});
         this._send(ws, {op:'ready'});
+        const now = Date.now();
+        const pending = (await this.state.storage.get('pending')) || [];
+        if (pending.length) {
+          await this.state.storage.delete('pending');
+          for (const invite of pending) if (invite.expires > now) this._send(ws, invite);
+        }
       } else if (msg.op === 'ping') {
         ws.serializeAttachment({...identity, lastSeen:Date.now()});
         this._send(ws, {op:'pong'});
