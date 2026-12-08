@@ -68,9 +68,13 @@ class HeuristicAi {
   const HeuristicAi({
     this.track = StrategyDeck.commerce,
     this.difficulty = BotDifficulty.hard,
+    this.trades = true,
   });
 
   final BotDifficulty difficulty;
+
+  /// Whether this bot makes or accepts player trades.
+  final bool trades;
 
   final StrategyDeck track;
   BotTemperament personality(MatchState state, [int? seat]) =>
@@ -329,6 +333,7 @@ class HeuristicAi {
   }
 
   RespondTrade answerOffer(MatchState state, int seat, TradeProposal offer) {
+    if (!trades) return RespondTrade(seat, false, offerId: offer.id);
     final responding = state.copyWith(active: seat, offers: [offer]);
     final view = AiActionAdapter.observe(responding, seat);
     final hard = difficulty == BotDifficulty.hard;
@@ -502,7 +507,7 @@ class HeuristicAi {
   }
 
   MatchEvent _action(MatchState state) {
-    final view = AiActionAdapter.observe(state, state.active);
+    final view = AiActionAdapter.observe(state, state.active, trades: trades);
     if (view.actionsSinceRoll >= difficulty.actionLimit) return const EndTurn();
     final legal = AiLegalActions._(view);
     final hard = difficulty == BotDifficulty.hard;

@@ -21,6 +21,7 @@ class AiTurnCoordinator {
     this.maxEventsPerRun = 96,
     AiDecision? decide,
     this.difficulty,
+    this.trades,
   }) : _decide = decide ?? const HeuristicAi().choose {
     if (maxEventsPerRun < 1) {
       throw ArgumentError.value(maxEventsPerRun, 'maxEventsPerRun');
@@ -61,6 +62,9 @@ class AiTurnCoordinator {
   final int maxEventsPerRun;
   final AiDecision _decide;
   final BotDifficulty Function()? difficulty;
+
+  /// Read at each decision. Computers do not trade while this is false.
+  final bool Function()? trades;
 
   bool _paused = true;
   bool _running = false;
@@ -126,8 +130,10 @@ class AiTurnCoordinator {
   }
 
   RespondTrade _answerOffer(MatchState state, int seat, TradeProposal offer) =>
-      HeuristicAi(difficulty: difficulty?.call() ?? BotDifficulty.hard)
-          .answerOffer(state, seat, offer);
+      HeuristicAi(
+        difficulty: difficulty?.call() ?? BotDifficulty.hard,
+        trades: trades?.call() ?? true,
+      ).answerOffer(state, seat, offer);
 
   Future<void> _drive(int ticket) async {
     var events = 0;
@@ -252,6 +258,7 @@ class AiTurnCoordinator {
         final view = AiActionAdapter.observe(
           immediateReply ? current.copyWith(active: seat) : current,
           seat,
+          trades: trades?.call() ?? true,
         );
         if (view.legalActions.isEmpty) {
           throw StateError('Computer has no legal action for this phase.');

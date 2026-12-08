@@ -139,12 +139,6 @@ void main() {
       () => MatchEngine.apply(s, const RespondTrade(2, true)),
       throwsStateError,
     );
-    s = MatchEngine.apply(s, const EndTurn());
-    final roll = MatchEngine.expectedDice(s);
-    s = MatchEngine.apply(s, RollDice(roll.$1, roll.$2));
-    if (s.phase == MatchPhase.bandit) {
-      s = MatchEngine.apply(s, MoveBandit((s.banditTile + 1) % 19));
-    }
     s = MatchEngine.apply(s, RespondTrade(1, true, offerId: firstOffer));
     conserved(s);
     expect(

@@ -207,9 +207,9 @@ final List<RuleSection> rulesReference = [
             'Eligible players can accept or decline, or propose different '
             'terms. An open offer goes to the first player to accept. '
             'Both sides must still have the goods when the trade settles. '
-            'You can answer on your own turn or while the proposer is '
-            'taking actions. Offers expire when the proposer’s next turn '
-            'begins, and the proposer can withdraw an offer on their turn.',
+            'Offers last only for the current turn: every unanswered offer '
+            'expires when it ends. You can withdraw your own offer before '
+            'then. With Auto-skip bot moves on, computers do not trade.',
       ),
     ],
   ),

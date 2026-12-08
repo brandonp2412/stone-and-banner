@@ -23,8 +23,9 @@ part 'p2p_room_signalling.dart';
 part 'p2p_room_bots.dart';
 part 'p2p_room_messages.dart';
 
-MatchEvent? _chooseMultiplayerBotEvent((MatchState, BotDifficulty) input) =>
-    HeuristicAi(difficulty: input.$2).choose(input.$1);
+MatchEvent? _chooseMultiplayerBotEvent(
+  (MatchState, BotDifficulty, bool) input,
+) => HeuristicAi(difficulty: input.$2, trades: input.$3).choose(input.$1);
 
 String _randomId(int bytes) {
   final rng = Random.secure();
@@ -52,11 +53,15 @@ class P2pRoom extends ChangeNotifier {
       commit: _commitBotMove,
       isComputerSeat: botSeats.contains,
       difficulty: () => botDifficulty,
+      trades: () => !autoSkipBots,
       delay: botMoveDelay,
       decide:
           botDecisionForTest ??
-          (state) =>
-              compute(_chooseMultiplayerBotEvent, (state, botDifficulty)),
+          (state) => compute(_chooseMultiplayerBotEvent, (
+            state,
+            botDifficulty,
+            !autoSkipBots,
+          )),
       onError: _handleBotFailure,
     );
     _rtc = P2pTransport(_onEvent);

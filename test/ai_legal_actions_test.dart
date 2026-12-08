@@ -76,7 +76,7 @@ void main() {
     },
   );
 
-  test('AI cannot accept an offer from a player still discarding', () {
+  test('AI cannot answer an offer while its proposer is discarding', () {
     final initial = newMatch(413).copyWith(phase: MatchPhase.actions);
     final players = initial.players.toList();
     players[0] = players[0].copyWith(stores: {Resource.wood: 3});
@@ -90,12 +90,11 @@ void main() {
       parallelDiscards: true,
       pendingDiscards: {0: 1},
     );
-    final replies = AiActionAdapter.observe(
-      pending,
-      1,
-    ).legalActions.whereType<RespondTrade>();
-    expect(replies.single.accept, isFalse);
-    expect(() => MatchEngine.apply(pending, replies.single), returnsNormally);
+    expect(() => AiActionAdapter.observe(pending, 1), throwsStateError);
+    expect(
+      () => MatchEngine.apply(pending, const RespondTrade(1, false)),
+      throwsStateError,
+    );
   });
 
   test('setup and dice emit only accepted engine events', () {

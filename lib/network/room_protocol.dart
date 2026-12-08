@@ -375,7 +375,7 @@ abstract final class RoomProtocol {
         receive: e['receive'] == null ? null : good('receive'),
       ),
       'cardDiscard' => DiscardStrategyCard(intAt('hand')),
-      'end' => const EndTurn(),
+      'end' => EndTurn(expiresOffers: e['expiresOffers'] == true),
       _ => throw const FormatException('Unknown room event.'),
     };
   }

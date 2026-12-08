@@ -45,8 +45,8 @@ part 'app_setup.dart';
 part 'app_settings.dart';
 part 'app_local_storage.dart';
 
-MatchEvent? _chooseComputerEvent((MatchState, BotDifficulty) input) =>
-    HeuristicAi(difficulty: input.$2).choose(input.$1);
+MatchEvent? _chooseComputerEvent((MatchState, BotDifficulty, bool) input) =>
+    HeuristicAi(difficulty: input.$2, trades: input.$3).choose(input.$1);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -548,12 +548,17 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       commit: _commitAi,
       isComputerSeat: (seat) => aiSeats.contains(seat),
       difficulty: () => matchBotDifficulty,
+      trades: () => !autoSkipBots,
       // Give each committed computer action room for its on-screen animation.
       delay: const Duration(milliseconds: 2400),
       humanOfferDelay: const Duration(milliseconds: 800),
       decide:
           widget.aiDecisionForTest ??
-          (state) => compute(_chooseComputerEvent, (state, matchBotDifficulty)),
+          (state) => compute(_chooseComputerEvent, (
+            state,
+            matchBotDifficulty,
+            !autoSkipBots,
+          )),
       onError: _onLocalAiFailure,
     );
     for (final name in names) {

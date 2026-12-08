@@ -95,7 +95,6 @@ void main() {
       const ProposeTrade(2, Resource.wood, 1, Resource.brick, 1),
     );
     final id = s.offers.single.id;
-    s = nextActionTurn(s); // Cora
     s = MatchEngine.apply(s, RespondTrade(2, false, offerId: id));
     expect(latestTradeFeedback(s), contains('declined'));
     expect(latestTradeFeedback(s, viewer: 0), isNull);
@@ -111,7 +110,6 @@ void main() {
     );
     final first = s.offers.single;
     final woodHeld = s.players[0].stores[Resource.wood]!;
-    s = nextActionTurn(s); // Ben
     s = MatchEngine.apply(
       s,
       ProposeTrade(0, Resource.brick, 2, Resource.wood, 1, counterOf: first.id),
@@ -119,9 +117,6 @@ void main() {
     final second = s.offers.single;
     expect(second.isCounter, isTrue);
     expect(s.players[0].stores[Resource.wood], woodHeld);
-    s = nextActionTurn(s); // Cora
-    s = nextActionTurn(s); // Dee
-    s = nextActionTurn(s); // Ada
     s = MatchEngine.apply(
       s,
       ProposeTrade(
@@ -202,7 +197,6 @@ void main() {
       s,
       const ProposeTrade(1, Resource.wood, 1, Resource.brick, 1),
     );
-    s = nextActionTurn(s);
     final events = <MatchEvent>[];
     await tester.pumpWidget(
       MaterialApp(

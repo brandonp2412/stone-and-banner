@@ -782,7 +782,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       'Wait for the room to sync before acting.',
     _ when s.pendingDiscards.containsKey(viewerSeat) =>
       'Choose resources to discard first.',
-    _ when s.blocksTurnForDiscard => 'Wait for the active player to discard.',
+    _ when s.blocksTurnForDiscard => 'Wait for everyone to discard.',
     _ when widget.observing || s.actingSeat != viewerSeat =>
       "It's not your turn.",
     _ when s.tactical != null => 'Resolve or pass the response first.',

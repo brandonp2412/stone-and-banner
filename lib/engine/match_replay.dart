@@ -112,7 +112,7 @@ MatchState _importReplay(String json) {
         e['windowId'] as int,
         e['player'] as int,
       ),
-      'end' => const EndTurn(),
+      'end' => EndTurn(expiresOffers: e['expiresOffers'] == true),
       _ => throw FormatException('Unknown event type.'),
     };
   });

@@ -184,7 +184,7 @@ class HostedRoom {
       final current = state;
       if (current == null) throw StateError('Match not started.');
       final input = RoomProtocol.eventFromJson(wire);
-      // Concurrent discards commute with unrelated moves on the same turn.
+      // Concurrent discards commute with each other on the same turn.
       final intervening = base >= 0 && base <= version
           ? current.events.skip(base).toList()
           : null;
@@ -197,13 +197,16 @@ class HostedRoom {
       if (base != version && !concurrent) {
         throw StateError('Stale view; resynchronise.');
       }
-      final event = input is RollDice
-          ? RollDice(
-              MatchEngine.expectedDice(current).$1,
-              MatchEngine.expectedDice(current).$2,
-              parallelDiscards: true,
-            )
-          : input;
+      // The host owns the rules each event is recorded under.
+      final event = switch (input) {
+        RollDice() => RollDice(
+          MatchEngine.expectedDice(current).$1,
+          MatchEngine.expectedDice(current).$2,
+          parallelDiscards: true,
+        ),
+        EndTurn() => const EndTurn(),
+        _ => input,
+      };
       if (event is ProposeTrade &&
           event.counterOf != null &&
           !current.offers.any(

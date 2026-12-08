@@ -218,13 +218,14 @@ class MatchState {
   final int invasionAid;
   final Map<int, int> pendingDiscards;
   final bool parallelDiscards;
-  bool get blocksTurnForDiscard =>
-      pendingDiscards.isNotEmpty &&
-      (!parallelDiscards || pendingDiscards.containsKey(active));
+
+  /// Nobody else plays until every owed discard is in. [parallelDiscards]
+  /// only lets those players choose in any order.
+  bool get blocksTurnForDiscard => pendingDiscards.isNotEmpty;
   bool canDiscard(int seat) =>
       pendingDiscards.containsKey(seat) &&
       (parallelDiscards || actingSeat == seat);
-  int get actingSeat => !parallelDiscards && pendingDiscards.isNotEmpty
+  int get actingSeat => pendingDiscards.isNotEmpty
       ? pendingDiscards.keys.first
       : tactical?.responder ?? active;
   final List<MatchEvent> events;

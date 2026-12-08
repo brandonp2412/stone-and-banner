@@ -259,9 +259,15 @@ class DiscardStrategyCard extends MatchEvent {
 }
 
 class EndTurn extends MatchEvent {
-  const EndTurn();
+  const EndTurn({this.expiresOffers = true});
+
+  /// False only for turns recorded while offers carried across turns.
+  final bool expiresOffers;
   @override
-  Map<String, Object?> toJson() => {'type': 'end'};
+  Map<String, Object?> toJson() => {
+    'type': 'end',
+    if (expiresOffers) 'expiresOffers': true,
+  };
 }
 
 /// Private-history placeholder in a network view. Never replay or dispatch.

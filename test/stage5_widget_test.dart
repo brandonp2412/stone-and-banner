@@ -314,7 +314,7 @@ void main() {
     expect(updated.invasionAid, 2);
   });
 
-  testWidgets('standing offer on another turn opens a reply modal', (
+  testWidgets('an unanswered offer does not follow into the next turn', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(844, 390);
@@ -339,19 +339,8 @@ void main() {
         MoveBandit((s.banditTile + 1) % s.board.tiles.length),
       );
     }
-    var updated = s;
-    await showMatch(tester, s, (v) => updated = v);
-    // Incoming trades now open immediately instead of requiring a Trade tab.
-    expect(find.text('Trade offer'), findsOneWidget);
-    expect(find.text('From Ada'), findsOneWidget);
-    expect(find.text('Counter'), findsOneWidget);
-    expect(find.text('Accept').hitTestable(), findsOneWidget);
-    await tester.tap(
-      find.byKey(ValueKey('accept-offer-${s.offers.single.id}')),
-    );
-    await tester.pumpAndSettle();
-    expect(updated.offers, isEmpty);
-    expect(updated.players[1].stores[Resource.wood], greaterThanOrEqualTo(1));
+    await showMatch(tester, s, (_) {});
+    expect(s.offers, isEmpty);
     expect(find.text('Trade offer'), findsNothing);
     expect(tester.takeException(), isNull);
   });

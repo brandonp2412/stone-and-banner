@@ -112,7 +112,8 @@ class AiStrategySignals {
 /// The host still applies selected events through MatchEngine.apply. The AI
 /// cannot act for a different seat or reuse a stale observation.
 abstract final class AiActionAdapter {
-  static AiTurnView observe(MatchState state, int seat) {
+  /// With [trades] off the bot can only turn down or withdraw offers.
+  static AiTurnView observe(MatchState state, int seat, {bool trades = true}) {
     RangeError.checkValidIndex(seat, state.players, 'seat');
     final expected = state.actingSeat;
     if (seat != expected) {
@@ -194,6 +195,12 @@ abstract final class AiActionAdapter {
         case MatchPhase.finished:
           break;
       }
+    }
+
+    if (!trades) {
+      actions.removeWhere(
+        (e) => e is ProposeTrade || (e is RespondTrade && e.accept),
+      );
     }
 
     // Preserve enumeration order, de-duplicating by canonical replay payload.

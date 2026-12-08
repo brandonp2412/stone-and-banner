@@ -16,8 +16,16 @@ MatchState _apply(
         event is TimeoutTactical,
     'Resolve or pass the tactical window first.',
   );
+  // Rooms once let the turn continue past other players' discards, settling
+  // them automatically. Only saved logs from then may still do that.
+  final backgroundDiscard =
+      replaying &&
+      state.parallelDiscards &&
+      !state.pendingDiscards.containsKey(state.active);
   MatchEngine._require(
-    !state.blocksTurnForDiscard || event is DiscardResources,
+    !state.blocksTurnForDiscard ||
+        event is DiscardResources ||
+        backgroundDiscard,
     'Choose resources to discard first.',
   );
   var s = state;
@@ -288,7 +296,7 @@ MatchState _apply(
           event.tile != s.banditTile,
       'Choose another tile.',
     );
-    // Resolve the victim's debt before stealing, without waiting for input.
+    // Legacy background discard: settle the victim's debt before stealing.
     if (s.parallelDiscards &&
         event.victim != null &&
         s.canDiscard(event.victim!)) {
@@ -613,9 +621,13 @@ MatchState _apply(
     }
     final next =
         s.turnOrder[(s.turnOrder.indexOf(s.active) + 1) % s.players.length];
-    // Expire any offer when its proposer next receives the action turn.
-    // Its target has necessarily had a full opportunity to accept.
-    s = s.copyWith(offers: s.offers.where((o) => o.proposer != next).toList());
+    // Offers last only for the turn they were made in. Older logs kept them
+    // until their proposer's next turn.
+    s = s.copyWith(
+      offers: event.expiresOffers
+          ? const []
+          : s.offers.where((o) => o.proposer != next).toList(),
+    );
     final newRound = s.round + (next == s.turnOrder.first ? 1 : 0);
     final pressure = s.reaverPressure + (next == s.turnOrder.first ? 1 : 0);
     s = s.copyWith(
@@ -666,8 +678,8 @@ MatchState _apply(
       }
     }
   }
-  // An attack that changes a pending player's hand invalidates their open
-  // selection; settle that debt immediately rather than leaving stale choices.
+  // Legacy background discard: an attack that changed a pending player's hand
+  // settled their debt immediately.
   if (s.parallelDiscards && event is! RollDice && event is! DiscardResources) {
     for (final seat in s.pendingDiscards.keys.toList()) {
       if (Resource.values.any(

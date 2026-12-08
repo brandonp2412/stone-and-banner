@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stone_and_banner/engine/ai.dart';
 import 'package:stone_and_banner/engine/ai_turn_coordinator.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/trade_feedback.dart';
+
+import 'advanced_test.dart' show draft, fund;
 
 MatchState _fundedGame({bool secondBotCanPay = true}) {
   final fresh = MatchEngine.newGame([
@@ -23,12 +26,14 @@ Future<MatchState> _resolve(
   MatchState state, {
   Duration delay = Duration.zero,
   bool networkStyleCommit = false,
+  bool trades = true,
 }) async {
   final errors = <Object>[];
   final coordinator = AiTurnCoordinator(
     read: () => state,
     isComputerSeat: (seat) => seat != 0,
     delay: delay,
+    trades: () => trades,
     commit: (expected, next) {
       expect(identical(expected, state), isTrue);
       // Hosted rooms replay the event and keep a new (non-identical) state.
@@ -59,6 +64,36 @@ void main() {
     expect(
       latestTradeFeedback(state, viewer: 0),
       contains('Bob, Alice declined'),
+    );
+  });
+
+  test('bots that do not trade turn down a deal they would take', () async {
+    final initial = MatchEngine.apply(
+      _fundedGame(),
+      const ProposeTrade(-1, Resource.wood, 3, Resource.wheat, 1),
+    );
+    final state = await _resolve(initial, trades: false);
+    expect(state.events.whereType<RespondTrade>().map((r) => r.accept), [
+      false,
+      false,
+    ]);
+    expect(state.players[0].stores[Resource.wood], 3);
+  });
+
+  test('bots that do not trade are never offered a proposal', () {
+    var state = draft(55, 3).copyWith(phase: MatchPhase.actions);
+    state = fund(state, 0, {Resource.wood: 3});
+    expect(
+      AiActionAdapter.observe(state, 0).legalActions.whereType<ProposeTrade>(),
+      isNotEmpty,
+    );
+    expect(
+      AiActionAdapter.observe(
+        state,
+        0,
+        trades: false,
+      ).legalActions.whereType<ProposeTrade>(),
+      isEmpty,
     );
   });
 

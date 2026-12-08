@@ -88,53 +88,46 @@ MatchState rollOrResolve(MatchState s) {
 }
 
 void main() {
-  test(
-    'standing offer survives turns, accepts once, and replays end-to-end',
-    () {
-      MatchState? result;
-      for (var seed = 1; seed < 300 && result == null; seed++) {
-        var s = rollOrResolve(draft(seed));
-        final gives = Resource.values
-            .where((r) => (s.players[0].stores[r] ?? 0) > 0)
-            .toList();
-        final wants = Resource.values
-            .where((r) => (s.players[1].stores[r] ?? 0) > 0)
-            .toList();
-        if (gives.isEmpty || wants.isEmpty) continue;
-        final give = gives.first;
-        final want = wants.where((r) => r != give).firstOrNull;
-        if (want == null) continue;
-        s = MatchEngine.apply(s, ProposeTrade(1, give, 1, want, 1));
-        final id = s.offers.single.id;
-        conserved(s);
-        expect(s.players[0].stores[give] ?? 0, greaterThanOrEqualTo(0));
-        final immediate = MatchEngine.apply(
-          s,
-          RespondTrade(1, true, offerId: id),
-        );
-        expect(immediate.active, 0);
-        expect(immediate.offers, isEmpty);
-        conserved(immediate);
-        s = MatchEngine.apply(s, const EndTurn());
-        expect(s.active, 1);
-        s = rollOrResolve(s);
-        if ((s.players[1].stores[want] ?? 0) == 0) continue;
-        final before = s.players[1].stores[give] ?? 0;
-        s = MatchEngine.apply(s, RespondTrade(1, true, offerId: id));
-        expect(s.players[1].stores[give], before + 1);
-        expect(s.offers, isEmpty);
-        expect(
-          () => MatchEngine.apply(s, RespondTrade(1, true, offerId: id)),
-          throwsStateError,
-        );
-        conserved(s);
-        final restored = MatchEngine.importReplay(MatchEngine.exportReplay(s));
-        expect(MatchEngine.snapshot(restored), MatchEngine.snapshot(s));
-        result = s;
-      }
-      expect(result, isNotNull);
-    },
-  );
+  test('offer expires when its turn ends and replays end-to-end', () {
+    MatchState? result;
+    for (var seed = 1; seed < 300 && result == null; seed++) {
+      var s = rollOrResolve(draft(seed));
+      final gives = Resource.values
+          .where((r) => (s.players[0].stores[r] ?? 0) > 0)
+          .toList();
+      final wants = Resource.values
+          .where((r) => (s.players[1].stores[r] ?? 0) > 0)
+          .toList();
+      if (gives.isEmpty || wants.isEmpty) continue;
+      final give = gives.first;
+      final want = wants.where((r) => r != give).firstOrNull;
+      if (want == null) continue;
+      s = MatchEngine.apply(s, ProposeTrade(1, give, 1, want, 1));
+      final id = s.offers.single.id;
+      conserved(s);
+      expect(s.players[0].stores[give] ?? 0, greaterThanOrEqualTo(0));
+      final immediate = MatchEngine.apply(
+        s,
+        RespondTrade(1, true, offerId: id),
+      );
+      expect(immediate.active, 0);
+      expect(immediate.offers, isEmpty);
+      conserved(immediate);
+      s = MatchEngine.apply(s, const EndTurn());
+      expect(s.active, 1);
+      expect(s.offers, isEmpty);
+      s = rollOrResolve(s);
+      expect(
+        () => MatchEngine.apply(s, RespondTrade(1, true, offerId: id)),
+        throwsStateError,
+      );
+      conserved(s);
+      final restored = MatchEngine.importReplay(MatchEngine.exportReplay(s));
+      expect(MatchEngine.snapshot(restored), MatchEngine.snapshot(s));
+      result = s;
+    }
+    expect(result, isNotNull);
+  });
 
   test(
     'counter replaces offers; expiration and withdrawal leave hands unchanged',
@@ -163,7 +156,6 @@ void main() {
         ),
         throwsStateError,
       );
-      s = rollOrResolve(MatchEngine.apply(s, const EndTurn()));
       s = MatchEngine.apply(
         s,
         ProposeTrade(
@@ -192,10 +184,6 @@ void main() {
         ),
         throwsStateError,
       );
-      s = rollOrResolve(MatchEngine.apply(s, const EndTurn()));
-      s = MatchEngine.apply(s, const EndTurn());
-      expect(s.active, 0);
-      s = rollOrResolve(s);
       s = MatchEngine.apply(s, RespondTrade(0, true, offerId: counter.id));
       conserved(s);
       expect(s.offers, isEmpty);
@@ -216,10 +204,7 @@ void main() {
         s,
         const ProposeTrade(2, Resource.wood, 1, Resource.brick, 1),
       );
-      s = rollOrResolve(MatchEngine.apply(s, const EndTurn()));
-      s = rollOrResolve(MatchEngine.apply(s, const EndTurn()));
       s = MatchEngine.apply(s, const EndTurn());
-      expect(s.active, 0);
       expect(s.offers, isEmpty);
       conserved(s);
     },

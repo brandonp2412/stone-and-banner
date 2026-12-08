@@ -88,7 +88,7 @@ void main() {
     },
   );
 
-  test('parallel discard does not block the active player', () {
+  test('a rival discard blocks the turn instead of being auto-settled', () {
     final before = seven().copyWith(active: 1);
     final (a, b) = MatchEngine.expectedDice(before);
     final rolled = MatchEngine.apply(
@@ -96,26 +96,23 @@ void main() {
       RollDice(a, b, parallelDiscards: true),
     );
     expect(rolled.pendingDiscards, {0: 4});
-    expect(rolled.actingSeat, 1);
+    expect(rolled.blocksTurnForDiscard, isTrue);
+    expect(rolled.actingSeat, 0);
     expect(rolled.canDiscard(0), isTrue);
-    expect(rolled.blocksTurnForDiscard, isFalse);
-    final move = MatchEngine.idleEvent(rolled)!;
-    expect(move, isA<MoveBandit>());
-    final moved = MatchEngine.apply(rolled, move);
-    expect(moved.phase, MatchPhase.actions);
-    expect(moved.pendingDiscards, {0: 4});
+    final tile = (rolled.banditTile + 1) % rolled.board.tiles.length;
+    for (final event in [MoveBandit(tile, victim: 0), const EndTurn()]) {
+      expect(() => MatchEngine.apply(rolled, event), throwsStateError);
+    }
+    expect(MatchEngine.idleEvent(rolled), isA<DiscardResources>());
     final chosen = MatchEngine.apply(
-      moved,
+      rolled,
       DiscardResources(0, {Resource.wheat: 4}),
     );
-    expect(chosen.pendingDiscards, isEmpty);
-    expect(chosen.active, 1);
-    final ended = MatchEngine.apply(moved, const EndTurn());
-    expect(ended.pendingDiscards, isEmpty);
-    expect(ended.players[0].stores.values.fold<int>(0, (a, b) => a + b), 5);
+    expect(chosen.blocksTurnForDiscard, isFalse);
+    expect(chosen.actingSeat, 1);
     final view = RoomProtocol.readView(RoomProtocol.view(rolled, 1));
     expect(view.parallelDiscards, isTrue);
-    expect(view.actingSeat, 1);
+    expect(view.blocksTurnForDiscard, isTrue);
   });
 
   test('parallel discards can be submitted in any order', () {
