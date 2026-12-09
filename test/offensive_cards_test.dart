@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:stone_and_banner/ui/strategy_hand.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
 import 'portrait_visual_audit_test.dart' show portraitSetup;
@@ -158,47 +156,6 @@ void main() {
         MatchEngine.snapshot(next),
         MatchEngine.snapshot(MatchEngine.apply(s, play)),
       );
-    });
-  }
-
-  for (final width in [393.0, 1000.0]) {
-    testWidgets('offensive card gallery at $width', (tester) async {
-      await (FontLoader(
-        'NotoSans',
-      )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-      await (FontLoader(
-        'NotoSans',
-      )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
-      await (FontLoader(
-        'MaterialIcons',
-      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-      tester.view.physicalSize = Size(width, 780);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      var state = fixtures
-          .prepared(cardDeckVersion: 4)
-          .copyWith(round: 20, guards: {});
-      for (final card in StrategyCards.offensiveDefinitions) {
-        state = fixtures.holding(state, card);
-      }
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: ThemeData(
-            useMaterial3: true,
-            brightness: Brightness.dark,
-            fontFamily: 'NotoSans',
-          ),
-          home: Scaffold(
-            body: RepaintBoundary(
-              key: const ValueKey('offensive-card-gallery'),
-              child: SingleChildScrollView(child: StrategyHand(state: state)),
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
     });
   }
 

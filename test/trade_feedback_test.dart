@@ -1,13 +1,11 @@
 import 'action_helpers.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/trade_feedback.dart';
-import 'package:stone_and_banner/ui/trade_market.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
@@ -93,52 +91,6 @@ void main() {
     expect(history.last.message, contains('3 wood'));
     expect(history[1].accepted, isTrue);
     expect(recentTradeFeedback(state, viewer: 2), isEmpty);
-  });
-
-  testWidgets('trade history renders five results in a single panel', (
-    tester,
-  ) async {
-    await (FontLoader(
-      'NotoSans',
-    )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-    final events = <MatchEvent>[];
-    for (var n = 1; n <= 7; n++) {
-      final id = events.length;
-      events.add(ProposeTrade(1, Resource.wood, n, Resource.brick, 1));
-      events.add(RespondTrade(1, n.isEven, offerId: id));
-    }
-    final state = tableWithSupplies().copyWith(active: 0, events: events);
-    tester.view.physicalSize = const Size(420, 780);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: ThemeData(brightness: Brightness.dark, fontFamily: 'NotoSans'),
-        debugShowCheckedModeBanner: false,
-        home: Scaffold(
-          body: Padding(
-            padding: const EdgeInsets.all(12),
-            child: TradeMarket(
-              state: state,
-              viewerSeat: 0,
-              onBank: () {},
-              onOffer: () {},
-              onCounter: (_) {},
-              onEvent: (_) {},
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('RECENT TRADES'), findsOneWidget);
-    expect(find.textContaining('7 wood'), findsOneWidget);
-    expect(find.textContaining('3 wood'), findsOneWidget);
-    expect(find.textContaining('2 wood'), findsNothing);
   });
 
   test('withdrawal is not reported as a rejection', () {

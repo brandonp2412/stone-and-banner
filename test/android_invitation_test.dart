@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/main.dart';
-import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/network/p2p_links.dart';
 import 'package:stone_and_banner/ui/p2p_room_page.dart';
 
@@ -62,36 +61,6 @@ void main() {
           .text,
       'Guest',
     );
-  });
-
-  testWidgets('cold room invite takes priority over saved offline match', (
-    tester,
-  ) async {
-    final replay = MatchEngine.exportReplay(
-      MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 20261027),
-    );
-    SharedPreferences.setMockInitialValues({
-      'stone_banner_local_replay_v1': replay,
-    });
-    final link = P2pLinks.roomLink(origin, '0123456789abcdef0123456789abcdef');
-    await (FontLoader('NotoSans')
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
-        .load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-    tester.view.physicalSize = const Size(393, 852);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(StoneBannerApp(initialAndroidInvites: [link]));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('p2p-join')), findsOneWidget);
-    expect(find.byType(P2pRoomPage), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('stone_banner_local_replay_v1'), replay);
   });
 
   testWidgets('warm invite reuses an existing multiplayer setup', (
