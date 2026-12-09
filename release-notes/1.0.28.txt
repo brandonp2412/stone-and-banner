@@ -1,0 +1,3 @@
+- Fixed offers not expiring each turn, discards not blocking play, and bots trading after an auto-skip.
+- The Done button is now readable in light theme.
+- New light-mode launcher icon.
