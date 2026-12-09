@@ -842,10 +842,7 @@ extension _MatchActionPanel on _MatchViewState {
             },
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: 'NotoSans',
-              color: gameColor(context, const Color(0xff172b33)),
-            ),
+            style: const TextStyle(fontFamily: 'NotoSans'),
           ),
         ),
       ),

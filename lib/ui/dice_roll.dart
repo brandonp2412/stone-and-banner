@@ -60,10 +60,7 @@ class _DiceRollState extends State<DiceRoll>
 
   @override
   Widget build(BuildContext context) {
-    final colors = [
-      gameColor(context, const Color(0xffefd6a3)),
-      gameColor(context, const Color(0xff70d8bf)),
-    ];
+    const colors = [Color(0xffefd6a3), Color(0xff70d8bf)];
     final labelStyle = Theme.of(context).textTheme.headlineSmall?.copyWith(
       color: gameColor(context, Colors.white),
       shadows: Theme.of(context).brightness == Brightness.dark
