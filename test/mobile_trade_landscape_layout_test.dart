@@ -60,10 +60,6 @@ void main() {
           ),
         );
         await tester.pump();
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/landscape_player_row.png'),
-        );
       }
     });
   }

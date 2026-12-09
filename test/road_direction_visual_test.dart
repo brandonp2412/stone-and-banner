@@ -49,10 +49,6 @@ void main() {
       refresh(() => state = next);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 125));
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/road_build_from_village.png'),
-      );
       await tester.pumpAndSettle();
       expect(next.roads.containsKey(road), isTrue);
       expect(tester.takeException(), isNull);

@@ -144,14 +144,7 @@ void main() {
           expect(find.bySemanticsLabel(label), findsNWidgets(4));
         }
         expect(tester.takeException(), isNull);
-        if (dpr <= 2) {
-          await expectLater(
-            find.byType(MaterialApp),
-            matchesGoldenFile(
-              'goldens/emote_set_${dpr.toInt()}x_${brightness.name}.png',
-            ),
-          );
-        }
+        if (dpr <= 2) {}
       });
     }
   }

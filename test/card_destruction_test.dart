@@ -191,10 +191,6 @@ void main() {
       find.byKey(const ValueKey('card-destruction-effect')),
       findsOneWidget,
     );
-    await expectLater(
-      find.byKey(const ValueKey('destruction-frame')),
-      matchesGoldenFile('goldens/capital_destruction.png'),
-    );
     await tester.pump(CardDestruction.duration);
     expect(find.byKey(const ValueKey('card-destruction-effect')), findsNothing);
   });

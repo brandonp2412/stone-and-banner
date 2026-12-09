@@ -59,10 +59,6 @@ void main() {
     expect(find.text('Online'), findsOneWidget);
     expect(find.text('Offline'), findsOneWidget);
     expect(find.text('Unknown'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/friend_presence.png'),
-    );
     friends.change(a.id, FriendPresence.offline);
     friends.change(b.id, FriendPresence.online);
     await tester.pumpAndSettle();

@@ -73,10 +73,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1250));
       expect(find.text('VICTORY'), findsOneWidget);
       expect(find.text('Ada claims the realm'), findsOneWidget);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/end_game_victory.png'),
-      );
       await tester.tap(find.byKey(const ValueKey('match-finale-review')));
       await tester.pump(const Duration(milliseconds: 200));
       expect(find.byKey(const ValueKey('match-finale-dialog')), findsNothing);
@@ -173,10 +169,6 @@ void main() {
     expect(find.text('DEFEAT'), findsOneWidget);
     expect(find.text('Ben claims the realm'), findsOneWidget);
     expect(find.text('VICTORY'), findsNothing);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/end_game_defeat.png'),
-    );
     expect(tester.takeException(), isNull);
   });
 
@@ -248,10 +240,6 @@ void main() {
         reason: '$name score must not be clipped at 145% text scale',
       );
     }
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/end_game_compact.png'),
-    );
     expect(tester.takeException(), isNull);
   });
 

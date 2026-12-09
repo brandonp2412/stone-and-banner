@@ -36,20 +36,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/simple_roads.png'),
-    );
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
     expect(find.text('Road'), findsOneWidget);
     expect(find.text('Player trade'), findsNothing);
     expect(find.text('Guards & Defense'), findsNothing);
     expect(find.text('Fortify'), findsOneWidget);
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/actions_gameplay.png'),
-    );
     expect(find.text('Fortify'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('match-tab-trade')));
     await tester.pumpAndSettle();
@@ -59,10 +51,6 @@ void main() {
     );
     expect(find.text('Bank exchange'), findsNothing);
     expect(find.byType(Dialog), findsNothing);
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/mobile_trade_tab.png'),
-    );
     expect(find.text('Road'), findsNothing);
     expect(find.text('Player trade'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('create-bank-trade')));

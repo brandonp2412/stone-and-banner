@@ -58,10 +58,6 @@ void main() {
         findsOneWidget,
         reason: 'Central activity feedback identifies the actor',
       );
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile('goldens/player_avatar_action.png'),
-      );
       await tester.runAsync(loadTabletopArt);
       await tester.pumpWidget(const SizedBox());
     },

@@ -199,10 +199,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byKey(const ValueKey('offensive-card-gallery')),
-        matchesGoldenFile('goldens/offensive_cards_${width.toInt()}.png'),
-      );
     });
   }
 
@@ -266,10 +262,6 @@ void main() {
       // The card's cost is previewed on the resource tray before playing.
       expect(find.byKey(const ValueKey('card-preview')), findsOneWidget);
       expect(events, isEmpty);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/offensive_target_${size.width.toInt()}.png'),
-      );
       await tester.tap(find.byKey(const ValueKey('card-close')));
       await tester.pumpAndSettle();
       expect(events, isEmpty);

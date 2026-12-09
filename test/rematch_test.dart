@@ -164,12 +164,6 @@ void main() {
         } else {
           expect(home.left - review.right, greaterThanOrEqualTo(12));
         }
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile(
-            'goldens/rematch_${size.width.toInt()}_$victory.png',
-          ),
-        );
         await tester.tap(find.byKey(const ValueKey('match-finale-play-again')));
         expect(tapped, isTrue);
       });

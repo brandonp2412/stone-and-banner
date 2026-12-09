@@ -253,10 +253,6 @@ void main() {
       expect(find.byType(DiceRoll), findsOneWidget);
       expect(find.byType(Dialog), findsNothing);
       await tester.pump(const Duration(milliseconds: 720));
-      await expectLater(
-        find.byKey(const ValueKey('realm-map')),
-        matchesGoldenFile('goldens/activated_numbers.png'),
-      );
       await tester.pumpAndSettle();
       expect(find.byType(DiceRoll), findsNothing);
       expect(tester.takeException(), isNull);

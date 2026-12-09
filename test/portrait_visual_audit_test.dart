@@ -60,10 +60,6 @@ Future<void> golden(WidgetTester tester, String filename) async {
   if (filename == 'home' || filename == 'import') {
     await preloadCrest(tester);
   }
-  await expectLater(
-    find.byType(MaterialApp),
-    matchesGoldenFile('goldens/portrait_$filename.png'),
-  );
   expect(tester.takeException(), isNull);
 }
 

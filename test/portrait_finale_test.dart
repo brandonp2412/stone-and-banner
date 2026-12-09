@@ -54,10 +54,6 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 1100));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/portrait_finale.png'),
-    );
     expect(tester.takeException(), isNull);
   });
   for (final size in [

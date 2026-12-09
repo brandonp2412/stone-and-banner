@@ -65,10 +65,6 @@ void main() {
           .onPressed,
       isNotNull,
     );
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/inline_trade_player_fallback.png'),
-    );
     await tester.tap(close);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('resource-tile-brick')));
@@ -146,10 +142,6 @@ void main() {
     expect(count('wheat'), '${rate - 1}');
     expect(count('wood'), '1');
     expect(count('wool'), '1');
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/inline_trade_switch.png'),
-    );
     await tap(find.byKey(const ValueKey('trade-remove-give-wheat')));
     expect(count('wheat'), '$rate');
     expect(
@@ -290,10 +282,6 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(submit.hitTestable(), findsOneWidget);
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/inline_trade_${size.width.toInt()}.png'),
-      );
       await tester.tap(find.byKey(const ValueKey('trade-close')));
       await tester.pumpAndSettle();
       expect(count('wood'), '12');

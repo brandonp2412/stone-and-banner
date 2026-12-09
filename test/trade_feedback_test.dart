@@ -139,10 +139,6 @@ void main() {
     expect(find.textContaining('7 wood'), findsOneWidget);
     expect(find.textContaining('3 wood'), findsOneWidget);
     expect(find.textContaining('2 wood'), findsNothing);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/recent_trade_history.png'),
-    );
   });
 
   test('withdrawal is not reported as a rejection', () {

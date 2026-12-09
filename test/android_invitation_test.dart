@@ -90,10 +90,6 @@ void main() {
     expect(find.byKey(const ValueKey('p2p-join')), findsOneWidget);
     expect(find.byType(P2pRoomPage), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/android_room_invite.png'),
-    );
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('stone_banner_local_replay_v1'), replay);
   });

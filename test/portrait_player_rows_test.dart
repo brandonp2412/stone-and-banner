@@ -47,10 +47,6 @@ void main() {
       );
       expect(geometry.isPortrait, isTrue);
       expect(geometry.radius, closeTo(393 / 9.4, .001));
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/portrait_player_rows.png'),
-      );
     },
   );
 

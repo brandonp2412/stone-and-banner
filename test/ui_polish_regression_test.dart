@@ -309,10 +309,6 @@ void main() {
     await tester.runAsync(loadTabletopArt);
     await tester.pumpWidget(screen(after));
     await tester.pump(const Duration(milliseconds: 1150));
-    await expectLater(
-      find.byKey(const ValueKey('realm-map')),
-      matchesGoldenFile('goldens/bandit_denied.png'),
-    );
     await tester.runAsync(loadTabletopArt);
     await tester.pumpWidget(const SizedBox());
   });

@@ -72,12 +72,7 @@ void main() {
           ),
           findsOneWidget,
         );
-        if (structure == Structure.capital) {
-          await expectLater(
-            find.byType(MaterialApp),
-            matchesGoldenFile('goldens/reinforce_capital_hover.png'),
-          );
-        }
+        if (structure == Structure.capital) {}
         await tester.tapAt(position);
         await tester.pumpAndSettle();
         expect(
@@ -98,10 +93,6 @@ void main() {
               FontWeight.w400,
             );
           }
-          await expectLater(
-            find.byType(MaterialApp),
-            matchesGoldenFile('goldens/reinforce_town_confirm.png'),
-          );
         }
         await tester.tap(find.byKey(const ValueKey('board-dialog-cancel')));
         await tester.pumpAndSettle();

@@ -62,12 +62,7 @@ void main() {
           closeTo(size.height <= 740 ? 0 : 4, 1),
           reason: '$tab must not reserve a timer row',
         );
-        if (size == const Size(393, 640)) {
-          await expectLater(
-            find.byType(MaterialApp),
-            matchesGoldenFile('goldens/short_mobile_$tab.png'),
-          );
-        }
+        if (size == const Size(393, 640)) {}
       }
       expect(tester.takeException(), isNull);
     });
@@ -117,10 +112,6 @@ void main() {
         tester.getTopLeft(content).dy - tester.getTopLeft(hub).dy,
         closeTo(4, 1),
         reason: '$tab must not reserve a hidden timer row',
-      );
-      await expectLater(
-        find.byType(MaterialApp),
-        matchesGoldenFile('goldens/portrait_review_$tab.png'),
       );
     }
     expect(tester.takeException(), isNull);

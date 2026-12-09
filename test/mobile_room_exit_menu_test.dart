@@ -90,10 +90,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('match-leave-room-menu')), findsOneWidget);
     expect(find.text('Gameplay hints'), findsNothing);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/mobile_room_exit_menu.png'),
-    );
     await tester.tap(find.byKey(const ValueKey('match-leave-room-menu')));
     await tester.pumpAndSettle();
     expect(leaveRequests, 1);

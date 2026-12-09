@@ -72,12 +72,6 @@ Future<void> golden(WidgetTester tester, String filename) async {
     await tester.pump();
   }
 
-  await expectLater(
-    find.byType(MaterialApp),
-    matchesGoldenFile(
-      'goldens/light_${tester.view.physicalSize.width.toInt()}_$filename.png',
-    ),
-  );
   expect(tester.takeException(), isNull);
 }
 

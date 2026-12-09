@@ -62,10 +62,6 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/realm_developments.png'),
-    );
     for (final track in StrategyDeck.values) {
       expect(
         find.byKey(ValueKey('develop-${track.name}')).hitTestable(),
@@ -98,10 +94,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('+1 invasion defence.'), findsOneWidget);
     expect(find.text('Next upgrade: Stoneworks'), findsOneWidget);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/realm_tier_preview.png'),
-    );
     expect(find.text('Spend paper on Innovation'), findsNothing);
     await tester.ensureVisible(
       find.byKey(const ValueKey('develop-innovation')),

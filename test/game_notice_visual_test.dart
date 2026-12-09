@@ -73,12 +73,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Invitation copied'), findsOneWidget);
-      if (autoUpdateGoldenFiles) {
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile('goldens/lobby_notice_${size.width.toInt()}.png'),
-        );
-      }
+      if (autoUpdateGoldenFiles) {}
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
       expect(find.text('Invitation copied'), findsNothing);

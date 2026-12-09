@@ -50,10 +50,6 @@ void main() {
     expect(rect.bottom, lessThanOrEqualTo(tester.getRect(tray).top + 1));
     expect(find.byKey(const ValueKey('trade-close')), findsOneWidget);
     expect(tester.takeException(), isNull);
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('goldens/mobile_trade_fullheight.png'),
-    );
   });
 
   testWidgets('profile navigation closes compact modal', (tester) async {

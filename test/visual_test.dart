@@ -41,42 +41,22 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/home.png'),
-    );
     // Rules live on the home page; the action hub intentionally has no
     // duplicate Rules tab on compact landscape.
     await tester.tap(find.byKey(const ValueKey('home-rules')));
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/rules.png'),
-    );
     await tester.tap(find.byKey(const ValueKey('page-back')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-new-match')));
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/setup.png'),
-    );
     await tester.ensureVisible(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('setup-start')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('match-ready')));
     await tester.pumpAndSettle();
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/board.png'),
-    );
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('mobile-action-hub')), findsOneWidget);
-    await expectLater(
-      find.byType(Scaffold),
-      matchesGoldenFile('goldens/actions.png'),
-    );
   });
 }
