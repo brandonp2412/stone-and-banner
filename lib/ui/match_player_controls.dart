@@ -28,6 +28,15 @@ extension _MatchPlayerControls on _MatchViewState {
       state: s,
       winner: champion,
       victory: won,
+      viewerSeat:
+          widget.viewingSeat ??
+          switch ([
+            for (var seat = 0; seat < s.players.length; seat++)
+              if (!widget.computerSeats.contains(seat)) seat,
+          ]) {
+            [final only] when widget.computerSeats.isNotEmpty => only,
+            _ => null,
+          },
       onReview: () => _updateView(() => _endModalDismissed = true),
       onHome: widget.onHome,
       onPlayAgain: widget.onPlayAgain,

@@ -158,12 +158,14 @@ void main() {
         final home = tester.getRect(
           find.byKey(const ValueKey('match-finale-home')),
         );
-        expect(review.top - playAgain.bottom, greaterThanOrEqualTo(12));
+        // Portrait stacks Play again above the View board/Home row; landscape
+        // puts all three on one row. Either way, keep 12dp between targets.
         if (size.width < size.height) {
-          expect(home.top - review.bottom, greaterThanOrEqualTo(12));
+          expect(review.top - playAgain.bottom, greaterThanOrEqualTo(12));
         } else {
-          expect(home.left - review.right, greaterThanOrEqualTo(12));
+          expect(review.left - playAgain.right, greaterThanOrEqualTo(12));
         }
+        expect(home.left - review.right, greaterThanOrEqualTo(12));
         await tester.tap(find.byKey(const ValueKey('match-finale-play-again')));
         expect(tapped, isTrue);
       });
