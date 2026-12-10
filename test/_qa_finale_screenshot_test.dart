@@ -33,7 +33,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 1450));
     expect(find.byKey(const ValueKey('match-finale-home')), findsOneWidget);
-    final button = tester.widget<FilledButton>(
+    final button = tester.widget<ButtonStyleButton>(
       find.byKey(const ValueKey('match-finale-home')),
     );
     expect(button.onPressed, isNotNull);
