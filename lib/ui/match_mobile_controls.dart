@@ -1,28 +1,68 @@
 part of 'match_screen.dart';
 
 extension _MatchMobileControls on _MatchViewState {
-  Widget _mobileActionsButton() => SizedBox(
-    key: _actionsHintTarget,
-    width: 128,
-    height: 42,
-    child: Semantics(
-      identifier: 'mobile-open-actions',
-      child: OutlinedButton.icon(
-        key: const ValueKey('mobile-open-actions'),
-        style: OutlinedButton.styleFrom(
-          minimumSize: Size.zero,
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          textStyle: Theme.of(context).textTheme.labelLarge
-              ?.copyWith(fontSize: 13),
-          backgroundColor: gameColor(context, const Color(0xf0182a31)),
-          foregroundColor: gameColor(context, const Color(0xffe5c183)),
-        ),
-        onPressed: _openMobileActions,
-        icon: const Icon(Icons.layers_outlined),
-        label: const Text('Actions'),
+  Widget _mobileActionsButton() {
+    final count = _cardCount;
+    final badgeColor = gameColor(context, const Color(0xffe5c183));
+    return SizedBox(
+      key: _actionsHintTarget,
+      width: 128,
+      height: 42,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: Semantics(
+              identifier: 'mobile-open-actions',
+              child: OutlinedButton.icon(
+                key: const ValueKey('mobile-open-actions'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: Size.zero,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  textStyle: Theme.of(context).textTheme.labelLarge
+                      ?.copyWith(fontSize: 13),
+                  backgroundColor: gameColor(context, const Color(0xf0182a31)),
+                  foregroundColor: gameColor(context, const Color(0xffe5c183)),
+                ),
+                onPressed: _openMobileActions,
+                icon: const Icon(Icons.layers_outlined),
+                label: const Text('Actions'),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -6,
+            right: -4,
+            child: IgnorePointer(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutBack,
+                switchOutCurve: Curves.easeIn,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: ScaleTransition(scale: animation, child: child),
+                ),
+                child: count > 0
+                    ? Badge(
+                        key: const ValueKey('actions-cards-badge'),
+                        backgroundColor: badgeColor,
+                        textColor:
+                            ThemeData.estimateBrightnessForColor(badgeColor) ==
+                                Brightness.dark
+                            ? Colors.white
+                            : const Color(0xff28271e),
+                        label: Text('$count'),
+                      )
+                    : const SizedBox.shrink(
+                        key: ValueKey('actions-cards-badge-hidden'),
+                      ),
+              ),
+            ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 
   Widget _mobileLayout() {
     if (_resourceComposerOpen) return _map(mobileFullscreen: true);
