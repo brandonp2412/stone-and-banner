@@ -33,7 +33,6 @@ const galleryNames = {
   '11-bot-setup.png',
   '12-rules.png',
   '13-settings.png',
-  '14-friends.png',
   '15-match-history.png',
   '16-import-replay.png',
   '17-placement.png',
@@ -187,7 +186,6 @@ Future<void> captureProfile(
     for (final (id, name) in [
       ('home-rules', '12-rules.png'),
       ('home-settings', '13-settings.png'),
-      ('home-friends', '14-friends.png'),
       ('home-history', '15-match-history.png'),
       ('home-import', '16-import-replay.png'),
       ('home-multiplayer', '07-multiplayer.png'),
