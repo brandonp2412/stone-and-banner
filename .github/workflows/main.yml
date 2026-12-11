@@ -28,7 +28,7 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build website
-        run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json --base-href /stone-and-banner/
+        run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --base-href /stone-and-banner/
       - name: Capture both themes
         run: |
           google-chrome --version

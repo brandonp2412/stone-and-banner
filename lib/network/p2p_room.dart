@@ -203,7 +203,6 @@ class P2pRoom extends ChangeNotifier {
 
   String? _friendId;
   String? get onlineRoomKey => _signalling != null ? _signallingKey : null;
-  String? get pushRoomKey => isHost ? _signallingKey : _guestRoomKey;
 
   void setFriendIdentity(String? id) {
     if (!validFriendId(id) || _friendId == id) return;

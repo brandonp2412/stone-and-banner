@@ -1,7 +1,0 @@
-{
-  "STONE_PUSH_URL": "https://stone-banner-notifications.brandonp2412.workers.dev",
-  "STONE_FCM_PROJECT": "stone-banner-fcm-2026",
-  "STONE_FCM_ANDROID_APP_ID": "1:560275924651:android:ab2ee5c964cc387b98f9ee",
-  "STONE_FCM_API_KEY": "AIzaSyA3J8jiIj5Z9EtjccmvxxpaauNG6nLJugo",
-  "STONE_FCM_SENDER_ID": "560275924651"
-}

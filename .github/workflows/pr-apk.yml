@@ -43,7 +43,7 @@ jobs:
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/keystore.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=keystore.jks\n' "$ANDROID_STORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > android/key.properties
       - name: Build APK
-        run: flutter build apk --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json --target-platform android-arm64 --split-per-abi
+        run: flutter build apk --release --dart-define=STONE_SIGNAL_ENABLED=true --target-platform android-arm64 --split-per-abi
       - name: Upload APK
         id: upload
         uses: actions/upload-artifact@v4

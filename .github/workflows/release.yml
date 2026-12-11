@@ -107,7 +107,7 @@ jobs:
         if: matrix.platform == 'android'
         shell: bash
         run: |
-          flutter build apk --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json --split-per-abi
+          flutter build apk --release --dart-define=STONE_SIGNAL_ENABLED=true --split-per-abi
           mkdir -p dist
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
           for abi in armeabi-v7a arm64-v8a x86_64; do
@@ -121,7 +121,7 @@ jobs:
       - name: Build Linux ZIP
         if: matrix.platform == 'linux'
         run: |
-          flutter build linux --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json
+          flutter build linux --release --dart-define=STONE_SIGNAL_ENABLED=true
           mkdir -p dist
           cd build/linux/x64/release/bundle
           zip -r "$GITHUB_WORKSPACE/dist/stone-and-banner-linux-x64.zip" .
@@ -133,7 +133,7 @@ jobs:
         if: matrix.platform == 'windows'
         shell: pwsh
         run: |
-          flutter build windows --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json
+          flutter build windows --release --dart-define=STONE_SIGNAL_ENABLED=true
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/stone-and-banner-windows-x64.zip
@@ -198,7 +198,7 @@ jobs:
           node tool/signal_worker_smoke.mjs
           node tool/friends_worker_smoke.mjs
       - name: Build website
-        run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --dart-define-from-file=config/push-public.json --base-href /stone-and-banner/
+        run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --base-href /stone-and-banner/
       - name: Bust browser bridge cache on each deployment
         run: sed -i -E "s|p2p\.js\?v=[^\"]+|p2p.js?v=$(git rev-parse HEAD)|" build/web/index.html
       - name: Generate full screenshot gallery

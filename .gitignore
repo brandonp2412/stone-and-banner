@@ -61,7 +61,3 @@ TODO.md
 # Local assistant instructions
 /AGENTS.md
 
-# Local notification deployment configuration
-/wrangler.notifications.local.jsonc
-
-/push-defines.local.json

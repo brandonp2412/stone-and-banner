@@ -526,22 +526,6 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     WidgetsBinding.instance.addObserver(this);
     _friends.onInvite = (invite) => unawaited(_showFriendInvite(invite));
     _friends.onJoin = _joinFriend;
-    _friends.push.onOpen = (event, roomKey) {
-      if (!mounted || _friends.roomActive) return;
-      unawaited(
-        WidgetsBinding.instance.endOfFrame.then((_) {
-          if (!mounted || _friends.roomActive) return;
-          _joinFriend(
-            FriendInvite(
-              '',
-              'Lobby',
-              roomKey,
-              DateTime.now().add(const Duration(minutes: 2)),
-            ),
-          );
-        }),
-      );
-    };
     if (!kIsWeb) unawaited(_friends.initialize());
     ai = AiTurnCoordinator(
       read: () => match,
