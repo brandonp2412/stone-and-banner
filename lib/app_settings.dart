@@ -351,22 +351,32 @@ extension _AppSettings on _StoneBannerAppState {
     try {
       final prefs = await SharedPreferences.getInstance();
       final now = DateTime.now().toIso8601String().substring(0, 10);
+      final name = 'stone-and-banner-data-$now.json';
+      final bytes = Uint8List.fromList(
+        utf8.encode(AppDataTransfer.export(prefs)),
+      );
+      // XFile.fromData needs path_provider's JNI bridge, which fails in
+      // release builds, so share a file in the system temp directory.
+      final File? temp = kIsWeb
+          ? null
+          : File('${Directory.systemTemp.path}/$name');
+      await temp?.writeAsBytes(bytes, flush: true);
       await SharePlus.instance.share(
         ShareParams(
           files: [
-            XFile.fromData(
-              Uint8List.fromList(utf8.encode(AppDataTransfer.export(prefs))),
-              mimeType: 'application/json',
-            ),
+            temp == null
+                ? XFile.fromData(bytes, mimeType: 'application/json')
+                : XFile(temp.path, mimeType: 'application/json'),
           ],
-          fileNameOverrides: ['stone-and-banner-data-$now.json'],
+          fileNameOverrides: [name],
           title: 'Stone & Banner app data',
           sharePositionOrigin: box == null
               ? null
               : box.localToGlobal(Offset.zero) & box.size,
         ),
       );
-    } on Object {
+    } on Object catch (e, st) {
+      debugPrint('share app data failed: $e\n$st');
       if (!context.mounted) return;
       messenger.showSnackBar(
         GameNotice.snackBar(context, 'Could not share app data.'),
