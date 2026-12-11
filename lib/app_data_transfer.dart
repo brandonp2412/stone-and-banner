@@ -58,11 +58,11 @@ class AppDataTransfer {
         _ => false,
       };
       if (!ok) throw const FormatException('Data file is corrupt.');
-      entries[entry.key as String] = item['t'] == 'd'
-          ? (value as num).toDouble()
-          : item['t'] == 'l'
-          ? (value as List).cast<String>()
-          : value as Object;
+      entries[entry.key as String] = switch (item['t']) {
+        'd' => (value as num).toDouble(),
+        'l' => (value as List).cast<String>(),
+        _ => value as Object,
+      };
     }
     await prefs.clear();
     for (final entry in entries.entries) {

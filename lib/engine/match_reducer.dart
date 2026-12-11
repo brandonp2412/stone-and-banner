@@ -228,7 +228,16 @@ MatchState _apply(
             if (!visited.add(next) || guards.containsKey(next)) continue;
             final site = s.sites[next];
             if (site == null) {
-              choices.add(next);
+              // A retreat must not land on the attacker's road network, or
+              // the displaced Guard would immediately cut that route again
+              // (and an equal-rank Guard could never be pushed off).
+              if (s.topology.vertices[next].edges.any(
+                (e) => s.roads[e] == moving.owner,
+              )) {
+                nextFrontier.add(next);
+              } else {
+                choices.add(next);
+              }
             } else if (site.owner == displaced.owner) {
               nextFrontier.add(next);
             }
