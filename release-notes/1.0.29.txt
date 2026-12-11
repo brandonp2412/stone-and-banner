@@ -1,0 +1,3 @@
+- Rulebook sections now have illustrations of dice, cards and building costs.
+- The multiplayer setup screen has a tidier layout.
+- Opening the web game inside Messenger or Facebook shows a note on how to open it in your real browser, since Back can close the game there. Invite links are unaffected.
