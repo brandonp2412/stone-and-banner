@@ -1,0 +1,5 @@
+- Settings can export, import and share all your app data.
+- A Guard pushed off a junction can no longer retreat onto the attacker's road and cut their Crown Road.
+- Trade, discard and card sheets close when you tap outside them, and the Actions panel opens on Cards when there is a new card.
+- Backing out of a web invitation no longer makes Multiplayer keep showing it.
+- Joining when the host is offline now says so plainly.
