@@ -41,9 +41,15 @@ extension _MatchMobileControls on _MatchViewState {
                 duration: const Duration(milliseconds: 220),
                 switchInCurve: Curves.easeOutBack,
                 switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(scale: animation, child: child),
+                transitionBuilder: (child, animation) => AnimatedBuilder(
+                  animation: animation,
+                  builder: (context, _) => Opacity(
+                    opacity: animation.value.clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: animation.value.clamp(0.0, 1.3),
+                      child: child,
+                    ),
+                  ),
                 ),
                 child: count > 0
                     ? Badge(

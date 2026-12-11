@@ -38,6 +38,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
     await tester.pumpAndSettle();
+    expect(find.text('Road'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('match-tab-build')));
+    await tester.pumpAndSettle();
     expect(find.text('Road'), findsOneWidget);
     expect(find.text('Player trade'), findsNothing);
     expect(find.text('Guards & Defense'), findsNothing);

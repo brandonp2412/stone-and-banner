@@ -408,7 +408,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   bool _roadAwardLost = false;
   int? _crownRoadWinner;
   List<int> _crownRoadRoute = const [];
-  bool _unseenCard = false;
   String? _emote;
   int _emoteSerial = 0;
   String? _fallenCityOwner;
@@ -848,7 +847,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if (tab == _tab) return;
     setState(() {
       _tab = tab;
-      if (tab == 2) _unseenCard = false;
       if (tab != 0) {
         choice = _Move.inspect;
         selectedGuard = null;
@@ -866,11 +864,16 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     }
     setState(() {
       _mobilePage = -1;
-      if (tab == 2) _unseenCard = false;
     });
   }
 
-  void _openMobileActions() => _openMobileCategory(0);
+  void _openMobileActions() {
+    if (_cardCount > 0 && _actionTabs.contains(2)) {
+      _openMobileCategory(2);
+    } else {
+      _openMobileCategory(0);
+    }
+  }
 
   void _backMobile() => setState(() => _mobilePage = null);
 
@@ -1021,7 +1024,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         return false;
       }).toList();
       if (gainedCards.isNotEmpty) {
-        _unseenCard = _tab != 2;
         if (!widget.fastForwardingBots &&
             !oldWidget.fastForwardingBots &&
             !MediaQuery.disableAnimationsOf(context)) {
@@ -1046,7 +1048,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       _brokenRoadRoute = const [];
       _roadBreakVertex = null;
       _dismissedHintContext = null;
-      _unseenCard = false;
       _mapCard = null;
       _mapCardOptions = const [];
     }
@@ -1054,9 +1055,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         (s.phase == MatchPhase.finished && s.seed != oldWidget.state.seed)) {
       _endModalDismissed = false;
     }
-    if (_cardCount == 0) {
-      _unseenCard = false;
-    }
+    if (_cardCount == 0) {}
     _updateActionTabs();
     final skipping =
         _skipBotDice ||
@@ -1698,7 +1697,21 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                               Positioned.fill(
                                 child: Stack(
                                   children: [
-                                    const ModalBarrier(dismissible: false),
+                                    ModalBarrier(
+                                      key: const ValueKey(
+                                        'resource-sheet-barrier',
+                                      ),
+                                      dismissible: true,
+                                      onDismiss: () {
+                                        if (_discardComposerOpen) {
+                                          _minimizeDiscard();
+                                        } else if (_tradeComposerOpen) {
+                                          _closeTrade();
+                                        } else if (_cardComposerOpen) {
+                                          _closeCard();
+                                        }
+                                      },
+                                    ),
                                     Align(
                                       alignment: Alignment.bottomCenter,
                                       child: ConstrainedBox(
@@ -1801,20 +1814,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   tooltip: 'Cancel card target',
                   onPressed: _cancelActionSelection,
                   icon: const Icon(Icons.close),
-                ),
-              ),
-            if (_unseenCard &&
-                mobile &&
-                _mobilePage == null &&
-                !_resourceComposerOpen)
-              Positioned(
-                bottom: 102,
-                right: 12,
-                child: FilledButton.tonalIcon(
-                  key: const ValueKey('new-card-shortcut'),
-                  onPressed: () => _openMobileCategory(2),
-                  icon: const Icon(Icons.auto_awesome),
-                  label: const Text('New card!'),
                 ),
               ),
             if (_fallenCityOwner != null)
