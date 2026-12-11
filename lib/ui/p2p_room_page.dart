@@ -257,7 +257,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       onCheckpoint: (checkpoint) => unawaited(_saveHostedMatch(checkpoint)),
     )..addListener(_refresh);
     final friends = widget.friends;
-    if (friends != null) {
+    if (friends != null && !kIsWeb) {
       unawaited(
         friends.initialize().then((_) {
           if (mounted) room.setFriendIdentity(friends.id);

@@ -542,7 +542,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         }),
       );
     };
-    unawaited(_friends.initialize());
+    if (!kIsWeb) unawaited(_friends.initialize());
     ai = AiTurnCoordinator(
       read: () => match,
       commit: _commitAi,

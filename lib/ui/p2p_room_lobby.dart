@@ -194,15 +194,16 @@ extension _P2pRoomLobby on _P2pRoomPageState {
         Expanded(
           child: const MenuSection('Players', icon: Icons.groups_outlined),
         ),
-        Semantics(
-          identifier: 'p2p-friends',
-          child: TextButton.icon(
-            key: ValueKey('p2p-friends'),
-            onPressed: widget.friends == null ? null : _openFriends,
-            icon: const Icon(Icons.people_outline),
-            label: Text(room.isHost ? 'Invite friends' : 'Friends'),
+        if (!kIsWeb)
+          Semantics(
+            identifier: 'p2p-friends',
+            child: TextButton.icon(
+              key: ValueKey('p2p-friends'),
+              onPressed: widget.friends == null ? null : _openFriends,
+              icon: const Icon(Icons.people_outline),
+              label: Text(room.isHost ? 'Invite friends' : 'Friends'),
+            ),
           ),
-        ),
       ],
     ),
     for (var i = 0; i < room.capacity; i++)
