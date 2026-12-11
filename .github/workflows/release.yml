@@ -177,7 +177,7 @@ jobs:
       - name: Test P2P invitations and room authority
         run: flutter test test/p2p_links_test.dart test/one_link_invites_test.dart test/p2p_signalling_diagnostics_test.dart test/p2p_bot_lobby_test.dart test/p2p_bot_long_run_test.dart test/p2p_trade_turn_ui_test.dart test/incoming_trade_modal_test.dart test/ai_turn_coordinator_test.dart test/broadcast_trade_test.dart test/multiplayer_playthrough_test.dart test/stage6_room_test.dart
       - name: Verify direct WebRTC ICE and response handshakes
-        run: node --test tool/p2p_ice_test.js tool/p2p_answer_test.js
+        run: node --test tool/p2p_ice_test.js tool/p2p_answer_test.js tool/iab_banner_test.js
       - name: Test Cloudflare signalling Worker and diagnostics endpoint
         run: |
           npx --yes wrangler@4.166.0 dev --config wrangler.signalling.jsonc --port 8799 --ip 127.0.0.1 --local > /tmp/stone-signalling-ci.log 2>&1 &
@@ -200,7 +200,7 @@ jobs:
       - name: Build website
         run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --base-href /stone-and-banner/
       - name: Bust browser bridge cache on each deployment
-        run: sed -i -E "s|p2p\.js\?v=[^\"]+|p2p.js?v=$(git rev-parse HEAD)|" build/web/index.html
+        run: sed -i -E "s#(p2p|iab_banner)\.js\?v=[^\"]+#\1.js?v=$(git rev-parse HEAD)#" build/web/index.html
       - name: Generate full screenshot gallery
         run: |
           google-chrome --version

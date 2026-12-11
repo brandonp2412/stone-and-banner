@@ -12,7 +12,7 @@ const packs = ['banner', 'treasury', 'carved-stone', 'game-icons',
   'mdi', 'fluent-emoji-flat', 'noto', 'twemoji'];
 const goods = ['wood', 'brick', 'wheat', 'wool', 'ore', 'paper', 'cloth', 'coin'];
 const shell = [
-  'index.html', 'flutter_bootstrap.js', 'main.dart.js', 'p2p.js',
+  'index.html', 'flutter_bootstrap.js', 'main.dart.js', 'p2p.js', 'iab_banner.js',
   'manifest.json', 'favicon.png', 'version.json',
   'assets/AssetManifest.bin', 'assets/AssetManifest.bin.json',
   'assets/FontManifest.json', 'assets/fonts/MaterialIcons-Regular.otf',
