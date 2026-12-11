@@ -1,6 +1,7 @@
 import 'menu_section.dart';
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
@@ -9,6 +10,7 @@ import 'bot_difficulty_picker.dart';
 
 import 'package:flutter/material.dart';
 
+import 'game_colors.dart';
 import 'game_notice.dart';
 import 'lobby_join_feedback.dart';
 
@@ -648,9 +650,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         if (!didPop && !_leaveApproved) _requestLeave();
       },
       child: Scaffold(
+        backgroundColor: game == null
+            ? gameColor(context, const Color(0xff101e25))
+            : null,
         appBar: switch (true) {
           _ when game == null && MediaQuery.sizeOf(context).width >= 900 =>
             AppBar(
+              backgroundColor: gameColor(context, const Color(0xff101e25)),
               leading: widget.onExitToHome == null
                   ? null
                   : Semantics(

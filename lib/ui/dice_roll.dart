@@ -157,6 +157,38 @@ class _DiceRollState extends State<DiceRoll>
   }
 }
 
+/// A still die face for static illustrations such as the rulebook.
+class DieFace extends StatelessWidget {
+  const DieFace(this.value, {super.key, this.size = 28, this.second = false});
+
+  final int value;
+  final double size;
+
+  /// Paints the second die's colour, matching the roll overlay.
+  final bool second;
+
+  @override
+  Widget build(BuildContext context) {
+    final face = CustomPaint(
+      size: Size.square(size),
+      painter: _DiePainter(
+        value,
+        second ? const Color(0xff70d8bf) : const Color(0xffefd6a3),
+      ),
+    );
+    if (Theme.of(context).brightness == Brightness.dark) return face;
+    // Pale faces need an edge to read on light surfaces.
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(size * .22),
+        border: Border.all(color: const Color(0x5924383d)),
+      ),
+      child: face,
+    );
+  }
+}
+
 class _DiePainter extends CustomPainter {
   const _DiePainter(this.value, this.color);
   final int value;
@@ -165,15 +197,15 @@ class _DiePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    final corner = Radius.circular(size.width * .22);
     canvas.drawShadow(
-      Path()
-        ..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(14))),
+      Path()..addRRect(RRect.fromRectAndRadius(rect, corner)),
       Colors.black,
-      8,
+      size.width / 8,
       true,
     );
     canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(14)),
+      RRect.fromRectAndRadius(rect, corner),
       Paint()
         ..shader = LinearGradient(
           begin: Alignment.topLeft,

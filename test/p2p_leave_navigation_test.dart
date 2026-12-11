@@ -15,17 +15,19 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const MaterialApp(home: P2pRoomPage()));
     await tester.pumpAndSettle();
-    final playerCount = find.byType(SegmentedButton<int>);
-    expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {3});
+    bool selected(int count) => tester
+        .widget<ChoiceChip>(find.byKey(ValueKey('p2p-seats-$count')))
+        .selected;
+    expect(selected(3), isTrue);
 
     await tester.tap(find.byKey(const ValueKey('p2p-seats-5')));
     await tester.pumpAndSettle();
-    expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {5});
+    expect(selected(5), isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(const MaterialApp(home: P2pRoomPage()));
     await tester.pumpAndSettle();
-    expect(tester.widget<SegmentedButton<int>>(playerCount).selected, {5});
+    expect(selected(5), isTrue);
   });
 
   testWidgets(
