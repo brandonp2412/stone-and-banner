@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 
 import 'ui/app_update_settings.dart';
@@ -24,6 +25,7 @@ import 'engine/card_destruction.dart';
 import 'engine/heuristic_ai.dart';
 import 'engine/match.dart';
 import 'engine/world_seed.dart';
+import 'app_data_transfer.dart';
 import 'match_archive.dart';
 import 'ui/match_history.dart';
 import 'replay_codes.dart';

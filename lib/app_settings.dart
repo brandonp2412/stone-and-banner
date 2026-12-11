@@ -148,6 +148,39 @@ extension _AppSettings on _StoneBannerAppState {
                 ),
               ],
             );
+            final dataTransfer = Column(
+              children: [
+                ListTile(
+                  key: const ValueKey<String>('settings-export-data'),
+                  dense: compact,
+                  contentPadding: tilePadding,
+                  leading: const Icon(Icons.upload_file),
+                  title: const Text('Export app data'),
+                  subtitle: compact
+                      ? null
+                      : const Text(
+                          'Save settings, current game and history to a file.',
+                        ),
+                  onTap: () => _exportAppData(context),
+                ),
+                ListTile(
+                  key: const ValueKey<String>('settings-import-data'),
+                  dense: compact,
+                  contentPadding: tilePadding,
+                  leading: const Icon(Icons.download),
+                  title: const Text('Import app data'),
+                  subtitle: compact
+                      ? null
+                      : const Text(
+                          'Replace everything on this device with an export.',
+                        ),
+                  onTap: () async {
+                    await _importAppData(context);
+                    if (context.mounted) refresh(() {});
+                  },
+                ),
+              ],
+            );
             return Scaffold(
               appBar: compact || MediaQuery.sizeOf(context).width < 900
                   ? null
@@ -200,6 +233,11 @@ extension _AppSettings on _StoneBannerAppState {
                                           icon: Icons.system_update,
                                         ),
                                         const AppUpdateSettings(compact: true),
+                                        const MenuSection(
+                                          'Data',
+                                          icon: Icons.storage_outlined,
+                                        ),
+                                        dataTransfer,
                                       ],
                                     ),
                                   ),
@@ -252,6 +290,11 @@ extension _AppSettings on _StoneBannerAppState {
                                       icon: Icons.system_update,
                                     ),
                                     const AppUpdateSettings(compact: false),
+                                    const MenuSection(
+                                      'Data',
+                                      icon: Icons.storage_outlined,
+                                    ),
+                                    dataTransfer,
                                   ],
                                 ),
                               ),
@@ -265,5 +308,79 @@ extension _AppSettings on _StoneBannerAppState {
         ),
       ),
     );
+  }
+
+  Future<void> _exportAppData(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().toIso8601String().substring(0, 10);
+      final saved = await FilePicker.saveFile(
+        fileName: 'stone-and-banner-data-$now.json',
+        bytes: Uint8List.fromList(utf8.encode(AppDataTransfer.export(prefs))),
+        mimeType: 'application/json',
+        dialogTitle: 'Export app data',
+      );
+      if (saved != null && context.mounted) {
+        messenger.showSnackBar(
+          GameNotice.snackBar(context, 'Exported app data.'),
+        );
+      }
+    } on Object {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        GameNotice.snackBar(context, 'Could not export app data.'),
+      );
+    }
+  }
+
+  Future<void> _importAppData(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final picked = await FilePicker.pickFiles(
+        type: FileType.any,
+        dialogTitle: 'Import app data',
+      );
+      if (picked.isEmpty) return;
+      final bytes = await picked.first.readAsBytes();
+      if (!context.mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Replace app data?'),
+          content: const Text(
+            'This replaces all settings, the current game and match history on this device.',
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey<String>('import-data-cancel'),
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey<String>('import-data-confirm'),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Replace'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      final prefs = await SharedPreferences.getInstance();
+      await AppDataTransfer.import(prefs, utf8.decode(bytes));
+      await _loadSaved();
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        GameNotice.snackBar(context, 'Imported app data.'),
+      );
+    } on FormatException catch (e) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(GameNotice.snackBar(context, e.message));
+    } on Object {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        GameNotice.snackBar(context, 'Could not import app data.'),
+      );
+    }
   }
 }
