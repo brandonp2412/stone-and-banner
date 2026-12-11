@@ -4,6 +4,9 @@ extension _MatchMobileControls on _MatchViewState {
   Widget _mobileActionsButton() {
     final count = _cardCount;
     final badgeColor = gameColor(context, const Color(0xffe5c183));
+    final badgeIsDark =
+        ThemeData.estimateBrightnessForColor(badgeColor) == Brightness.dark;
+    final badgeTextColor = badgeIsDark ? Colors.white : const Color(0xff28271e);
     return SizedBox(
       key: _actionsHintTarget,
       width: 128,
@@ -46,11 +49,7 @@ extension _MatchMobileControls on _MatchViewState {
                     ? Badge(
                         key: const ValueKey('actions-cards-badge'),
                         backgroundColor: badgeColor,
-                        textColor:
-                            ThemeData.estimateBrightnessForColor(badgeColor) ==
-                                Brightness.dark
-                            ? Colors.white
-                            : const Color(0xff28271e),
+                        textColor: badgeTextColor,
                         label: Text('$count'),
                       )
                     : const SizedBox.shrink(
