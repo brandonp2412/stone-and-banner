@@ -165,7 +165,8 @@ class P2pSignalling {
   /// Independent HTTP probe after a failed socket handshake: shows whether
   /// Cloudflare itself is reachable and whether this room has a ready host.
   /// The room key is used only in the request URL; never copied to diagnostics.
-  static Future<void> probeRoom(
+  /// Records the Worker's view of a room and returns its state, if known.
+  static Future<String?> probeRoom(
     String roomKey, {
     required SignallingTrace onDiagnostic,
     String? serverEndpoint,
@@ -218,6 +219,7 @@ class P2pSignalling {
         data['cloudflareRay'] = edge;
       }
       onDiagnostic(data);
+      return state as String?;
     } on Object catch (error) {
       onDiagnostic({
         'event': 'http_probe_failed',
@@ -225,6 +227,7 @@ class P2pSignalling {
         'errorType': '${error.runtimeType}',
         'detail': _safeText('$error'),
       });
+      return null;
     }
   }
 

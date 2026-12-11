@@ -223,3 +223,13 @@ test('auto-joined Safari room rearms history on the first genuine tap release', 
   guest.listeners.get('touchend')({isTrusted:true});
   assert.equal(guest.history.pushed.length, 3);
 });
+
+test('dismissing an unjoined invitation stops Multiplayer reopening it but keeps the seat', () => {
+  const key = 'e'.repeat(32), token = 'f'.repeat(64);
+  const session = new Map([['stone-banner-guest-session-v1', JSON.stringify({key, name:'Guest', token})]]);
+  const guest = makeBrowser(new Set(), new Map(), session);
+  assert.match(guest.api.initialLink(), /#p2p=/);
+  guest.api.dismissInitialLink();
+  assert.equal(guest.api.initialLink(), null);
+  assert.equal(JSON.parse(guest.api.guestSession(key)).token, token);
+});

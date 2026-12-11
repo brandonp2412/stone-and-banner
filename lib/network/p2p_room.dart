@@ -625,11 +625,12 @@ class P2pRoom extends ChangeNotifier {
       _recordDiagnostic('guest join failed: ${error.runtimeType}');
       // If WebSocket opened but no offer arrived, the status probe records
       // whether the Worker still sees the host before returning the error.
-      if (client != null && guestPeer == null) {
-        await P2pSignalling.probeRoom(key, onDiagnostic: _recordSignalling);
-      }
+      final roomState = client != null && guestPeer == null
+          ? await P2pSignalling.probeRoom(key, onDiagnostic: _recordSignalling)
+          : null;
       await client?.dispose();
       if (identical(_signalling, client)) _signalling = null;
+      if (roomState == 'host_absent') throw const HostOfflineError();
       rethrow;
     } finally {
       joinStatus = null;
@@ -1069,4 +1070,14 @@ class P2pRoom extends ChangeNotifier {
     _rtc.dispose();
     super.dispose();
   }
+}
+
+/// A guest tried a room link while nobody was hosting that room.
+class HostOfflineError implements Exception {
+  const HostOfflineError();
+
+  @override
+  String toString() =>
+      'The host is not online. Ask them to open Multiplayer and keep the '
+      'lobby open, then tap Join game again.';
 }

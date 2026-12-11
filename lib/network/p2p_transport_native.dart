@@ -73,6 +73,7 @@ class P2pTransport {
   bool _disposed = false;
 
   static String? initialLink() => null;
+  static void dismissInitialLink() {}
   static final _guestSessions = <String, Map<String, String>>{};
   static Map<String, String>? guestSession([String? key]) =>
       _guestSessions[key];

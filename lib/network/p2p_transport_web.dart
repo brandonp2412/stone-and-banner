@@ -3,6 +3,8 @@ import 'dart:js_interop';
 
 @JS('stoneP2p.initialLink')
 external JSString? _initialLink();
+@JS('stoneP2p.dismissInitialLink')
+external void _dismissInitialLink();
 
 @JS('stoneP2p.guestSession')
 external JSString _guestSession(JSString? key);
@@ -55,6 +57,14 @@ class P2pTransport {
       return _initialLink()?.toDart;
     } on Object {
       return null;
+    }
+  }
+
+  static void dismissInitialLink() {
+    try {
+      _dismissInitialLink();
+    } on Object {
+      /* Standalone web test harness without index.html. */
     }
   }
 

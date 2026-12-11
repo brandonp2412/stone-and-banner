@@ -1079,7 +1079,10 @@ class _StoneBannerAppState extends State<StoneBannerApp>
           P2pRoomPage(
             enableSignalling: true,
             friends: _friends,
-            onExitToHome: () => setState(() => _dismissedInitialP2pLink = true),
+            onExitToHome: () {
+              P2pTransport.dismissInitialLink();
+              setState(() => _dismissedInitialP2pLink = true);
+            },
           ),
         _ => Builder(
           builder: (context) => PopScope(

@@ -543,6 +543,14 @@
 
   window.stoneP2p = {
     initialLink() { return initialLink; },
+    // Leaving the invitation page before joining must not reopen it from
+    // Multiplayer. Saved seats stay recoverable after a reload.
+    dismissInitialLink() {
+      initialLink = null;
+      if (location.hash.startsWith("#p2p=")) {
+        history.replaceState(history.state, "", location.pathname + location.search);
+      }
+    },
     guestSession(key) { return JSON.stringify(guestSession(key)); },
     recoverableGuest() { return JSON.stringify(recoverableGuest()); },
     rememberGuestSession, clearGuestSession, setRoomBackHandler,
