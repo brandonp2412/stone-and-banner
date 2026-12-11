@@ -164,6 +164,17 @@ extension _AppSettings on _StoneBannerAppState {
                   onTap: () => _exportAppData(context),
                 ),
                 ListTile(
+                  key: const ValueKey<String>('settings-share-data'),
+                  dense: compact,
+                  contentPadding: tilePadding,
+                  leading: const Icon(Icons.share),
+                  title: const Text('Share app data'),
+                  subtitle: compact
+                      ? null
+                      : const Text('Send the export to another device.'),
+                  onTap: () => _shareAppData(context),
+                ),
+                ListTile(
                   key: const ValueKey<String>('settings-import-data'),
                   dense: compact,
                   contentPadding: tilePadding,
@@ -330,6 +341,35 @@ extension _AppSettings on _StoneBannerAppState {
       if (!context.mounted) return;
       messenger.showSnackBar(
         GameNotice.snackBar(context, 'Could not export app data.'),
+      );
+    }
+  }
+
+  Future<void> _shareAppData(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final box = context.findRenderObject() as RenderBox?;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final now = DateTime.now().toIso8601String().substring(0, 10);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [
+            XFile.fromData(
+              Uint8List.fromList(utf8.encode(AppDataTransfer.export(prefs))),
+              mimeType: 'application/json',
+            ),
+          ],
+          fileNameOverrides: ['stone-and-banner-data-$now.json'],
+          title: 'Stone & Banner app data',
+          sharePositionOrigin: box == null
+              ? null
+              : box.localToGlobal(Offset.zero) & box.size,
+        ),
+      );
+    } on Object {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        GameNotice.snackBar(context, 'Could not share app data.'),
       );
     }
   }

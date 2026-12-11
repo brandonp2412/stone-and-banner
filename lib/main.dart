@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'ui/game_colors.dart';
 
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'engine/ai_turn_coordinator.dart';
