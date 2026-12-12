@@ -232,10 +232,8 @@ extension _MatchMobileControls on _MatchViewState {
           height: 450,
           child: TacticalPanel(state: s, onEvent: send, online: widget.online),
         )
-      else ...[
-        _waitingStatus(),
+      else
         ..._panelContents(s.phase, tab),
-      ],
     ],
   );
 }

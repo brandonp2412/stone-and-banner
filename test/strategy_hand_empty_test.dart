@@ -4,7 +4,7 @@ import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/strategy_hand.dart';
 
 void main() {
-  testWidgets('empty strategy hand explains development and opens Realm', (
+  testWidgets('empty strategy hand stays short and opens Realm', (
     tester,
   ) async {
     final state = MatchEngine.newGame([
@@ -22,11 +22,8 @@ void main() {
         ),
       ),
     );
-    expect(find.text('No strategy cards yet'), findsOneWidget);
-    expect(
-      find.text('Develop Town tracks to unlock card draws.'),
-      findsOneWidget,
-    );
+    expect(find.text('No cards yet'), findsOneWidget);
+    expect(find.textContaining('Develop Town tracks'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('card-open-realm')));
     expect(opened, isTrue);
     expect(tester.takeException(), isNull);

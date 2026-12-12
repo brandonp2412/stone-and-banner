@@ -224,20 +224,6 @@ class TradeMarket extends StatelessWidget {
                 ),
               ],
             ),
-        if (!expandedActions &&
-            !compactLandscape &&
-            ownTurn &&
-            incoming.isEmpty &&
-            outgoing.isEmpty) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Bots consider offers immediately. Players can accept or counter offers.',
-            style: TextStyle(
-              color: gameColor(context, const Color(0xffacc4c9)),
-              fontSize: 12,
-            ),
-          ),
-        ],
         if (hasOutgoing && onlyIncomingOfferId == null)
           Padding(
             padding: EdgeInsets.only(top: 8),
@@ -327,7 +313,7 @@ class TradeMarket extends StatelessWidget {
             Padding(
               padding: EdgeInsets.symmetric(vertical: 4),
               child: Text(
-                'No active offers. Choose Player trade or Bank trade above.',
+                'No offers',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: gameColor(context, const Color(0xffadc4c6)),
@@ -359,15 +345,6 @@ class TradeMarket extends StatelessWidget {
                   const Text(
                     'No offers on the table',
                     style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Goods change hands only when a trade is accepted.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: gameColor(context, const Color(0xffadc4c6)),
-                      fontSize: 12,
-                    ),
                   ),
                 ],
               ),
@@ -524,13 +501,6 @@ class TradeMarket extends StatelessWidget {
                 ],
               )
             else ...[
-              Text(
-                'Your goods stay available until this trade is accepted.',
-                style: TextStyle(
-                  color: gameColor(context, const Color(0xffb7c9ce)),
-                  fontSize: 11,
-                ),
-              ),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(

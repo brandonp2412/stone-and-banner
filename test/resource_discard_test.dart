@@ -372,7 +372,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
-  testWidgets('online status identifies the discarding seat, not roller', (
+  testWidgets('action pages carry no turn status while a rival discards', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -391,14 +391,25 @@ void main() {
           online: true,
           visibleSeat: 1,
           observing: true,
+          waitingMessage: 'Waiting for the host to confirm your move…',
           onEvent: (_) {},
         ),
       ),
     );
     await tester.pump(const Duration(milliseconds: 100));
-    final status = find.byKey(const ValueKey('acting-player-status'));
-    expect(status, findsOneWidget);
-    expect(tester.widget<Text>(status).data, state.players[0].id);
+    // Who is discarding is shown on the player tiles and in the hint, not as
+    // a header pushed into the Build, Trade, Cards and Realm pages.
+    expect(find.byKey(const ValueKey('acting-player-status')), findsNothing);
+    final page = find.byKey(const ValueKey('action-page-0'));
+    expect(page, findsOneWidget);
+    expect(
+      find.descendant(of: page, matching: find.text(state.players[0].id)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: page, matching: find.textContaining('Waiting for')),
+      findsNothing,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 

@@ -27,6 +27,7 @@ import '../engine/match.dart';
 import '../network/room_protocol.dart';
 import '../network/p2p_transport.dart';
 import 'strategy_hand.dart';
+import 'card_effect.dart';
 import 'strategy_card_art.dart';
 import 'labels.dart';
 import 'resource_harvest.dart';
