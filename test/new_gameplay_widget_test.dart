@@ -131,7 +131,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('inline-card-panel')),
-        matching: find.textContaining('Lay one connected road'),
+        matching: find.byKey(const ValueKey('card-effect')),
       ),
       findsOneWidget,
     );

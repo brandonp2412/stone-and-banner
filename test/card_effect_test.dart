@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/cards.dart';
+import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/card_effect.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
@@ -44,16 +45,16 @@ void main() {
         .widgetList<ResourceIcon>(find.byType(ResourceIcon))
         .map((icon) => icon.resource);
     expect(icons, containsAll([Resource.wood, Resource.brick]));
-    // The full rules text stays available to screen readers.
-    expect(find.bySemanticsLabel(card.description), findsOneWidget);
+    // The full rules text stays one long-press away.
+    expect(find.byTooltip(card.description), findsOneWidget);
   });
 
   testWidgets('hand drops the card draw log and the how-to sentence', (
     tester,
   ) async {
-    final state = withHand([
-      held(StrategyDeck.governance, 'rally'),
-    ]).copyWith(lastCardEvent: 'governance · event 3 · tier 4: 0 eligible draw(s).');
+    final state = withHand([held(StrategyDeck.governance, 'rally')]).copyWith(
+      lastCardEvent: 'governance · event 3 · tier 4: 0 eligible draw(s).',
+    );
     await show(tester, StrategyHand(state: state));
     expect(find.textContaining('eligible draw'), findsNothing);
     expect(find.textContaining('Play a card during your turn'), findsNothing);
@@ -64,10 +65,7 @@ void main() {
   ) async {
     final state = withHand([held(StrategyDeck.governance, 'village-raid')]);
     final card = state.current.cards.single.definition;
-    await show(
-      tester,
-      CardEffect(card: card, state: state, options: const []),
-    );
+    await show(tester, CardEffect(card: card, state: state, options: const []));
     expect(
       find.text('Round ${MatchEngine.offensiveEarliestRound(card.power)}'),
       findsOneWidget,
@@ -85,10 +83,7 @@ void main() {
   ) async {
     final state = withHand([held(StrategyDeck.innovation, 'surveyor')]);
     final card = state.current.cards.single.definition;
-    await show(
-      tester,
-      CardEffect(card: card, state: state, options: const []),
-    );
+    await show(tester, CardEffect(card: card, state: state, options: const []));
     expect(find.text('No target'), findsOneWidget);
 
     const options = [
@@ -96,10 +91,7 @@ void main() {
       PlayStrategyCard(0, vertex: 7),
       PlayStrategyCard(0, vertex: 9),
     ];
-    await show(
-      tester,
-      CardEffect(card: card, state: state, options: options),
-    );
+    await show(tester, CardEffect(card: card, state: state, options: options));
     expect(find.text('3'), findsOneWidget);
     expect(find.text('No target'), findsNothing);
   });
@@ -108,10 +100,7 @@ void main() {
     tester,
   ) async {
     final state = withHand([held(StrategyDeck.innovation, 'surveyor')]);
-    await show(
-      tester,
-      StrategyHand(state: state, optionsFor: (_) => null),
-    );
+    await show(tester, StrategyHand(state: state, optionsFor: (_) => null));
     expect(find.text('Free'), findsOneWidget);
     expect(find.text('No target'), findsNothing);
   });

@@ -140,7 +140,11 @@ class CardEffect extends StatelessWidget {
           group([icon(Icons.bedtime_outlined, warn), icon(guard, warn)]),
         ],
         CardPower.moveBandit => [
-          group([art('bandit'), icon(Icons.open_with, muted), word('No theft')]),
+          group([
+            art('bandit'),
+            icon(Icons.open_with, muted),
+            word('No theft'),
+          ]),
         ],
         CardPower.seizeGood => [
           group([
@@ -193,10 +197,7 @@ class CardEffect extends StatelessWidget {
     if (context0 != null) {
       final (data, label, color) = context0;
       parts.add(
-        group([
-          Icon(data, size: size * .85, color: color),
-          word(label, color),
-        ]),
+        group([Icon(data, size: size * .85, color: color), word(label, color)]),
       );
     }
 
