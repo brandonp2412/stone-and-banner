@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/advanced.dart';
+import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/network/room_protocol.dart';
@@ -45,10 +46,13 @@ void main() {
       expect(MatchEngine.legalMoveGuard(moved, to, from), isFalse);
     });
 
-    test('Rival ${structure.name} blocks passage', () {
+    test('Guard can pass a rival ${structure.name} that cuts its road', () {
       final s = state.copyWith(sites: {middle: Site(1, structure)});
-      expect(MatchEngine.legalGuardDestinations(s, from), isEmpty);
-      expect(() => MatchEngine.apply(s, MoveGuard(from, to)), throwsStateError);
+      expect(MatchEngine.legalGuardDestinations(s, from), [to]);
+      expect(MatchEngine.legalMoveGuard(s, from, middle), isFalse);
+      final moved = MatchEngine.apply(s, MoveGuard(from, to));
+      expect(moved.guards[to]?.owner, 0);
+      expect(moved.sites[middle]?.owner, 1);
     });
   }
 
@@ -61,18 +65,53 @@ void main() {
     expect(MatchEngine.legalGuardDestinations(rivalRoad, from), [middle]);
   });
 
-  test('Guards block passage, including displaceable rivals', () {
+  test('Guards pass other Guards, but only land on weaker rivals', () {
     for (final occupant in [
       const GuardPiece(0, GuardRank.sentinel, true, -1),
       const GuardPiece(1, GuardRank.warden, true, -1),
+      const GuardPiece(1, GuardRank.champion, true, -1),
       const GuardPiece(1, GuardRank.sentinel, true, -1),
     ]) {
       final s = state.copyWith(guards: {...state.guards, middle: occupant});
-      expect(MatchEngine.legalMoveGuard(s, from, to), isFalse);
+      expect(MatchEngine.legalMoveGuard(s, from, to), isTrue);
       expect(
         MatchEngine.legalMoveGuard(s, from, middle),
         occupant.owner == 1 && occupant.rank == GuardRank.sentinel,
       );
+      final moved = MatchEngine.apply(s, MoveGuard(from, to));
+      expect(moved.guards[to]?.owner, 0);
+      expect(moved.guards[middle], occupant);
+    }
+  });
+
+  test('A Guard cut off by a rival Guard still moves, but cannot build', () {
+    // The rival Warden sits on the only junction joining this road to the
+    // owner's village, so the far road is cut off for construction.
+    final village = topology.vertices[to].edges
+        .map((id) => topology.edges[id])
+        .firstWhere((e) => e.id != secondId);
+    final beyond = village.a == to ? village.b : village.a;
+    final s = state.copyWith(
+      roads: {...state.roads, village.id: 0},
+      sites: {beyond: const Site(0, Structure.village)},
+      guards: {
+        ...state.guards,
+        to: const GuardPiece(1, GuardRank.warden, true, -1),
+      },
+      players: [
+        for (final p in state.players)
+          p.copyWith(stores: {for (final r in Resource.values) r: 9}),
+      ],
+    );
+    expect(MatchEngine.legalMoveGuard(s, from, middle), isTrue);
+    expect(MatchEngine.legalMoveGuard(s, from, beyond), isFalse);
+    expect(MatchEngine.legalMoveGuard(s, from, to), isFalse);
+    expect(MatchEngine.legalVillage(s, middle), isFalse);
+    final open = topology.vertices[middle].edges.where(
+      (id) => !s.roads.containsKey(id),
+    );
+    for (final edge in open) {
+      expect(MatchEngine.legalRoad(s, edge), isFalse);
     }
   });
   // Attack from one side; the defender's road leads through a structure.

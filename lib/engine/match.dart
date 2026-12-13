@@ -453,15 +453,14 @@ class MatchEngine {
         final next = edge.a == current ? edge.b : edge.a;
         if (!visited.add(next)) continue;
 
-        final site = s.sites[next];
-        if (site != null) {
-          // Own structures are passable, but never valid destinations.
-          if (site.owner == guard.owner) pending.add(next);
-          continue;
-        }
+        // Rival guards and buildings cut a road off for construction only.
+        // A guard still travels the whole of its owner's road network,
+        // passing occupied junctions without stopping on them.
+        pending.add(next);
+        if (s.sites.containsKey(next)) continue;
         final occupant = s.guards[next];
         if (occupant != null) {
-          // A weaker rival can be displaced, but guards block traversal.
+          // A weaker rival can be displaced from its junction.
           if (occupant.owner != guard.owner &&
               occupant.rank.strength < guard.rank.strength) {
             destinations.add(next);
@@ -469,7 +468,6 @@ class MatchEngine {
           continue;
         }
         destinations.add(next);
-        pending.add(next);
       }
     }
     return destinations..sort();
