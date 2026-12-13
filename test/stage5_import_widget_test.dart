@@ -38,7 +38,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('match-ready')));
       await tester.pumpAndSettle();
       expect(find.text('Invasion emergency aid'), findsOneWidget);
-      expect(find.textContaining('Strategy hand'), findsNothing);
+      expect(find.byKey(const ValueKey('strategy-hand')), findsNothing);
     },
   );
 

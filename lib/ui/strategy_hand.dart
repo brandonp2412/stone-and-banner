@@ -71,69 +71,50 @@ class StrategyHand extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final cards = state.current.cards;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  identifier: 'strategy-hand',
-                  child: Text(
-                    'Strategy hand',
-                    key: const ValueKey('strategy-hand'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              Text(
-                '${cards.length} / ${StrategyCards.handLimit}',
-                semanticsLabel:
-                    '${cards.length} of ${StrategyCards.handLimit} cards held',
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: colors.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Divider(height: 1, color: colors.outlineVariant),
-          if (cards.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 22, bottom: 8),
-              child: Column(
-                children: [
-                  Icon(Icons.style_outlined, color: colors.primary, size: 32),
-                  const SizedBox(height: 10),
-                  Text('No cards yet', style: theme.textTheme.titleSmall),
-                  if (onOpenRealm != null) ...[
+    return Semantics(
+      identifier: 'strategy-hand',
+      container: true,
+      child: Padding(
+        key: const ValueKey('strategy-hand'),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (cards.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 22, bottom: 8),
+                child: Column(
+                  children: [
+                    Icon(Icons.style_outlined, color: colors.primary, size: 32),
                     const SizedBox(height: 10),
-                    FilledButton.tonal(
-                      key: ValueKey('card-open-realm'),
-                      onPressed: onOpenRealm,
-                      child: const Text('Develop'),
-                    ),
+                    Text('No cards yet', style: theme.textTheme.titleSmall),
+                    if (onOpenRealm != null) ...[
+                      const SizedBox(height: 10),
+                      FilledButton.tonal(
+                        key: ValueKey('card-open-realm'),
+                        onPressed: onOpenRealm,
+                        child: const Text('Develop'),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-          for (final (index, held) in cards.indexed)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _HandCard(
-                key: ValueKey('hand-card-${held.definition.id}-$index'),
-                card: held.definition,
-                state: state,
-                options: optionsFor?.call(index),
-                onTap:
-                    selectedMapHandIndex == index && onCancelMapTarget != null
-                    ? onCancelMapTarget!
-                    : () => onOpenCard?.call(index),
+            for (final (index, held) in cards.indexed)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: _HandCard(
+                  key: ValueKey('hand-card-${held.definition.id}-$index'),
+                  card: held.definition,
+                  state: state,
+                  options: optionsFor?.call(index),
+                  onTap:
+                      selectedMapHandIndex == index && onCancelMapTarget != null
+                      ? onCancelMapTarget!
+                      : () => onOpenCard?.call(index),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

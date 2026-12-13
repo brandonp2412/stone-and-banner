@@ -256,7 +256,7 @@ void main() {
       await showMatch(tester, s, (v) => updated = v);
       expect(find.text('Response for Ben'), findsOneWidget);
       expect(find.text('Bandit interception'), findsOneWidget);
-      expect(find.textContaining('Strategy hand'), findsNothing);
+      expect(find.byKey(const ValueKey('strategy-hand')), findsNothing);
       expect(find.textContaining('wood '), findsNothing);
       final intercept = tester.getRect(
         find.widgetWithText(FilledButton, 'Intercept with Guard'),
