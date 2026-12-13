@@ -1,0 +1,1 @@
+- Each card has a short sentence under its icons that says what it does.
