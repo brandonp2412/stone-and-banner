@@ -5,6 +5,7 @@ import 'package:stone_and_banner/engine/cards.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/card_effect.dart';
+import 'package:stone_and_banner/ui/card_summary.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 import 'package:stone_and_banner/ui/strategy_hand.dart';
 
@@ -45,8 +46,26 @@ void main() {
         .widgetList<ResourceIcon>(find.byType(ResourceIcon))
         .map((icon) => icon.resource);
     expect(icons, containsAll([Resource.wood, Resource.brick]));
-    // The full rules text stays one long-press away.
-    expect(find.byTooltip(card.description), findsOneWidget);
+    expect(find.text('Take 1 wood and 1 brick from the bank.'), findsOneWidget);
+  });
+
+  test('every card has a short plain summary', () {
+    for (final version in [1, 2, 3, 4]) {
+      for (final track in StrategyDeck.values) {
+        for (final card in StrategyCards.deckForVersion(track, version)) {
+          final summary = cardSummary(card);
+          expect(summary, isNot(contains('—')), reason: card.id);
+          expect(summary.length, lessThanOrEqualTo(150), reason: card.id);
+        }
+      }
+    }
+    final siege = StrategyCards.offensiveDefinitions.firstWhere(
+      (card) => card.power == CardPower.siege,
+    );
+    expect(
+      cardSummary(siege),
+      startsWith('From round 15, pay 2 ore and 1 coin'),
+    );
   });
 
   testWidgets('hand drops the card draw log and the how-to sentence', (
