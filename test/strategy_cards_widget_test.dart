@@ -155,21 +155,13 @@ void main() {
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('inline-card-panel')),
-        matching: find.textContaining('Study the next harvest'),
+        matching: find.byKey(const ValueKey('card-effect')),
       ),
       findsOneWidget,
     );
+    // Picking the good is the whole play: no separate confirm button.
+    expect(find.byKey(const ValueKey('card-play')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('card-receive-wood')));
-    await tester.pumpAndSettle();
-    // The tray previews the card's result before it is played.
-    expect(
-      tester
-          .widget<Text>(find.byKey(const ValueKey('resource-preview-wood')))
-          .data,
-      '${before + 1}',
-    );
-    expect(state.current.cards, hasLength(1), reason: 'Selection is not play');
-    await tester.tap(find.byKey(const ValueKey('card-play')));
     await tester.pumpAndSettle();
     expect(state.current.cards, isEmpty);
     expect(state.current.stores[Resource.wood], before + 1);
@@ -265,22 +257,16 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hand-card-open-routes-0')));
     await tester.pumpAndSettle();
-    final play = find.byKey(const ValueKey('card-play'));
-    expect(tester.widget<FilledButton>(play).onPressed, isNull);
-    // What to give is chosen on the resource tray, like a trade.
-    await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('card-remove-give-wood')), findsOneWidget);
-    expect(tester.widget<FilledButton>(play).onPressed, isNull);
     final ore = find.byKey(const ValueKey('card-receive-ore'));
+    final wood = state.current.stores[Resource.wood] ?? 0;
+    final oreHeld = state.current.stores[Resource.ore] ?? 0;
+    // Picking a good before choosing what to give plays nothing.
     await tester.ensureVisible(ore);
     await tester.tap(ore);
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(play).onPressed, isNotNull);
     expect(state.current.cards, hasLength(1));
-    final wood = state.current.stores[Resource.wood] ?? 0;
-    final oreHeld = state.current.stores[Resource.ore] ?? 0;
-    await tester.tap(play);
+    // What to give is chosen on the resource tray, like a trade.
+    await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pumpAndSettle();
     expect(state.current.cards, isEmpty);
     expect(state.current.stores[Resource.wood], wood - 1);

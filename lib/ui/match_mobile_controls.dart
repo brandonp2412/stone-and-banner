@@ -195,8 +195,18 @@ extension _MatchMobileControls on _MatchViewState {
                         ? CrossAxisAlignment.center
                         : CrossAxisAlignment.end,
                     children: [
-                      _mobileActionsButton(),
-                      if (widget.observing && _canFastForward)
+                      if (_choosingCardTarget && !widget.observing)
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 300),
+                            child: _cardTargetBar(),
+                          ),
+                        )
+                      else
+                        _mobileActionsButton(),
+                      if (_choosingCardTarget && !widget.observing)
+                        const SizedBox.shrink()
+                      else if (widget.observing && _canFastForward)
                         _fastForwardButton()
                       else if (s.phase != MatchPhase.finished)
                         SizedBox(
@@ -212,6 +222,118 @@ extension _MatchMobileControls on _MatchViewState {
         ),
         // End-turn is intentionally on the map only. A large persistent
         // button here obscures the build/trade/card actions on small phones.
+      ],
+    );
+  }
+
+  /// What to tap on the map for the card being played.
+  String get _cardTargetHint => switch (_mapCard?.power) {
+    CardPower.freeRoad => 'Tap a glowing road',
+    CardPower.freeFort => 'Tap a glowing town',
+    CardPower.activate ||
+    CardPower.promote ||
+    CardPower.exhaust => 'Tap a glowing guard',
+    CardPower.sabotageRoad => 'Tap a rival road',
+    CardPower.razeVillage || CardPower.annex => 'Tap a rival village',
+    CardPower.siege => 'Tap a rival town',
+    CardPower.seizeGood => 'Tap a rival to take from',
+    CardPower.moveBandit || CardPower.massExhaust => 'Tap a glowing hex',
+    _ => 'Tap a glowing spot',
+  };
+
+  /// Stands in for the map controls while a card waits for its target.
+  ///
+  /// It sizes to its content and only its two buttons take taps, so a
+  /// glowing spot just beside or behind it can still be picked.
+  Widget _cardTargetBar() {
+    final card = _mapCard!;
+    final gold = gameColor(context, const Color(0xffe5c183));
+    const compact = VisualDensity(horizontal: -2, vertical: -2);
+    return Stack(
+      key: const ValueKey('card-target-bar'),
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: gameColor(context, const Color(0xe6182a31)),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: gold.withValues(alpha: .55)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x55000000), blurRadius: 8),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 2, 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: IgnorePointer(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        width: 21,
+                        height: 28,
+                        child: StrategyCardArt(card: card),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              card.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Text(
+                              _cardTargetHint,
+                              key: const ValueKey('card-target-hint'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 12, color: gold),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Semantics(
+                identifier: 'card-target-discard',
+                child: IconButton(
+                  key: const ValueKey('card-target-discard'),
+                  tooltip: 'Discard card',
+                  visualDensity: compact,
+                  onPressed: _discardMapCard,
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                ),
+              ),
+              Semantics(
+                identifier: 'cancel-card-map-target',
+                child: IconButton(
+                  key: const ValueKey('cancel-card-map-target'),
+                  tooltip: 'Cancel card',
+                  visualDensity: compact,
+                  onPressed: _cancelActionSelection,
+                  icon: const Icon(Icons.close, size: 20),
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -232,10 +354,8 @@ extension _MatchMobileControls on _MatchViewState {
           height: 450,
           child: TacticalPanel(state: s, onEvent: send, online: widget.online),
         )
-      else ...[
-        _waitingStatus(),
+      else
         ..._panelContents(s.phase, tab),
-      ],
     ],
   );
 }

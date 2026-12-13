@@ -160,8 +160,6 @@ void main() {
     Future<void> select() async {
       await tester.tap(card);
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('card-choose-map')));
-      await tester.pumpAndSettle();
       expect(cardCancel, findsOneWidget);
     }
 

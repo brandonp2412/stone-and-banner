@@ -27,6 +27,7 @@ import '../engine/match.dart';
 import '../network/room_protocol.dart';
 import '../network/p2p_transport.dart';
 import 'strategy_hand.dart';
+import 'card_effect.dart';
 import 'strategy_card_art.dart';
 import 'labels.dart';
 import 'resource_harvest.dart';
@@ -1805,15 +1806,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                 right: 1,
                 child: _emoteAnchorTarget(reactionWidth),
               ),
-            if (_choosingCardTarget && !_resourceComposerOpen)
+            if (_choosingCardTarget && !_resourceComposerOpen && !mobile)
               Positioned(
                 top: MediaQuery.paddingOf(context).top + 94,
                 right: 6,
-                child: IconButton(
-                  key: const ValueKey('cancel-card-map-target'),
-                  tooltip: 'Cancel card target',
-                  onPressed: _cancelActionSelection,
-                  icon: const Icon(Icons.close),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: _cardTargetBar(),
                 ),
               ),
             if (_fallenCityOwner != null)

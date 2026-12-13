@@ -1012,12 +1012,11 @@ class _TradeTopPanel extends StatelessWidget {
                   const SizedBox(height: 4),
                   submit(),
                 ],
-                Text(switch (true) {
-                  _ when !draft.valid(state) =>
-                    'Choose available resources below and what to receive.',
-                  _ when bank => 'Tap your tray to give; use minus to remove.',
-                  _ => 'Your tray previews the result if accepted. Use minus to remove.',
-                }, style: TextStyle(fontSize: 11, color: muted)),
+                if (!draft.valid(state))
+                  Text(
+                    'Tap your tray to give, then pick what you get',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
               ],
             ),
           );

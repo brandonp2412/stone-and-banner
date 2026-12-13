@@ -196,8 +196,6 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('hand-card-road-sabotage-0')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('card-choose-map')));
-      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('cancel-card-map-target')),
         findsOneWidget,

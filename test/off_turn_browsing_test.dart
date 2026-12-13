@@ -56,7 +56,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Strategy hand'), findsOneWidget);
+      expect(find.byKey(const ValueKey('strategy-hand')), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
       await tester.pumpAndSettle();
       expect(find.text('Your realm'), findsNothing);

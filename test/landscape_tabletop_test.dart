@@ -361,7 +361,7 @@ void main() {
       find.text('Roll the dice before playing your strategy cards.'),
       findsNothing,
     );
-    expect(find.textContaining('Strategy hand'), findsOneWidget);
+    expect(find.byKey(const ValueKey('strategy-hand')), findsOneWidget);
     expect(find.text('Roll'), findsNothing);
     expect(find.byTooltip('Back to map'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('match-back-to-map')));

@@ -26,7 +26,9 @@ extension _MatchCardComposer on _MatchViewState {
     );
   }
 
-  void _openCard(int handIndex) {
+  /// Opens a card. A card that targets the map goes straight to the map,
+  /// where the next tap plays it; other cards open their composer.
+  void _openCard(int handIndex, {bool discarding = false}) {
     final cards = _cardState.current.cards;
     if (_tradeComposerOpen ||
         _discardComposerOpen ||
@@ -34,15 +36,28 @@ extension _MatchCardComposer on _MatchViewState {
         handIndex >= cards.length) {
       return;
     }
+    final card = cards[handIndex].definition;
+    final options = _cardOptions(handIndex);
+    if (!discarding &&
+        _canPlayCards &&
+        options.isNotEmpty &&
+        StrategyHand.usesMap(card.power)) {
+      _chooseCardTarget(card, options);
+      return;
+    }
     _updateView(() {
       _clearActionSelection();
-      _cardDraft = _CardDraft(
-        handIndex,
-        cards[handIndex].definition,
-        _cardOptions(handIndex),
-        canAct: _canPlayCards,
-      );
+      _cardDraft = _CardDraft(handIndex, card, options, canAct: _canPlayCards)
+        ..confirmingDiscard = discarding && _canPlayCards;
     });
+  }
+
+  /// Leaves map targeting and asks to discard the card instead.
+  void _discardMapCard() {
+    if (!_choosingCardTarget) return;
+    final handIndex = _mapCardOptions.first.handIndex;
+    _cancelActionSelection();
+    _openCard(handIndex, discarding: true);
   }
 
   /// A map target that still needs a decision (a rival's resource, or the
@@ -79,6 +94,10 @@ extension _MatchCardComposer on _MatchViewState {
     final draft = _cardDraft;
     if (draft == null) return;
     _updateView(() => draft.selectGive(good));
+    // Picking the last missing good is the confirmation.
+    if (draft.choosesReceive && draft.receive != null && draft.option != null) {
+      _playCard();
+    }
   }
 
   void _playCard() {
@@ -328,7 +347,14 @@ class _CardTopPanel extends StatelessWidget {
             key: ValueKey('card-receive-${good.name}'),
             borderRadius: BorderRadius.circular(8),
             onTap: enabled || selected
-                ? () => onChange(() => draft.selectReceive(good))
+                ? () {
+                    onChange(() => draft.selectReceive(good));
+                    // Picking the good is the confirmation once every
+                    // other choice is made.
+                    if (draft.receive == good && draft.option != null) {
+                      onPlay();
+                    }
+                  }
                 : null,
             child: SizedBox(
               height: 50,
@@ -357,20 +383,16 @@ class _CardTopPanel extends StatelessWidget {
       );
     }
 
-    final hint = switch (true) {
-      _ when !draft.canAct => 'You can play this card during your turn.',
-      _ when draft.options.isEmpty =>
-        'This card has no legal target right now. Keep it or discard it.',
-      _ when draft.needsMap => 'Choose the highlighted location on the map.',
+    // Only say what to do next; the effect row already shows what the card
+    // does and whether it has a target.
+    final String? hint = switch (true) {
+      _ when !draft.canAct => 'Play on your turn',
+      _ when draft.options.isEmpty => null,
+      _ when draft.needsMap => 'Pick a glowing spot',
       _ when draft.choosesGive && draft.give == null =>
-        'Tap a resource on your tray to give ${draft.giveAmount}.',
-      _ when draft.choosesReceive && draft.receive == null =>
-        rival == null
-            ? 'Choose what to receive.'
-            : 'Choose what to take from $rival.',
-      _ when draft.choosesGive =>
-        'Your tray previews the result. Use minus to change.',
-      _ => 'Your tray previews the result.',
+        'Tap your tray to give ${draft.giveAmount}',
+      _ when draft.choosesReceive => 'Tap a good to take it',
+      _ => null,
     };
 
     void confirmDiscard() => onChange(() => draft.confirmingDiscard = true);
@@ -425,7 +447,7 @@ class _CardTopPanel extends StatelessWidget {
                 label: const Text('Choose on map'),
               ),
             )
-          else
+          else if (!draft.choosesReceive)
             Semantics(
               identifier: 'card-play',
               child: FilledButton.icon(
@@ -497,10 +519,12 @@ class _CardTopPanel extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          card.description,
-                          key: const ValueKey('card-description'),
-                          style: const TextStyle(fontSize: 13),
+                        CardEffect(
+                          key: const ValueKey('card-effect'),
+                          card: card,
+                          state: state,
+                          options: draft.canAct ? draft.options : null,
+                          size: 22,
                         ),
                         if (goods.isNotEmpty) ...[
                           const SizedBox(height: 6),
@@ -572,11 +596,12 @@ class _CardTopPanel extends StatelessWidget {
                 ],
                 const SizedBox(height: 4),
                 actions,
-                Text(
-                  hint,
-                  key: const ValueKey('card-hint'),
-                  style: TextStyle(fontSize: 11, color: muted),
-                ),
+                if (hint != null)
+                  Text(
+                    hint,
+                    key: const ValueKey('card-hint'),
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
               ],
             ),
           );

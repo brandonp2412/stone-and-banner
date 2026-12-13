@@ -650,19 +650,21 @@ class MatchEngine {
         ...s.topology.neighbours(vertex),
       ].any((v) => s.guards[v]?.owner == owner && s.guards[v]!.active);
 
+  /// The first round in which an offensive card can be played.
+  static int offensiveEarliestRound(CardPower power) => switch (power) {
+    CardPower.sabotageRoad => 5,
+    CardPower.razeVillage => 8,
+    CardPower.annex => 12,
+    CardPower.siege => 15,
+    _ => 0,
+  };
+
   static bool _offensiveAvailable(
     MatchState s,
     CardPower power, {
     bool resolving = false,
   }) {
-    final earliest = switch (power) {
-      CardPower.sabotageRoad => 5,
-      CardPower.razeVillage => 8,
-      CardPower.annex => 12,
-      CardPower.siege => 15,
-      _ => 0,
-    };
-    return s.round >= earliest &&
+    return s.round >= offensiveEarliestRound(power) &&
         affordable(s, StrategyCards.offensiveCost(power)) &&
         (resolving ||
             !s.events.reversed

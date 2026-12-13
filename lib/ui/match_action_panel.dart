@@ -154,43 +154,6 @@ extension _MatchActionPanel on _MatchViewState {
     ),
   );
 
-  Widget _waitingStatus() {
-    if (!widget.online ||
-        ((_waitingFeedback?.isNotEmpty != true) &&
-            (!s.blocksTurnForDiscard &&
-                !s.pendingDiscards.containsKey(viewerSeat)))) {
-      return const SizedBox.shrink();
-    }
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (!widget.observing)
-            Text(
-              'Your turn',
-              style: TextStyle(
-                color: gameColor(context, const Color(0xffe5c183)),
-              ),
-            ),
-          Text(
-            s.players[s.actingSeat].id,
-            key: const ValueKey('acting-player-status'),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (_waitingFeedback?.isNotEmpty == true)
-            Text(
-              _waitingFeedback!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12),
-            ),
-        ],
-      ),
-    );
-  }
-
   Widget _desktopActionPanel(MatchPhase phase, int tab) => Scrollbar(
     key: ValueKey(tab),
     controller: _panelScroll[tab],
@@ -203,7 +166,7 @@ extension _MatchActionPanel on _MatchViewState {
         horizontal: _compact ? 8 : 12,
         vertical: _compact ? 4 : 12,
       ),
-      children: [_waitingStatus(), ..._panelContents(phase, tab)],
+      children: _panelContents(phase, tab),
     ),
   );
 
@@ -274,7 +237,7 @@ extension _MatchActionPanel on _MatchViewState {
         _Move.guardMove,
         Icons.open_with,
         'Move Guard',
-        'Free · active Guard, once per turn\nAlong connected owned roads; displace a weaker enemy Guard',
+        'Free · once per turn',
         s.guards.keys.any(
           (v) =>
               s.guards[v]!.owner == s.active &&
@@ -317,23 +280,8 @@ extension _MatchActionPanel on _MatchViewState {
                         ? TextOverflow.ellipsis
                         : null,
                   ),
-                  if (MediaQuery.sizeOf(context).width >= 900)
-                    const Text(
-                      'Active Guards and Fortifications defend the realm.',
-                    ),
                 ],
               ),
-            ),
-          ),
-
-        if (phase == MatchPhase.bandit &&
-            (!s.blocksTurnForDiscard &&
-                !s.pendingDiscards.containsKey(viewerSeat)))
-          Text(
-            'Choose a different hex. Any theft and response will be resolved before building.',
-            style: TextStyle(
-              fontSize: 12,
-              color: gameColor(context, const Color(0xffabbfc2)),
             ),
           ),
       ];
@@ -366,6 +314,7 @@ extension _MatchActionPanel on _MatchViewState {
               ? _mapCardOptions.first.handIndex
               : null,
           onCancelMapTarget: _cancelActionSelection,
+          optionsFor: _canPlayCards ? _cardOptions : null,
           onOpenRealm: _mobilePage == null
               ? null
               : () => _openMobileCategory(3),
@@ -418,23 +367,21 @@ extension _MatchActionPanel on _MatchViewState {
   }
 
   String _developBlockReason(StrategyDeck track) {
-    if (s.active != viewerSeat) return 'Wait for your turn.';
-    if (s.phase != MatchPhase.actions) {
-      return 'Available during the action phase.';
-    }
+    if (s.active != viewerSeat) return 'Your turn';
+    if (s.phase != MatchPhase.actions) return 'Action phase';
     if (!s.sites.values.any(
       (site) => site.owner == viewerSeat && site.structure != Structure.village,
     )) {
-      return 'Needs a Town or Capital.';
+      return 'Needs a Town';
     }
     final level = s.players[viewerSeat].level(track);
     if (!MatchEngine.affordable(
       s,
       MatchEngine.developmentCost(s, track, level + 1),
     )) {
-      return 'Not enough goods yet.';
+      return 'Need goods';
     }
-    return 'Needs a ${terrainLabel(track.sourceLand)} hex next to a Town or Capital.';
+    return 'Town by ${terrainLabel(track.sourceLand)}';
   }
 
   Widget _developmentCard(StrategyDeck track) {
@@ -623,40 +570,66 @@ extension _MatchActionPanel on _MatchViewState {
             _developmentEffect(s, track, previewTier),
             style: TextStyle(fontSize: 12, height: 1.3, color: ink),
           ),
-          const SizedBox(height: 5),
-          Text(
-            rolls.isEmpty
-                ? 'Town or Capital needed · $terrain'
-                : '$terrain hexes · ${rolls.join(', ')}',
-            style: TextStyle(fontSize: 12, color: muted),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (rolls.isNotEmpty)
+                Tooltip(
+                  message: '$terrain hexes',
+                  child: Row(
+                    key: ValueKey('develop-rolls-${track.name}'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (track.sourceLand.produces case final good?)
+                        ResourceIcon(good, size: 17),
+                      const SizedBox(width: 4),
+                      Icon(Icons.casino_outlined, size: 15, color: muted),
+                      const SizedBox(width: 3),
+                      Text(
+                        rolls.join(' '),
+                        semanticsLabel: '$terrain rolls ${rolls.join(', ')}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (!complete)
+                ResourceLabel(
+                  _costLabel(MatchEngine.developmentCost(s, track, level + 1)),
+                  key: ValueKey('develop-cost-${track.name}'),
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              if (!complete && !canDevelop && !widget.observing)
+                Row(
+                  key: ValueKey('develop-reason-${track.name}'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.lock_outline, size: 14, color: muted),
+                    const SizedBox(width: 3),
+                    Text(
+                      _developBlockReason(track),
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                  ],
+                ),
+            ],
           ),
-          if (!complete) ...[
-            const SizedBox(height: 4),
-            if (previewing)
-              Text(
-                'Next upgrade: ${track.tiers[level]}',
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
-            ResourceLabel(
-              'Cost: ${_costLabel(MatchEngine.developmentCost(s, track, level + 1))}',
-              adaptive: true,
-              style: TextStyle(
-                color: ink,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-          if (!complete && !canDevelop && !widget.observing) ...[
+          if (!complete && previewing) ...[
             const SizedBox(height: 4),
             Text(
-              _developBlockReason(track),
-              key: ValueKey('develop-reason-${track.name}'),
-              style: TextStyle(
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-                color: muted,
-              ),
+              'Next upgrade: ${track.tiers[level]}',
+              style: TextStyle(fontSize: 12, color: muted),
             ),
           ],
           const SizedBox(height: 6),
