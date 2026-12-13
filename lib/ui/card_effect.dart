@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../engine/board.dart';
 import '../engine/cards.dart';
 import '../engine/match.dart';
+import 'card_summary.dart';
 import 'game_colors.dart';
 import 'resource_icon.dart';
 
@@ -15,10 +16,9 @@ const _basics = [
 ];
 const _commodities = [Resource.paper, Resource.cloth, Resource.coin];
 
-/// What a strategy card does, drawn as icons and amounts instead of prose,
-/// followed by what it means right now: how many legal targets it has, or why
-/// it cannot be played yet. The full card text stays available to screen
-/// readers and as a tooltip.
+/// What a strategy card does, drawn as icons and amounts with a short plain
+/// sentence under them, plus what it means right now: how many legal targets
+/// it has, or why it cannot be played yet.
 class CardEffect extends StatelessWidget {
   const CardEffect({
     super.key,
@@ -201,17 +201,31 @@ class CardEffect extends StatelessWidget {
       );
     }
 
-    return Tooltip(
-      message: card.description,
-      child: Semantics(
-        label: card.description,
-        child: ExcludeSemantics(
-          child: Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: parts,
-          ),
+    final summary = cardSummary(card);
+    final theme = Theme.of(context);
+    return Semantics(
+      label: summary,
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: parts,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              summary,
+              key: const ValueKey('card-summary'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.3,
+              ),
+            ),
+          ],
         ),
       ),
     );
