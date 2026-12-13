@@ -24,7 +24,7 @@ async function connect(id,secret) {
     })])};
 }
 const send = (secret, to=recipient.id) => fetch(endpoint.replace(/^ws/,'http') + to + '/invite',{
-  method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Origin:'https://brandonp2412.github.io'},
+  method:'POST',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json',Origin:'https://sb.dickhq.nz'},
   body:JSON.stringify({name:'Host',roomKey,from:'spoofed'}),
 });
 const presence = (ids, secret=sender.secret, id=sender.id) =>
@@ -51,7 +51,7 @@ try {
     {[recipient.id]:true,[another.id]:false});
   const fake = await connect(recipient.id, sender.secret);
   await new Promise(resolve => {fake.socket.onclose = resolve; if (fake.socket.readyState === WebSocket.CLOSED) resolve();});
-  const preflight = await fetch(endpoint.replace(/^ws/,'http')+recipient.id+'/invite',{method:'OPTIONS',headers:{Origin:'https://brandonp2412.github.io'}});
+  const preflight = await fetch(endpoint.replace(/^ws/,'http')+recipient.id+'/invite',{method:'OPTIONS',headers:{Origin:'https://sb.dickhq.nz'}});
   assert.equal(preflight.status,204);
   assert.equal(preflight.headers.get('access-control-allow-headers'),'Authorization, Content-Type');
   assert.equal((await send('invalid')).status,403);

@@ -1,22 +1,24 @@
 // Public, free-tier-only credential broker. Set TURN_USER and TURN_PASS as
 // Cloudflare Worker secrets. Metered Free stops relay service at its quota.
-const WEB_ORIGIN = 'https://brandonp2412.github.io';
+const WEB_ORIGINS = new Set(['https://sb.dickhq.nz', 'https://brandonp2412.github.io']);
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin');
+    const known = WEB_ORIGINS.has(origin);
     const headers = {
       'Content-Type': 'application/json; charset=utf-8',
-      'Access-Control-Allow-Origin': WEB_ORIGIN,
+      'Access-Control-Allow-Origin': known ? origin : 'https://sb.dickhq.nz',
+      'Vary': 'Origin',
       'Access-Control-Allow-Headers': 'Content-Type',
       'Access-Control-Allow-Methods': 'GET, OPTIONS',
       'Cache-Control': 'no-store, max-age=0',
       'X-Content-Type-Options': 'nosniff',
     };
     if (request.method === 'OPTIONS') {
-      return new Response(null, {status: origin === WEB_ORIGIN ? 204 : 403, headers});
+      return new Response(null, {status: known ? 204 : 403, headers});
     }
     if (request.method !== 'GET' || new URL(request.url).pathname !== '/ice' ||
-        (origin && origin !== WEB_ORIGIN)) {
+        (origin && !known)) {
       return new Response(JSON.stringify({error: 'Not found'}), {status: 404, headers});
     }
     if (!env.TURN_USER || !env.TURN_PASS) {

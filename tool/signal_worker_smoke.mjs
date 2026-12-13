@@ -64,9 +64,12 @@ try {
 
   const waitingKey = freshKey();
   const statusUrl = endpoint.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:') + 'status/' + waitingKey;
-  const absentResponse = await fetch(statusUrl, {headers:{Origin:'https://brandonp2412.github.io'}});
+  const absentResponse = await fetch(statusUrl, {headers:{Origin:'https://sb.dickhq.nz'}});
   assert.equal(absentResponse.status, 200);
-  assert.equal(absentResponse.headers.get('access-control-allow-origin'),'https://brandonp2412.github.io');
+  assert.equal(absentResponse.headers.get('access-control-allow-origin'),'https://sb.dickhq.nz');
+  const legacyResponse = await fetch(statusUrl, {headers:{Origin:'https://brandonp2412.github.io'}});
+  assert.equal(legacyResponse.status, 200, 'pages opened on the old website keep working');
+  await legacyResponse.body?.cancel();
   const absentStatus = await absentResponse.json();
   assert.equal(absentStatus.state,'host_absent');
   assert.equal(absentStatus.protocol,2);

@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/network/p2p_links.dart';
 
 void main() {
-  const website = 'https://brandonp2412.github.io/stone-and-banner/';
+  const website = 'https://sb.dickhq.nz/';
   const key = '00112233445566778899aabbccddeeff';
 
   test('one link is reusable and contains no ICE credentials or SDP', () {

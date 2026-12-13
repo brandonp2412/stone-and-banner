@@ -1,7 +1,9 @@
 // Ephemeral WebRTC negotiation and live friend invitations. Game messages
 // always use DataChannels. No accounts, persistent contact lists, game state
 // or SDP logs are kept here. Uses the existing Free Durable Object binding.
-const ALLOWED_ORIGIN = 'https://brandonp2412.github.io';
+// The website moved to sb.dickhq.nz; the old GitHub Pages origin stays allowed
+// while pages opened there before the move are still running.
+const ALLOWED_ORIGINS = new Set(['https://sb.dickhq.nz', 'https://brandonp2412.github.io']);
 const MAX_MESSAGE = 20000;
 const SIGNAL_PROTOCOL = 2;
 const ROOM_KEY = /^[a-f0-9]{32}$/;
@@ -20,7 +22,7 @@ async function friends(request, env, url) {
   const match = /^\/friends\/([a-f0-9]{64})(\/invite|\/presence)?$/.exec(url.pathname);
   if (!match) return fail('Not found', 404);
   const origin = request.headers.get('Origin');
-  if (origin && origin !== ALLOWED_ORIGIN &&
+  if (origin && !ALLOWED_ORIGINS.has(origin) &&
       !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin)) return fail('Origin not allowed', 403);
   const headers = {
     'Access-Control-Allow-Origin': origin || '*',
@@ -94,7 +96,7 @@ export default {
     // Browsers must be able to probe the Worker after an opaque WebSocket
     // handshake failure. No room keys, SDP or addresses appear in diagnostics.
     const origin = request.headers.get('Origin');
-    const allowed = !origin || origin === ALLOWED_ORIGIN ||
+    const allowed = !origin || ALLOWED_ORIGINS.has(origin) ||
       /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin);
     const cors = {
       'Access-Control-Allow-Origin': allowed ? (origin || '*') : 'null',

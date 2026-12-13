@@ -11,7 +11,7 @@ void main() {
   const channel = MethodChannel('stone_and_banner/invitations');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  final origin = Uri.parse('https://brandonp2412.github.io/stone-and-banner/');
+  final origin = P2pLinks.website;
   final invitation = P2pLinks.link(origin, {
     'type': 'offer',
     'room': '01234567',

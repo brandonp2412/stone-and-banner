@@ -66,7 +66,7 @@ class CardEffect extends StatelessWidget {
       ],
     );
     Widget art(String name) => Image.asset(
-      'assets/art/tabletop/$name.png',
+      'assets/art/tabletop/$name.webp',
       width: size * 1.35,
       height: size * 1.35,
       fit: BoxFit.contain,

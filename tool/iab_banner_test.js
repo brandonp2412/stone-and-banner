@@ -45,7 +45,7 @@ function fakeWindow(ua, href) {
 }
 
 test('copy button copies the full URL including the invite hash', async () => {
-  const href = 'https://brandonp2412.github.io/stone-and-banner/#p2p=abc123';
+  const href = 'https://sb.dickhq.nz/#p2p=abc123';
   const {win, nodes, copied} = fakeWindow(UA.messengerIos, href);
   banner.init(win);
   assert.equal(nodes.length, 1);
@@ -56,7 +56,7 @@ test('copy button copies the full URL including the invite hash', async () => {
 });
 
 test('dismiss removes the banner and stays dismissed; URL is never touched', () => {
-  const href = 'https://brandonp2412.github.io/stone-and-banner/#p2p=abc123';
+  const href = 'https://sb.dickhq.nz/#p2p=abc123';
   const first = fakeWindow(UA.messengerAndroid, href);
   banner.init(first.win);
   first.nodes[0].children[2].listeners.click();

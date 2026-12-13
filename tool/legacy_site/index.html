@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Stone &amp; Banner has moved</title>
+  <link rel="canonical" href="https://sb.dickhq.nz/">
+  <style>
+    html, body { margin: 0; height: 100%; background: #101e25; color: #efd6a3;
+      font: 16px system-ui, sans-serif; display: grid; place-items: center; text-align: center; }
+    a { color: #ffedc7; }
+  </style>
+  <script>
+    // Stone & Banner moved from GitHub Pages to sb.dickhq.nz. Keep the path,
+    // query and invitation hash, and remove the old offline copy so this
+    // origin never serves a stale game again.
+    (async () => {
+      const prefix = '/stone-and-banner';
+      let path = location.pathname.startsWith(prefix)
+        ? location.pathname.slice(prefix.length) : location.pathname;
+      if (!path.startsWith('/')) path = '/' + path;
+      const target = 'https://sb.dickhq.nz' + path + location.search + location.hash;
+      try {
+        const registrations = await navigator.serviceWorker?.getRegistrations() ?? [];
+        await Promise.all(registrations.map((registration) => registration.unregister()));
+        const names = await caches?.keys() ?? [];
+        await Promise.all(names.map((name) => caches.delete(name)));
+      } catch (_) {}
+      location.replace(target);
+    })();
+  </script>
+</head>
+<body>
+  <p>Stone &amp; Banner has moved to <a href="https://sb.dickhq.nz/">sb.dickhq.nz</a>.</p>
+</body>
+</html>

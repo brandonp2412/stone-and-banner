@@ -2,6 +2,9 @@ import 'dart:convert';
 
 /// ICE descriptions travel in URL fragments, not HTTP requests to Pages.
 abstract final class P2pLinks {
+  /// The website that native apps put in the invitations they share.
+  static final website = Uri.parse('https://sb.dickhq.nz/');
+
   static String link(
     Uri origin,
     Map<String, dynamic> message, {

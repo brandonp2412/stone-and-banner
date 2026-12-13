@@ -1,0 +1,8 @@
+# Cloudflare Pages response headers. Cross-origin isolation lets the
+# WebAssembly renderer use threads; credentialless keeps cross-origin fonts
+# and invitations working without CORP headers on every third-party file.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: credentialless
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

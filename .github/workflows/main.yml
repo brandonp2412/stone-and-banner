@@ -28,12 +28,12 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build website
-        run: flutter build web --release --dart-define=STONE_SIGNAL_ENABLED=true --base-href /stone-and-banner/
+        run: flutter build web --release --wasm --dart-define=STONE_SIGNAL_ENABLED=true --base-href /
       - name: Capture both themes
         run: |
           google-chrome --version
           chromedriver --version
-          dart run tool/capture_readme_screenshots.dart --web build/web --url http://127.0.0.1/stone-and-banner/ --chromium "$(command -v google-chrome)" --profile ${{ matrix.profile }} --jobs 2 --gallery build/screenshot-gallery
+          dart run tool/capture_readme_screenshots.dart --web build/web --url http://127.0.0.1/ --chromium "$(command -v google-chrome)" --profile ${{ matrix.profile }} --jobs 2 --gallery build/screenshot-gallery
       - name: Upload README screenshots
         if: matrix.profile == 'phoneScreenshots'
         uses: actions/upload-artifact@v4

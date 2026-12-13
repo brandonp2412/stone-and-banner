@@ -39,7 +39,7 @@ Future<void> _loadTabletopArt() async {
   ];
   await Future.wait(
     names.map((name) async {
-      final data = await rootBundle.load('assets/art/tabletop/$name.png');
+      final data = await rootBundle.load('assets/art/tabletop/$name.webp');
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
       );

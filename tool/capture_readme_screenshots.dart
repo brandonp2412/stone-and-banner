@@ -380,7 +380,7 @@ Future<void> main(List<String> arguments) async {
       (ArgParser()
             ..addOption(
               'url',
-              defaultsTo: 'https://brandonp2412.github.io/stone-and-banner/',
+              defaultsTo: 'https://sb.dickhq.nz/',
             )
             ..addOption('web')
             ..addOption(

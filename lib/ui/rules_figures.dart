@@ -46,7 +46,7 @@ StrategyCard _firstCard(StrategyDeck track) =>
     StrategyCards.deckForVersion(track, StrategyCards.currentVersion).first;
 
 Widget _image(String name, {double width = 40, double? height}) => Image.asset(
-  '$_art/$name.png',
+  '$_art/$name.webp',
   width: width,
   height: height ?? width,
   fit: BoxFit.contain,

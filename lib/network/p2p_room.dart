@@ -768,12 +768,12 @@ class P2pRoom extends ChangeNotifier {
       _recordDiagnostic('host local offer generated');
       if (_disposed) return;
       _invited.add(id);
-      invitationLink = P2pLinks.link(
-        kIsWeb
-            ? Uri.base
-            : Uri.parse('https://brandonp2412.github.io/stone-and-banner/'),
-        {'type': 'offer', 'room': room.id, 'peer': id, 'sdp': sdp},
-      );
+      invitationLink = P2pLinks.link(kIsWeb ? Uri.base : P2pLinks.website, {
+        'type': 'offer',
+        'room': room.id,
+        'peer': id,
+        'sdp': sdp,
+      });
     } on Object catch (e) {
       _rtc.close(id);
       message = 'Cannot create invitation: $e';
@@ -827,12 +827,12 @@ class P2pRoom extends ChangeNotifier {
         'guest remote offer applied and local answer generated',
       );
       if (_disposed) return;
-      answerLink = P2pLinks.link(
-        kIsWeb
-            ? Uri.base
-            : Uri.parse('https://brandonp2412.github.io/stone-and-banner/'),
-        {'type': 'answer', 'room': roomId, 'peer': guestPeer, 'sdp': sdp},
-      );
+      answerLink = P2pLinks.link(kIsWeb ? Uri.base : P2pLinks.website, {
+        'type': 'answer',
+        'room': roomId,
+        'peer': guestPeer,
+        'sdp': sdp,
+      });
     } on Object catch (e) {
       _rtc.close(guestPeer!);
       guestPeer = null;

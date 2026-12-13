@@ -16,8 +16,11 @@ class MainActivity : FlutterActivity() {
     private fun receiveInvitation(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val uri = intent.data ?: return
-        if (uri.scheme != "https" || uri.host != "brandonp2412.github.io" ||
-            uri.path !in listOf("/stone-and-banner/", "/stone-and-banner") ||
+        // Links shared before the move to sb.dickhq.nz still open the app.
+        val website = (uri.host == "sb.dickhq.nz" && uri.path in listOf("/", "")) ||
+            (uri.host == "brandonp2412.github.io" &&
+                uri.path in listOf("/stone-and-banner/", "/stone-and-banner"))
+        if (uri.scheme != "https" || !website ||
             uri.fragment?.startsWith("p2p=") != true ||
             uri.toString().length > 30000) return
         pendingInvitations.add(uri.toString())

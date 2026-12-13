@@ -10,10 +10,10 @@ const bridgeSource = fs.readFileSync(path.join(__dirname, '../web/p2p.js'), 'utf
 function makeBrowser(bus, local = new Map(), session = new Map(), navigationType = "navigate") {
   const listeners = new Map();
   const location = {
-    origin: 'https://brandonp2412.github.io',
+    origin: 'https://sb.dickhq.nz',
     hash: '',
-    href: 'https://brandonp2412.github.io/stone-and-banner/',
-    pathname: '/stone-and-banner/',
+    href: 'https://sb.dickhq.nz/',
+    pathname: '/',
     search: '',
   };
   const history = {
@@ -26,7 +26,7 @@ function makeBrowser(bus, local = new Map(), session = new Map(), navigationType
     replaceState(_state, _title, url) {
       this.replaced.push(url);
       location.hash = '';
-      location.href = 'https://brandonp2412.github.io' + url;
+      location.href = 'https://sb.dickhq.nz' + url;
     },
   };
   class Channel {
@@ -70,7 +70,7 @@ test('two tabs require a real host acknowledgement before reporting success', as
   const bus = new Set();
   const host = makeBrowser(bus);
   const replyTab = makeBrowser(bus);
-  const answer = 'https://brandonp2412.github.io/stone-and-banner/#p2p=abc';
+  const answer = 'https://sb.dickhq.nz/#p2p=abc';
   const received = [];
   host.api.onAnswer((link, receiptId) => {
     received.push(link);
@@ -105,7 +105,7 @@ test('a response opened in the original host tab does not destroy it', () => {
     host.api.acknowledgeAnswer(receiptId, true);
   });
   const encoded = Buffer.from(JSON.stringify({type: 'answer'})).toString('base64url');
-  const reply = 'https://brandonp2412.github.io/stone-and-banner/#p2p=' + encoded;
+  const reply = 'https://sb.dickhq.nz/#p2p=' + encoded;
   host.location.href = reply;
   host.location.hash = '#p2p=' + encoded;
   let stopped = false;
@@ -114,7 +114,7 @@ test('a response opened in the original host tab does not destroy it', () => {
   assert.equal(received[0].link, reply);
   assert.match(received[0].receiptId, /^receipt-/);
   assert.equal(stopped, true, 'prevent Flutter hash routing from replacing the host');
-  assert.deepEqual(host.history.replaced, ['/stone-and-banner/']);
+  assert.deepEqual(host.history.replaced, ['/']);
   assert.equal(host.location.hash, '');
   assert.equal(host.intervals.size, 0, 'host must stop retries once accepted');
 });

@@ -70,12 +70,7 @@ extension _P2pRoomSignalling on P2pRoom {
         throw StateError('Signalling closed during initial connection.');
       }
       _signalling = client;
-      roomLink ??= P2pLinks.roomLink(
-        kIsWeb
-            ? Uri.base
-            : Uri.parse('https://brandonp2412.github.io/stone-and-banner/'),
-        key,
-      );
+      roomLink ??= P2pLinks.roomLink(kIsWeb ? Uri.base : P2pLinks.website, key);
       _signallingFailures = 0;
       _signallingRetry?.cancel();
       _signallingRetry = null;
@@ -132,10 +127,12 @@ extension _P2pRoomSignalling on P2pRoom {
     if (!isHost || roomId == null || !_invited.contains(peer)) return;
     try {
       await acceptAnswer(
-        P2pLinks.link(
-          Uri.parse('https://brandonp2412.github.io/stone-and-banner/'),
-          {'type': 'answer', 'room': roomId, 'peer': peer, 'sdp': sdp},
-        ),
+        P2pLinks.link(P2pLinks.website, {
+          'type': 'answer',
+          'room': roomId,
+          'peer': peer,
+          'sdp': sdp,
+        }),
       );
     } on Object catch (error) {
       _recordDiagnostic('signalled answer rejected: ${error.runtimeType}');
