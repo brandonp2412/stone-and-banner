@@ -112,7 +112,20 @@ void main() {
       final results = find.byKey(const ValueKey('reopen-match-finale'));
       final board = find.byKey(const ValueKey('realm-map'));
       expect(results.hitTestable(), findsOneWidget);
-      expect(tester.getRect(results).overlaps(tester.getRect(board)), isFalse);
+      // The button may sit over the map's margin, but never over a junction.
+      final state = finishedFor(0);
+      final geometry = BoardGeometry(tester.getSize(board));
+      final origin = tester.getTopLeft(board);
+      for (final vertex in state.topology.vertices) {
+        expect(
+          tester
+              .getRect(results)
+              .inflate(4)
+              .contains(origin + geometry.vertex(vertex)),
+          isFalse,
+          reason: 'Results covers junction ${vertex.id}',
+        );
+      }
       expect(
         tester
             .getRect(results)
@@ -132,6 +145,33 @@ void main() {
       await tester.tap(results);
       await tester.pump(const Duration(milliseconds: 1300));
       expect(find.byKey(const ValueKey('match-finale-dialog')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in [const Size(891, 411), const Size(411, 891)]) {
+    testWidgets('reviewing a finished board keeps the play area at $size', (
+      tester,
+    ) async {
+      await setup(tester);
+      tester.view.physicalSize = size;
+      await tester.runAsync(loadTabletopArt);
+      Widget view(MatchState state) => MaterialApp(
+        theme: ThemeData(useMaterial3: true, fontFamily: 'NotoSans'),
+        home: Scaffold(
+          body: MatchView(state: state, visibleSeat: 0, onEvent: (_) {}),
+        ),
+      );
+      final board = find.byKey(const ValueKey('realm-map'));
+      await tester.pumpWidget(view(tableWithSupplies()));
+      await tester.pump(const Duration(milliseconds: 300));
+      final playing = tester.getRect(board);
+      await tester.pumpWidget(view(finishedFor(0)));
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.tap(find.byKey(const ValueKey('match-finale-review')));
+      await tester.pump(const Duration(milliseconds: 200));
+      // No footer band between the board and the resource tray.
+      expect(tester.getRect(board), playing);
       expect(tester.takeException(), isNull);
     });
   }

@@ -116,16 +116,20 @@ extension _MatchMobileControls on _MatchViewState {
         ],
       );
     }
-    // A finished board gets a dedicated footer rather than floating controls
-    // over the terrain, standings, raid indicator or dice.
+    // A finished board keeps the full play area. Its controls sit in the
+    // same bottom corners as during play, so the board does not shrink and
+    // leave an empty band above the resource tray.
     if (_reviewingFinishedMatch) {
-      return Column(
+      return Stack(
         children: [
-          Expanded(child: _map(mobileFullscreen: true)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          Positioned.fill(child: _map(mobileFullscreen: true)),
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: 8,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [_mobileActionsButton(), _resultsButton()],
             ),
           ),
