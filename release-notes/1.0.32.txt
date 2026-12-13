@@ -1,0 +1,4 @@
+- Action tabs open straight on their content, without stray turn lines or explainer text.
+- Cards show their effect as icons, plus what they can do right now, such as the round they unlock or how many targets they have.
+- Playing a card that needs a map spot takes one tap: you go straight to the map, with a small bar to discard or cancel and a softer glow on the spots.
+- Cards that give you a good play as soon as you tap the good.
