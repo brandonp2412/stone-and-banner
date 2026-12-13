@@ -13,10 +13,6 @@ void main() {
   testWidgets('settled dice rolls do not outline terrain hexes', (
     tester,
   ) async {
-    final fonts = FontLoader('NotoSans')
-      ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
-    await fonts.load();
     await tester.runAsync(loadTabletopArt);
     final state = tableWithSupplies();
     const size = Size(1536, 709);

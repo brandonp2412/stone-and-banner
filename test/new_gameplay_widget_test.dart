@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/cards.dart';
@@ -34,10 +33,6 @@ Future<void> capture(WidgetTester tester, String path) async {
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    final loader = FontLoader('NotoSans')
-      ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-      ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
-    await loader.load();
   });
   setUp(
     () => SharedPreferences.setMockInitialValues({

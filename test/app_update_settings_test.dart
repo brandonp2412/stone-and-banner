@@ -83,12 +83,6 @@ void main() {
         throw StateError('Unexpected call: ${call.method}');
       });
       if (Platform.environment['SAB_UPDATE_PREVIEW'] == '1') {
-        await (FontLoader('NotoSans')
-              ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf')))
-            .load();
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
         tester.view.physicalSize = const Size(393, 450);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);

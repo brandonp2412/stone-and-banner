@@ -1,19 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/game_notice.dart';
 import 'package:stone_and_banner/ui/p2p_room_page.dart';
 
 void main() {
-  setUpAll(() async {
-    await (FontLoader(
-      'NotoSans',
-    )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-  });
-
   for (final size in [const Size(393, 852), const Size(1280, 720)]) {
     testWidgets('clean lobby and floating notice at $size', (tester) async {
       tester.view.physicalSize = size;

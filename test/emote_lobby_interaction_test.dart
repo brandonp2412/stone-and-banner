@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
@@ -16,14 +15,6 @@ import 'package:stone_and_banner/ui/p2p_room_page.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
-  setUpAll(() async {
-    await (FontLoader(
-      'NotoSans',
-    )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-  });
   setUp(
     () => SharedPreferences.setMockInitialValues({
       'gameplay_hints_enabled': false,

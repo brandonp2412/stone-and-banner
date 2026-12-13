@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/engine/match.dart';
@@ -27,10 +26,6 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final fonts = FontLoader('NotoSans')
-        ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
-      await fonts.load();
       await tester.runAsync(loadResourceIcons);
       await tester.runAsync(loadTabletopArt);
       final base = tableWithSupplies();

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
@@ -11,12 +10,6 @@ void main() {
     'opponent activity identifies the actor in the central feedback',
     (tester) async {
       await tester.runAsync(loadResourceIcons);
-      await (FontLoader(
-        'NotoSans',
-      )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-      await (FontLoader(
-        'MaterialIcons',
-      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
       tester.view.physicalSize = const Size(844, 390);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

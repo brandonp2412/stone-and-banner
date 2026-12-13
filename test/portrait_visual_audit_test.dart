@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/main.dart' show StoneBannerApp;
@@ -13,15 +12,6 @@ import 'landscape_tabletop_test.dart' show tableWithSupplies;
 Future<void> portraitSetup(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
   await tester.runAsync(loadResourceIcons);
-  await (FontLoader(
-    'NotoSans',
-  )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-  await (FontLoader(
-    'NotoSans',
-  )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   tester.view.physicalSize = const Size(393, 852);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);

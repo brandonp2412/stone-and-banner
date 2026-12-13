@@ -48,6 +48,19 @@ final resourceIconsRevision = ValueNotifier(0);
 final _images = <ResourceIconStyle, Map<Resource, ui.Image>>{};
 final _loading = <ResourceIconStyle, Future<void>>{};
 
+/// Forgets every decoded pack so a test can measure a cold load no matter
+/// which tests ran before it in the same file.
+@visibleForTesting
+void clearResourceIconPacksForTest() {
+  for (final pack in _images.values) {
+    for (final image in pack.values) {
+      image.dispose();
+    }
+  }
+  _images.clear();
+  _loading.clear();
+}
+
 String resourceIconAsset(ResourceIconStyle style, Resource resource) =>
     'assets/icons/${style == ResourceIconStyle.tabletop && resource.index >= Resource.paper.index ? ResourceIconStyle.banner.folder : style.folder}/${resource.name}.png';
 

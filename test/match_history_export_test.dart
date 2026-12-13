@@ -38,16 +38,6 @@ class _Picker extends FilePickerPlatform {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUpAll(() async {
-    await (FontLoader('NotoSans')
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
-        .load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-  });
-
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   test('legacy and mixed history labels', () {

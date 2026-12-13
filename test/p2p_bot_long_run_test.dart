@@ -18,15 +18,24 @@ void main() {
     final started = DateTime.now();
     var humanMoves = 0;
     var iterations = 0;
-    var staleCycles = 0;
     var lastVersion = -1;
+    var lastProgress = DateTime.now();
     while (room.game != null &&
         room.game!.phase != MatchPhase.finished &&
         room.game!.round < 8 &&
-        iterations++ < 1800) {
+        iterations < 1800) {
       if (DateTime.now().difference(started) > const Duration(seconds: 65)) {
         fail('The AI took more than 65 seconds to reach round 8');
       }
+      // A capital collapse holds the bots for its ~1.85s animation
+      // (DestructionPause). Wait it out instead of spending loop passes and
+      // stall time on a pause the game takes on purpose.
+      if (room.presentingDestruction) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        lastProgress = DateTime.now();
+        continue;
+      }
+      iterations++;
       final s = room.authoritativeStateForTest!;
       // The host must answer out-of-turn Bandit discards and raid reactions
       // even when a bot owns the active turn; otherwise gameplay waits for
@@ -46,16 +55,17 @@ void main() {
       }
       await room.aiSettled.timeout(const Duration(seconds: 15));
       await Future<void>.delayed(const Duration(milliseconds: 7));
-      if (room.version == lastVersion) {
-        staleCycles++;
+      // Measure stalls in time, not loop passes, so a fast machine does not
+      // count a short wait as a stuck bot.
+      if (room.version != lastVersion || room.presentingDestruction) {
+        lastProgress = DateTime.now();
+      } else {
         expect(
-          staleCycles,
-          lessThan(130),
+          DateTime.now().difference(lastProgress),
+          lessThan(const Duration(seconds: 5)),
           reason:
               'AI stuck at round ${s.round}, active ${s.active}, acting ${s.actingSeat}, phase ${s.phase}, offers ${s.offers.map((o) => o.proposer).toList()}, state version ${room.version}, bot actions ${room.aiMoveCount}, bot error ${room.aiError}, dispatch error ${room.message}',
         );
-      } else {
-        staleCycles = 0;
       }
       lastVersion = room.version;
       expect(

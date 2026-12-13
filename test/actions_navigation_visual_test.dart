@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
@@ -9,12 +8,6 @@ import 'landscape_tabletop_test.dart' show tableWithSupplies;
 void main() {
   testWidgets('mobile actions expose one category at a time', (tester) async {
     await tester.runAsync(loadResourceIcons);
-    await (FontLoader(
-      'NotoSans',
-    )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     tester.view.physicalSize = const Size(844, 390);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -118,12 +111,6 @@ void main() {
     'resource tray opens one trade panel while inventory remains visible',
     (tester) async {
       await tester.runAsync(loadResourceIcons);
-      await (FontLoader(
-        'NotoSans',
-      )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-      await (FontLoader(
-        'MaterialIcons',
-      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
       tester.view.physicalSize = const Size(844, 390);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);

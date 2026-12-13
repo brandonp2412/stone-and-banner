@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/network/friends.dart';
@@ -66,14 +65,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    if (Platform.environment['CAPTURE_RECENT_PLAYERS'] == '1') {
-      await (FontLoader(
-        'NotoSans',
-      )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-      await (FontLoader(
-        'MaterialIcons',
-      )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-    }
     final friends = FriendsController(networkEnabled: false);
     addTearDown(friends.dispose);
     final a = FriendContact('a' * 64, 'Mira');
