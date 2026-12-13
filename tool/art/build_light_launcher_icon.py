@@ -1,6 +1,6 @@
 """Build the light-mode launcher icon from assets/art/stone_banner_crest.jpg.
 
-Keys out the night sky, sets the crest on parchment, and writes
+Keys out the night sky, lifts the painted shading so the crest reads\nlighter, sets it on flat parchment, and writes
 assets/art/stone_banner_crest_light.png plus the default mipmap icons.
 The dark icon lives in mipmap-night-*. Run from the repo root.
 """
@@ -28,32 +28,29 @@ fade = np.ones((W,W)); ys = np.arange(W)
 fade *= np.clip((598-ys)/45,0,1)[:,None]**1.5
 mask = Image.fromarray((np.asarray(mask)*fade).astype('uint8'))
 
-# parchment background: warm radial gradient
-yy,xx = np.mgrid[0:W,0:W]
-d = np.sqrt((xx-W*0.55)**2+(yy-W*0.38)**2)/(W*0.75)
-c0 = np.array([255,250,240]); c1 = np.array([242,233,214])
-t = np.clip(d,0,1)[...,None]**1.4
-bgimg = (c0*(1-t)+c1*t)
-# faint warm halo behind the banner/stone
-halo = np.exp(-(((xx-W*0.52)**2+(yy-W*0.45)**2)/(2*(W*0.28)**2)))[...,None]
-bgimg = bgimg*(1-0.25*halo) + np.array([255,236,196])*0.25*halo
-back = Image.fromarray(bgimg.clip(0,255).astype('uint8'))
+import os
+GAMMA = float(os.environ.get('GAMMA', '0.6'))  # <1 lifts the painted shadows
+# flat parchment: no gradient, halo or ground shadow
+back = Image.new('RGB', src.size, (248, 241, 226))
 
-# soft ground shadow under the rocks
-sh = Image.new('L', src.size, 0)
-ImageDraw.Draw(sh).ellipse((60,565,580,615), fill=40)
-sh = sh.filter(ImageFilter.GaussianBlur(16))
-
-# lift the foreground slightly so it sits on parchment: reduce blue cast
+# warm the blue-lit stone to a neutral grey
 fg = a.copy()
 gray = (0.3*fg[...,0]+0.59*fg[...,1]+0.11*fg[...,2])[...,None]
-stone = np.stack([gray[...,0]*1.02, gray[...,0]*0.99, gray[...,0]*0.94],-1)  # warm neutral stone
+stone = np.stack([gray[...,0]*1.02, gray[...,0]*0.99, gray[...,0]*0.94],-1)
 w = np.clip(bg*1.3,0,1)[...,None]
 fg = fg*(1-w) + stone*w
+# lift the shading: brighten dark tones and flatten contrast, sparing the saturated gold
+L = (0.3*fg[...,0]+0.59*fg[...,1]+0.11*fg[...,2])
+lifted = 255*(L/255)**GAMMA
+lifted = lifted*0.8 + 150*0.2
+mx = fg.max(-1); mn = fg.min(-1)
+sat = np.where(mx > 0, (mx-mn)/np.maximum(mx, 1), 0)
+keep = np.clip((sat-0.25)/0.35, 0, 1)
+ratio = (lifted/np.maximum(L, 1))[...,None]
+fg = fg*keep[...,None] + fg*ratio*(1-keep[...,None])
 fgimg = Image.fromarray(fg.clip(0,255).astype('uint8'))
-# crest + shadow on a transparent layer, shrunk so the launcher mask keeps some margin
+
 layer = Image.new('RGBA', src.size, (0, 0, 0, 0))
-layer = Image.composite(Image.new('RGBA', src.size, (150, 125, 95, 255)), layer, sh)
 layer = Image.composite(fgimg.convert('RGBA'), layer, mask)
 SCALE = 0.84
 size = round(W * SCALE)
@@ -61,7 +58,10 @@ layer = layer.resize((size, size), Image.LANCZOS)
 cx, cy = 321, 331  # centre of the crest's bounding box in the source
 out = back.copy()
 out.paste(layer, (round(W / 2 - cx * SCALE), round(W / 2 - cy * SCALE)), layer)
-out.save('assets/art/stone_banner_crest_light.png')
-RES = 'android/app/src/main/res'
-for n, s in [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]:
-    out.resize((s, s), Image.LANCZOS).save(f'{RES}/mipmap-{n}/ic_launcher.png', optimize=True)
+if os.environ.get('OUT'):
+    out.save(os.environ['OUT'])
+else:
+    out.save('assets/art/stone_banner_crest_light.png')
+    RES = 'android/app/src/main/res'
+    for n, s in [('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)]:
+        out.resize((s, s), Image.LANCZOS).save(f'{RES}/mipmap-{n}/ic_launcher.png', optimize=True)
