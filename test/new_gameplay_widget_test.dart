@@ -127,16 +127,10 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hand-card-surveyor-0')));
-    await tester.pumpAndSettle();
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('inline-card-panel')),
-        matching: find.byKey(const ValueKey('card-effect')),
-      ),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('card-choose-map')));
     await tester.pump(const Duration(milliseconds: 250));
+    // A map card goes straight to its targets, with no sheet to confirm.
+    expect(find.byKey(const ValueKey('inline-card-panel')), findsNothing);
+    expect(find.byKey(const ValueKey('card-target-bar')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('cancel-card-map-target')),
       findsOneWidget,
@@ -213,8 +207,6 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('match-tab-cards')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('hand-card-surveyor-0')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('card-choose-map')));
     await tester.pump(const Duration(milliseconds: 250));
     final target = find.byKey(const ValueKey('cancel-card-map-target'));
     expect(target, findsOneWidget);

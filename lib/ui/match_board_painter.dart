@@ -1025,8 +1025,9 @@ class _Painter extends CustomPainter {
         const Color(0xff102028),
       );
     }
-    // Gold target rings remain visible above the pieces, without obscuring
-    // their ownership colours. Only the candidate set is painted.
+    // Targets get a soft glow rather than heavy rings, so the pieces and
+    // their ownership colours stay readable. Only the candidate set is
+    // painted.
     const highlight = Color(0xffffe092);
     for (final edgeId in cardRoadTargets) {
       final edge = state.topology.edges[edgeId];
@@ -1036,32 +1037,59 @@ class _Painter extends CustomPainter {
         a,
         b,
         Paint()
-          ..color = highlight.withValues(alpha: .88)
-          ..strokeWidth = 8
+          ..color = highlight.withValues(alpha: .32)
+          ..strokeWidth = 12
           ..strokeCap = StrokeCap.round,
       );
-      canvas.drawCircle((a + b) / 2, 5, Paint()..color = Colors.white);
+      canvas.drawLine(
+        a + (b - a) * .18,
+        b - (b - a) * .18,
+        Paint()
+          ..color = highlight
+          ..strokeWidth = 3
+          ..strokeCap = StrokeCap.round,
+      );
     }
     for (final vertex in cardVertexTargets) {
       final spot = g.vertex(state.topology.vertices[vertex]);
+      final radius = math.max(18.0, g.radius * .5);
       canvas.drawCircle(
         spot,
-        math.max(13, g.radius * .35),
+        radius,
         Paint()
-          ..color = highlight.withValues(alpha: .95)
+          ..shader = RadialGradient(
+            colors: [
+              highlight.withValues(alpha: .62),
+              highlight.withValues(alpha: .3),
+              highlight.withValues(alpha: 0),
+            ],
+            stops: const [0, .62, 1],
+          ).createShader(Rect.fromCircle(center: spot, radius: radius)),
+      );
+      canvas.drawCircle(
+        spot,
+        radius * .6,
+        Paint()
+          ..color = highlight
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4,
+          ..strokeWidth = 2.2,
       );
     }
     for (final tile in cardTileTargets) {
       final spot = g.tile(state.board.tiles[tile].position);
+      final radius = g.radius * .6;
       canvas.drawCircle(
         spot,
-        g.radius * .61,
+        radius,
+        Paint()..color = highlight.withValues(alpha: .2),
+      );
+      canvas.drawCircle(
+        spot,
+        radius,
         Paint()
-          ..color = highlight.withValues(alpha: .92)
+          ..color = highlight.withValues(alpha: .7)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 5,
+          ..strokeWidth = 2,
       );
     }
   }

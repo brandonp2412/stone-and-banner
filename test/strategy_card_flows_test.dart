@@ -71,13 +71,12 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(held);
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('inline-card-panel')), findsOneWidget);
         final option = MatchEngine.legalCardPlays(initial, 0).first;
         final play = find.byKey(const ValueKey('card-play'));
 
         if (StrategyHand.usesMap(card.power)) {
-          await tester.tap(find.byKey(const ValueKey('card-choose-map')));
-          await tester.pumpAndSettle();
+          // Map cards skip the sheet and go straight to their targets.
+          expect(find.byKey(const ValueKey('inline-card-panel')), findsNothing);
           expect(
             find.byKey(const ValueKey('cancel-card-map-target')),
             findsOneWidget,
@@ -100,22 +99,33 @@ void main() {
               find.byKey(const ValueKey('inline-card-panel')),
               findsOneWidget,
             );
-            if (option.receive != null &&
-                tester.widget<FilledButton>(play).onPressed == null) {
-              await tester.tap(
-                find.byKey(ValueKey('card-receive-${option.receive!.name}')),
-              );
+            final receive = find.byKey(
+              ValueKey('card-receive-${option.receive?.name}'),
+            );
+            if (option.receive != null && receive.evaluate().isNotEmpty) {
+              await tester.tap(receive);
               await tester.pumpAndSettle();
             }
-            await tester.tap(play);
-            await tester.pumpAndSettle();
+            if (accepted.isEmpty) {
+              await tester.tap(play);
+              await tester.pumpAndSettle();
+            }
           }
         } else {
-          final automatic = MatchEngine.legalCardPlays(initial, 0).length == 1;
           expect(
-            tester.widget<FilledButton>(play).onPressed,
-            automatic ? isNotNull : isNull,
+            find.byKey(const ValueKey('inline-card-panel')),
+            findsOneWidget,
           );
+          final automatic = MatchEngine.legalCardPlays(initial, 0).length == 1;
+          if (option.receive != null) {
+            // Cards that take a good play on that tap, so no button shows.
+            expect(play, findsNothing);
+          } else {
+            expect(
+              tester.widget<FilledButton>(play).onPressed,
+              automatic ? isNotNull : isNull,
+            );
+          }
           if (option.give != null) {
             await tester.tap(
               find.byKey(ValueKey('resource-tile-${option.give!.name}')),
@@ -134,11 +144,13 @@ void main() {
             await tester.pumpAndSettle();
             await tester.tap(receive);
             await tester.pumpAndSettle();
+          } else {
+            expect(accepted, isEmpty);
+            expect(tester.widget<FilledButton>(play).onPressed, isNotNull);
+            await tester.tap(play);
+            await tester.pumpAndSettle();
           }
-          expect(accepted, isEmpty);
-          expect(tester.widget<FilledButton>(play).onPressed, isNotNull);
-          await tester.tap(play);
-          await tester.pumpAndSettle();
+          // Picking the good to take plays the card straight away.
           expect(accepted.single.toJson(), option.toJson());
         }
         expect(accepted.single, isA<PlayStrategyCard>());
