@@ -3,19 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
 void main() {
-  setUpAll(() async {
-    await (FontLoader('NotoSans')
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-          ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
-        .load();
-  });
   testWidgets('online turn timer freezes and resumes after reconnection', (
     tester,
   ) async {

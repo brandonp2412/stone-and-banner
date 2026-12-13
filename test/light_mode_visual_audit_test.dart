@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/main.dart' show StoneBannerApp;
@@ -27,15 +26,6 @@ Future<void> auditSetup(WidgetTester tester, Size size) async {
     'themeMode': 'light',
   });
   await tester.runAsync(loadResourceIcons);
-  await (FontLoader(
-    'NotoSans',
-  )..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))).load();
-  await (FontLoader(
-    'NotoSans',
-  )..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'))).load();
-  await (FontLoader(
-    'MaterialIcons',
-  )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);

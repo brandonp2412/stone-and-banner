@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/trade_market.dart';
@@ -24,13 +23,6 @@ void main() {
       await tester.runAsync(() async {
         await loadResourceIcons();
         await loadTabletopArt();
-        await (FontLoader('NotoSans')
-              ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-              ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf')))
-            .load();
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
       });
       await tester.pumpWidget(
         MaterialApp(

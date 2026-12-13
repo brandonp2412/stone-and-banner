@@ -27,6 +27,7 @@ void main() {
   });
 
   testWidgets('startup decodes only the requested icon pack', (tester) async {
+    clearResourceIconPacksForTest();
     final revision = resourceIconsRevision.value;
     await tester.runAsync(() async {
       final first = loadResourceIconPack(ResourceIconStyle.tabletop);

@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/heuristic_ai.dart';
@@ -36,11 +35,6 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.runAsync(() async {
-      final font = FontLoader('NotoSans')
-        ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
-      await font.load();
-    });
     var difficulty = BotDifficulty.hard;
     final key = GlobalKey();
     await tester.pumpWidget(

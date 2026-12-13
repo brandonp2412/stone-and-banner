@@ -1,6 +1,5 @@
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/main.dart';
@@ -16,12 +15,6 @@ void main() {
     tester,
   ) async {
     await tester.runAsync(loadResourceIcons);
-    final fonts = FontLoader('NotoSans')
-      ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'));
-    await fonts.load();
-    await (FontLoader(
-      'MaterialIcons',
-    )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
     tester.view.physicalSize = const Size(844, 390);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

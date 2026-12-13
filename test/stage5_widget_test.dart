@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
 import 'action_helpers.dart';
@@ -90,10 +89,6 @@ void main() {
   if (const bool.fromEnvironment('STONE_VISUAL_CAPTURE')) {
     setUpAll(() async {
       TestWidgetsFlutterBinding.ensureInitialized();
-      final fonts = FontLoader('NotoSans')
-        ..addFont(rootBundle.load('assets/fonts/NotoSans-Regular.ttf'))
-        ..addFont(rootBundle.load('assets/fonts/NotoSans-Bold.ttf'));
-      await fonts.load();
     });
   }
 
