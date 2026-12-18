@@ -9,6 +9,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'p2p_signalling.dart';
+import 'web_app.dart';
+
+/// Native apps always have friends. On the web they need the installed
+/// (home-screen) app: browser tabs can lose the identity in storage and
+/// cannot receive invitation notifications.
+bool get friendsAvailable => !kIsWeb || WebApp.installed;
+
+/// The saved multiplayer name, shared by lobbies and friend invitations.
+const playerNameKey = 'multiplayer_player_name';
+const playerNameMaxLength = 24;
 
 bool validFriendId(Object? value) =>
     value is String && RegExp(r'^[a-f0-9]{64}$').hasMatch(value);
@@ -19,6 +29,8 @@ class FriendContact {
   const FriendContact(this.id, this.name);
   final String id, name;
 }
+
+enum InviteOutcome { delivered, queued }
 
 class FriendInvite {
   const FriendInvite(this.from, this.name, this.roomKey, this.expires);
@@ -47,11 +59,24 @@ class FriendsController extends ChangeNotifier {
   static const _contactsKey = 'friends_contacts_v2';
   static const _recentKey = 'friends_recent_v1';
   static const _recentLimit = 50;
+  static const _outboxKey = 'friends_outbox_v1';
   final List<FriendContact> _recent = [];
   static const _legacyKey = 'multiplayer_friends_v1';
   final Map<String, FriendContact> _contacts = {};
   final Set<String> _legacy = {};
   final List<FriendInvite> _inbox = [];
+  final Set<String> _answered = {};
+  // Invites chosen before the lobby could accept players. They are sent as
+  // soon as a hosted lobby is online, and survive restarts briefly.
+  final Map<String, FriendContact> _outbox = {};
+  DateTime? _outboxSince;
+  bool _flushing = false;
+  Timer? _flushRetry;
+  String? _flushKey, _flushName;
+  String? _displayName;
+  bool _visible = true;
+  bool notificationsEnabled = false;
+  void Function(String message)? onNotice;
   String? _secret, id;
   Future<void>? _initializing;
   WebSocketChannel? _socket;
@@ -92,11 +117,7 @@ class FriendsController extends ChangeNotifier {
     final generation = ++_presenceGeneration;
     final ids = _contacts.keys.toList();
     final result = <String, FriendPresence>{};
-    final uri = Uri.parse(
-      '$endpoint$id/presence'
-          .replaceFirst('wss:', 'https:')
-          .replaceFirst('ws:', 'http:'),
-    );
+    final uri = _http('$id/presence');
     for (var offset = 0; offset < ids.length; offset += 25) {
       if (_closed || generation != _presenceGeneration) return;
       final batch = ids.skip(offset).take(25).toList();
@@ -144,6 +165,22 @@ class FriendsController extends ChangeNotifier {
   List<FriendContact> get recentPlayers => List.unmodifiable(_recent);
   List<String> get legacy => _legacy.toList()..sort();
   List<FriendInvite> get inbox => _inbox.where((i) => !i.expired).toList();
+  List<FriendContact> get queuedInvites => _outbox.values.toList();
+  bool isQueued(String id) => _outbox.containsKey(id);
+
+  /// The persistent name friends see, or null before one is chosen.
+  String? get displayName => _displayName;
+
+  Future<void> setDisplayName(String value) async {
+    final name = value.trim();
+    if (name.isEmpty || name.length > playerNameMaxLength) {
+      throw ArgumentError('Use 1 to $playerNameMaxLength characters.');
+    }
+    _displayName = name;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(playerNameKey, name);
+    if (!_closed) notifyListeners();
+  }
 
   Future<void> initialize() => _initializing ??= _load();
   Future<void> _load() async {
@@ -190,8 +227,216 @@ class FriendsController extends ChangeNotifier {
       }
     }
     _legacy.addAll(prefs.getStringList(_legacyKey) ?? []);
+    final savedName = prefs.getString(playerNameKey)?.trim();
+    if (savedName != null &&
+        savedName.isNotEmpty &&
+        savedName.length <= playerNameMaxLength) {
+      _displayName = savedName;
+    }
+    try {
+      final outbox = jsonDecode(prefs.getString(_outboxKey) ?? 'null');
+      final since = outbox is Map ? outbox['since'] : null;
+      if (since is int &&
+          DateTime.now().difference(
+                DateTime.fromMillisecondsSinceEpoch(since),
+              ) <
+              const Duration(minutes: 30)) {
+        _outboxSince = DateTime.fromMillisecondsSinceEpoch(since);
+        for (final id in outbox['ids'] as List) {
+          if (_contacts[id] case final contact?) _outbox[contact.id] = contact;
+        }
+      }
+    } on Object {
+      // A damaged outbox only loses unsent invitations.
+    }
     notifyListeners();
-    if (networkEnabled) unawaited(_connect());
+    if (networkEnabled) {
+      unawaited(_connect());
+      if (kIsWeb) unawaited(_syncPushSubscription());
+    }
+  }
+
+  Future<void> _saveOutbox() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_outbox.isEmpty) {
+      await prefs.remove(_outboxKey);
+      return;
+    }
+    await prefs.setString(
+      _outboxKey,
+      jsonEncode({
+        'since': (_outboxSince ??= DateTime.now()).millisecondsSinceEpoch,
+        'ids': _outbox.keys.toList(),
+      }),
+    );
+  }
+
+  /// Remember an invitation to send once a hosted lobby is online.
+  Future<void> queueInvite(FriendContact contact) async {
+    await initialize();
+    if (_closed || !_contacts.containsKey(contact.id)) return;
+    if (_outbox.isEmpty) _outboxSince = DateTime.now();
+    _outbox[contact.id] = contact;
+    notifyListeners();
+    await _saveOutbox();
+    if (_flushKey case final key?) {
+      unawaited(flushInvites(key, _flushName ?? 'Player'));
+    }
+  }
+
+  Future<void> cancelQueuedInvite(String id) async {
+    if (_outbox.remove(id) == null) return;
+    if (!_closed) notifyListeners();
+    await _saveOutbox();
+  }
+
+  /// Send queued invitations for a hosted lobby that is now online. Failed
+  /// sends stay queued and are retried while the lobby stays online.
+  Future<void> flushInvites(String roomKey, String hostName) async {
+    _flushKey = roomKey;
+    _flushName = hostName;
+    if (_flushing || _outbox.isEmpty || _closed) return;
+    _flushing = true;
+    _flushRetry?.cancel();
+    var failed = false;
+    try {
+      for (final contact in _outbox.values.toList()) {
+        if (_closed || _flushKey != roomKey) return;
+        try {
+          final outcome = await sendInvite(contact, hostName, roomKey);
+          _outbox.remove(contact.id);
+          onNotice?.call(switch (outcome) {
+            InviteOutcome.delivered => 'Invitation sent to ${contact.name}',
+            InviteOutcome.queued =>
+              '${contact.name} will get your invitation when they open the app',
+          });
+        } on Object {
+          failed = true;
+        }
+      }
+      if (!_closed) notifyListeners();
+      await _saveOutbox();
+    } finally {
+      _flushing = false;
+    }
+    if (failed && !_closed && _flushKey == roomKey) {
+      _flushRetry = Timer(
+        reconnectDelay * 2,
+        () => unawaited(flushInvites(roomKey, hostName)),
+      );
+    }
+  }
+
+  /// The hosted lobby closed or started; stop sending to its room key.
+  void stopFlushing() {
+    _flushKey = null;
+    _flushRetry?.cancel();
+  }
+
+  Uri _http(String path) => Uri.parse(
+    '$endpoint$path'
+        .replaceFirst('wss:', 'https:')
+        .replaceFirst('ws:', 'http:'),
+  );
+
+  bool get notificationsSupported => kIsWeb && WebApp.pushSupported;
+  String get notificationPermission => WebApp.pushPermission;
+
+  Future<void> _registerPush(String subscription, {bool remove = false}) async {
+    final response = await http
+        .post(
+          _http('$id/push'),
+          headers: {
+            'Authorization': 'Bearer $_secret',
+            'Content-Type': 'application/json',
+          },
+          body: remove
+              ? jsonEncode({'remove': true, 'endpoint': subscription})
+              : jsonEncode({'subscription': jsonDecode(subscription)}),
+        )
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw StateError('Notification service unavailable.');
+    }
+  }
+
+  Future<void> _syncPushSubscription() async {
+    try {
+      final current = await WebApp.currentSubscription();
+      if (current == null || _closed) return;
+      await _registerPush(current);
+      notificationsEnabled = true;
+      if (!_closed) notifyListeners();
+    } on Object {
+      // Retried on the next start.
+    }
+  }
+
+  String? _vapidKey;
+
+  /// Prefetch the push key so the permission prompt can open straight from
+  /// a tap (iOS needs the request inside the gesture).
+  Future<void> prepareNotifications() async {
+    if (!notificationsSupported || _vapidKey != null) return;
+    try {
+      final response = await http
+          .get(_http('vapid'))
+          .timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        _vapidKey = jsonDecode(response.body)['key'] as String?;
+        if (!_closed) notifyListeners();
+      }
+    } on Object {
+      // The toggle explains that notifications are unavailable.
+    }
+  }
+
+  bool get notificationsReady => _vapidKey != null;
+
+  /// Turn invitation notifications on. Call directly from a tap.
+  Future<void> enableNotifications() async {
+    final key = _vapidKey;
+    if (key == null) throw StateError('Notifications are not available yet.');
+    final subscription = await WebApp.subscribe(key);
+    if (subscription == null) {
+      throw StateError(
+        notificationPermission == 'denied'
+            ? 'Notifications are blocked. Allow them in Settings for Stone & Banner.'
+            : 'Notifications were not turned on.',
+      );
+    }
+    await initialize();
+    await _registerPush(subscription);
+    notificationsEnabled = true;
+    if (!_closed) notifyListeners();
+  }
+
+  Future<void> disableNotifications() async {
+    final endpoint = await WebApp.unsubscribe();
+    notificationsEnabled = false;
+    if (!_closed) notifyListeners();
+    if (endpoint != null) {
+      try {
+        await _registerPush(endpoint, remove: true);
+      } on Object {
+        // The push service drops the old subscription anyway.
+      }
+    }
+  }
+
+  /// Open the lobby from a tapped invitation notification.
+  void openNotificationInvite(String roomKey) {
+    if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(roomKey)) return;
+    final matches = _inbox.where((i) => i.roomKey == roomKey).toList();
+    final invite = matches.isEmpty
+        ? FriendInvite(
+            '',
+            'Friend',
+            roomKey,
+            DateTime.now().add(const Duration(minutes: 30)),
+          )
+        : matches.first;
+    join(invite);
   }
 
   Future<void> _save() async {
@@ -256,7 +501,17 @@ class FriendsController extends ChangeNotifier {
     if (!_closed) notifyListeners();
   }
 
-  void setForeground(bool value) {
+  void _sendVisibility() {
+    if (!online) return;
+    _socket?.sink.add(jsonEncode({'op': 'visibility', 'visible': _visible}));
+  }
+
+  /// [value] keeps the connection; [visible] says whether anyone is looking,
+  /// so hidden apps get queued invitations and notifications instead.
+  void setForeground(bool value, {bool? visible}) {
+    final changed = visible != null && visible != _visible;
+    if (visible != null) _visible = visible;
+    if (changed) _sendVisibility();
     _foreground = value;
     if (value) {
       if (networkEnabled) {
@@ -321,6 +576,7 @@ class FriendsController extends ChangeNotifier {
               _authTimeout?.cancel();
               _lastReply = DateTime.now();
               online = true;
+              if (!_visible) _sendVisibility();
               notifyListeners();
               unawaited(_refreshPresence());
             } else if (message['op'] == 'pong') {
@@ -339,6 +595,7 @@ class FriendsController extends ChangeNotifier {
                 DateTime.fromMillisecondsSinceEpoch(message['expires'] as int),
               );
               if (invite.expired ||
+                  _answered.contains('${invite.from}:${invite.roomKey}') ||
                   _inbox.any(
                     (i) => i.from == invite.from && i.roomKey == invite.roomKey,
                   )) {
@@ -391,7 +648,9 @@ class FriendsController extends ChangeNotifier {
     }
   }
 
-  Future<bool> invite(
+  /// Send an invitation now. Offline friends get it queued on the server
+  /// for their next launch, with a notification where they enabled them.
+  Future<InviteOutcome> sendInvite(
     FriendContact contact,
     String name,
     String roomKey,
@@ -403,14 +662,9 @@ class FriendsController extends ChangeNotifier {
     if (!_contacts.containsKey(contact.id)) {
       throw StateError('Add this player as a friend first.');
     }
-    final uri = Uri.parse(
-      '$endpoint${contact.id}/invite'
-          .replaceFirst('wss:', 'https:')
-          .replaceFirst('ws:', 'http:'),
-    );
     final response = await http
         .post(
-          uri,
+          _http('${contact.id}/invite'),
           headers: {
             'Authorization': 'Bearer $_secret',
             'Content-Type': 'application/json',
@@ -418,22 +672,31 @@ class FriendsController extends ChangeNotifier {
           body: jsonEncode({'name': name, 'roomKey': roomKey}),
         )
         .timeout(const Duration(seconds: 8));
-    if (response.statusCode == 202) {
-      // Queued for their next sign-in on any platform.
-      return true;
+    if (response.statusCode == 202) return InviteOutcome.queued;
+    if (response.statusCode == 200 || response.statusCode == 409) {
+      return response.statusCode == 200 &&
+              jsonDecode(response.body)['delivered'] == true
+          ? InviteOutcome.delivered
+          : InviteOutcome.queued;
     }
-    if (response.statusCode == 409) return false;
     if (response.statusCode == 429) {
       throw StateError('Too many invitations. Try again shortly.');
     }
-    if (response.statusCode != 200) {
-      throw StateError('Invitation service unavailable.');
-    }
-    return jsonDecode(response.body)['delivered'] == true;
+    throw StateError('Invitation service unavailable.');
   }
+
+  Future<bool> invite(
+    FriendContact contact,
+    String name,
+    String roomKey,
+  ) async =>
+      await sendInvite(contact, name, roomKey) == InviteOutcome.delivered;
 
   void dismiss(FriendInvite invite) {
     _inbox.remove(invite);
+    _inbox.removeWhere((i) => i.roomKey == invite.roomKey);
+    if (_answered.length > 50) _answered.clear();
+    _answered.add('${invite.from}:${invite.roomKey}');
     if (!_closed) notifyListeners();
   }
 
@@ -447,6 +710,7 @@ class FriendsController extends ChangeNotifier {
   void dispose() {
     _closed = true;
     _presenceTimer?.cancel();
+    _flushRetry?.cancel();
     _disconnect();
     super.dispose();
   }

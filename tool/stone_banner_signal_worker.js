@@ -11,6 +11,77 @@ const FRIEND_KEY = /^[a-f0-9]{64}$/;
 // Invites for offline friends are held briefly and delivered on next connect.
 const INVITE_TTL = 30 * 60000;
 const MAX_PENDING = 5;
+// A friend socket counts as live only while its heartbeat is recent.
+const LIVE_SOCKET = 70000;
+// Web Push subscriptions (installed web app). Only known push services are
+// contacted so a stored endpoint cannot make this Worker call arbitrary hosts.
+const MAX_PUSH_DEVICES = 4;
+const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/,
+  /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/,
+  /^android\.googleapis\.com$/];
+const PUSH_LIMIT = 12, PUSH_WINDOW = 10 * 60000;
+
+const enc = s => new TextEncoder().encode(s);
+const b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
+  .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') +
+  '==='.slice((s.length + 3) % 4)), c => c.charCodeAt(0));
+const concat = (...parts) => {
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let offset = 0;
+  for (const p of parts) { out.set(p, offset); offset += p.length; }
+  return out;
+};
+
+function validSubscription(sub) {
+  if (!sub || typeof sub.endpoint !== 'string' || sub.endpoint.length > 1000 ||
+      typeof sub.keys?.p256dh !== 'string' || typeof sub.keys?.auth !== 'string') return false;
+  let url;
+  try { url = new URL(sub.endpoint); } catch (_) { return false; }
+  if (url.protocol !== 'https:' || !PUSH_HOSTS.some(r => r.test(url.hostname))) return false;
+  try {
+    return unb64u(sub.keys.p256dh).length === 65 && unb64u(sub.keys.auth).length === 16;
+  } catch (_) { return false; }
+}
+
+async function hkdf(salt, ikm, info, length) {
+  const key = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits(
+    {name: 'HKDF', hash: 'SHA-256', salt, info}, key, length * 8));
+}
+
+// RFC 8291 message encryption with the aes128gcm content coding (RFC 8188).
+export async function encryptPush(sub, payload, salt = crypto.getRandomValues(new Uint8Array(16))) {
+  const uaPublic = unb64u(sub.keys.p256dh), auth = unb64u(sub.keys.auth);
+  const local = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', local.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, {name: 'ECDH', namedCurve: 'P-256'}, false, []);
+  const secret = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: uaKey}, local.privateKey, 256));
+  const ikm = await hkdf(auth, secret, concat(enc('WebPush: info\0'), uaPublic, asPublic), 32);
+  const cek = await hkdf(salt, ikm, enc('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, enc('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: nonce}, key,
+    concat(payload, new Uint8Array([2]))));
+  const header = new Uint8Array(21);
+  header.set(salt, 0);
+  new DataView(header.buffer).setUint32(16, 4096);
+  header[20] = asPublic.length;
+  return concat(header, asPublic, cipher);
+}
+
+async function vapidHeader(env, endpoint) {
+  const pub = unb64u(env.VAPID_PUBLIC_KEY);
+  const key = await crypto.subtle.importKey('jwk', {
+    kty: 'EC', crv: 'P-256', x: b64u(pub.slice(1, 33)), y: b64u(pub.slice(33, 65)),
+    d: env.VAPID_PRIVATE_KEY, ext: true,
+  }, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  const body = b64u(enc(JSON.stringify({typ: 'JWT', alg: 'ES256'}))) + '.' +
+    b64u(enc(JSON.stringify({aud: new URL(endpoint).origin,
+      exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://sb.dickhq.nz/'})));
+  const signature = await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, key, enc(body));
+  return `vapid t=${body}.${b64u(signature)}, k=${env.VAPID_PUBLIC_KEY}`;
+}
 
 async function friendId(secret) {
   if (typeof secret !== 'string' || !FRIEND_KEY.test(secret)) return null;
@@ -19,8 +90,9 @@ async function friendId(secret) {
 }
 
 async function friends(request, env, url) {
-  const match = /^\/friends\/([a-f0-9]{64})(\/invite|\/presence)?$/.exec(url.pathname);
-  if (!match) return fail('Not found', 404);
+  const match = /^\/friends\/([a-f0-9]{64})(\/invite|\/presence|\/push)?$/.exec(url.pathname);
+  const vapid = url.pathname === '/friends/vapid';
+  if (!match && !vapid) return fail('Not found', 404);
   const origin = request.headers.get('Origin');
   if (origin && !ALLOWED_ORIGINS.has(origin) &&
       !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin)) return fail('Origin not allowed', 403);
@@ -33,6 +105,10 @@ async function friends(request, env, url) {
   };
   const reply = (body, status = 200) => new Response(JSON.stringify(body), {status, headers});
   if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers});
+  if (vapid) {
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return reply({error:'Notifications unavailable'}, 503);
+    return reply({key: env.VAPID_PUBLIC_KEY});
+  }
   const target = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('friend:' + match[1]));
   if (!match[2]) {
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return reply({error:'Expected websocket'}, 426);
@@ -41,6 +117,25 @@ async function friends(request, env, url) {
   if (request.method !== 'POST') return reply({error:'Method not allowed'}, 405);
   const secret = request.headers.get('Authorization')?.replace(/^Bearer /, '');
   const from = await friendId(secret);
+  if (match[2] === '/push') {
+    if (from !== match[1]) return reply({error:'Invalid identity'}, 403);
+    let payload;
+    try {
+      const raw = await request.text();
+      if (raw.length > 3000) return reply({error:'Payload too large'}, 413);
+      payload = JSON.parse(raw);
+    } catch (_) { return reply({error:'Invalid request'}, 400); }
+    if (payload?.remove === true && typeof payload.endpoint === 'string') {
+      const response = await target.fetch(new Request('https://internal/friends/push', {
+        method:'POST', body:JSON.stringify({remove:payload.endpoint})}));
+      return new Response(response.body, {status:response.status, headers});
+    }
+    if (!validSubscription(payload?.subscription)) return reply({error:'Invalid subscription'}, 400);
+    const {endpoint, keys} = payload.subscription;
+    const response = await target.fetch(new Request('https://internal/friends/push', {
+      method:'POST', body:JSON.stringify({add:{endpoint, keys:{p256dh:keys.p256dh, auth:keys.auth}}})}));
+    return new Response(response.body, {status:response.status, headers});
+  }
   if (match[2] === '/presence') {
     if (from !== match[1]) return reply({error:'Invalid identity'}, 403);
     let ids;
@@ -123,7 +218,46 @@ export default {
 };
 
 export class SignalRoom {
-  constructor(state) { this.state = state; }
+  constructor(state, env) { this.state = state; this.env = env || {}; }
+
+  _liveFriends() {
+    const cutoff = Date.now() - LIVE_SOCKET;
+    return this.state.getWebSockets('friend').filter(ws => {
+      const info = ws.deserializeAttachment();
+      return info?.authenticated && (info.lastSeen ?? 0) > cutoff;
+    });
+  }
+
+  async _push(msg) {
+    const env = this.env;
+    if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return 0;
+    const subs = (await this.state.storage.get('push')) || [];
+    if (!subs.length) return 0;
+    const now = Date.now();
+    const log = ((await this.state.storage.get('pushLog')) || []).filter(t => t > now - PUSH_WINDOW);
+    if (log.length >= PUSH_LIMIT) return 0;
+    await this.state.storage.put('pushLog', [...log, now]);
+    const payload = enc(JSON.stringify({type:'invite', name:msg.name, roomKey:msg.roomKey,
+      expires:msg.expires}));
+    const gone = new Set();
+    let sent = 0;
+    await Promise.all(subs.map(async sub => {
+      try {
+        const response = await fetch(sub.endpoint, {method:'POST', headers:{
+          Authorization: await vapidHeader(env, sub.endpoint),
+          'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
+          TTL: String(Math.floor(INVITE_TTL / 1000)), Urgency: 'high',
+          Topic: msg.roomKey.slice(0, 32),
+        }, body: await encryptPush(sub, payload)});
+        if (response.status === 404 || response.status === 410) gone.add(sub.endpoint);
+        else if (response.ok) sent++;
+      } catch (_) { /* Push service unavailable. */ }
+    }));
+    if (gone.size) {
+      await this.state.storage.put('push', subs.filter(s => !gone.has(s.endpoint)));
+    }
+    return sent;
+  }
 
   async fetch(request) {
     const path = new URL(request.url).pathname;
@@ -135,29 +269,45 @@ export class SignalRoom {
       });
       return Response.json({online});
     }
+    if (path === '/friends/push') {
+      const body = await request.json();
+      let subs = (await this.state.storage.get('push')) || [];
+      if (body.remove) subs = subs.filter(s => s.endpoint !== body.remove);
+      if (body.add) {
+        subs = subs.filter(s => s.endpoint !== body.add.endpoint);
+        subs.push({...body.add, added: Date.now()});
+        subs = subs.slice(-MAX_PUSH_DEVICES);
+      }
+      await this.state.storage.put('push', subs);
+      return Response.json({devices: subs.length});
+    }
     if (path === '/friends/deliver') {
       const msg = await request.json();
-      let delivered = 0, limited = false;
-      for (const ws of this.state.getWebSockets('friend')) {
+      let delivered = 0, visible = 0, limited = false;
+      for (const ws of this._liveFriends()) {
         const info = ws.deserializeAttachment();
-        if (!info?.authenticated) continue;
         const recent = (info.recent || []).filter(t => t > Date.now() - 60000);
         if (recent.length >= 5) { limited = true; continue; }
         try {
           ws.send(JSON.stringify(msg));
           ws.serializeAttachment({...info, recent:[...recent, Date.now()]});
           delivered++;
+          if (info.visible !== false) visible++;
         } catch (_) {}
       }
-      if (!delivered && !limited && msg.op === 'invite') {
-        // Nobody is connected: queue it for the recipient's next sign-in.
+      if (!visible && !limited && msg.op === 'invite') {
+        // Nobody is looking at the app: keep it for the next sign-in and
+        // notify installed web apps that subscribed to invitations.
         const now = Date.now();
         const pending = ((await this.state.storage.get('pending')) || [])
           .filter(i => i.expires > now &&
             !(i.from === msg.from && i.roomKey === msg.roomKey));
-        pending.push({...msg, expires: now + INVITE_TTL});
+        const queued = {...msg, expires: now + INVITE_TTL};
+        pending.push(queued);
         await this.state.storage.put('pending', pending.slice(-MAX_PENDING));
-        return new Response(JSON.stringify({delivered:false, queued:true}), {status: 202});
+        const notified = await this._push(queued);
+        return new Response(JSON.stringify({delivered:delivered > 0, queued:true, notified:notified > 0}),
+          {status: 202});
       }
       return new Response(JSON.stringify({delivered:delivered > 0}),
         {status: delivered ? 200 : limited ? 429 : 409});
@@ -279,6 +429,18 @@ export class SignalRoom {
       } else if (msg.op === 'ping') {
         ws.serializeAttachment({...identity, lastSeen:Date.now()});
         this._send(ws, {op:'pong'});
+      } else if (msg.op === 'visibility' && typeof msg.visible === 'boolean') {
+        ws.serializeAttachment({...identity, visible:msg.visible, lastSeen:Date.now()});
+        if (msg.visible) {
+          // Coming back to the app collects invitations that were queued
+          // while it was hidden.
+          const now = Date.now();
+          const pending = (await this.state.storage.get('pending')) || [];
+          if (pending.length) {
+            await this.state.storage.delete('pending');
+            for (const invite of pending) if (invite.expires > now) this._send(ws, invite);
+          }
+        }
       }
       return;
     }

@@ -72,5 +72,37 @@ try {
     await new Promise(resolve => setTimeout(resolve,100));
   }
   assert.equal((await readPresence(recipient.id))[recipient.id],false);
-  console.log('PASS authenticated friend delivery, spoof rejection, CORS, offline, rate limit, online and disconnect presence');
+  // Web Push registration: identity-checked, push-service allowlist only.
+  const http = endpoint.replace(/^ws/,'http');
+  const vapid = await fetch(http + 'vapid', {headers:{Origin:'https://sb.dickhq.nz'}});
+  assert([200,503].includes(vapid.status));
+  const subscriber = identity();
+  const keys = {p256dh: Buffer.concat([Buffer.from([4]), randomBytes(64)]).toString('base64url'),
+    auth: randomBytes(16).toString('base64url')};
+  const register = (secret, subscription, id=subscriber.id) => fetch(http + id + '/push', {
+    method:'POST', headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+    body:JSON.stringify({subscription})});
+  assert.equal((await register(sender.secret, {endpoint:'https://web.push.apple.com/x', keys})).status,403);
+  assert.equal((await register(subscriber.secret, {endpoint:'https://evil.example/x', keys})).status,400);
+  const ok = await register(subscriber.secret, {endpoint:'https://web.push.apple.com/x', keys});
+  assert.equal(ok.status,200); assert.equal((await ok.json()).devices,1);
+  const removed = await fetch(http + subscriber.id + '/push', {method:'POST',
+    headers:{Authorization:'Bearer '+subscriber.secret,'Content-Type':'application/json'},
+    body:JSON.stringify({remove:true, endpoint:'https://web.push.apple.com/x'})});
+  assert.equal((await removed.json()).devices,0);
+  // A hidden app still gets the invite queued for when it comes back.
+  const hidden = await connect(recipient.id, recipient.secret);
+  assert.equal((await hidden.receive()).op,'ready');
+  hidden.socket.send(JSON.stringify({op:'visibility',visible:false}));
+  await new Promise(resolve => setTimeout(resolve,200));
+  const hiddenKey = randomBytes(16).toString('hex');
+  const queuedHidden = await fetch(http + recipient.id + '/invite',{method:'POST',
+    headers:{Authorization:'Bearer '+another.secret,'Content-Type':'application/json'},
+    body:JSON.stringify({name:'Later',roomKey:hiddenKey})});
+  assert.equal(queuedHidden.status,202);
+  assert.equal((await hidden.receive()).roomKey,hiddenKey);
+  hidden.socket.send(JSON.stringify({op:'visibility',visible:true}));
+  assert.equal((await hidden.receive()).roomKey,hiddenKey);
+  hidden.socket.close();
+  console.log('PASS authenticated friend delivery, spoof rejection, CORS, offline, rate limit, online and disconnect presence, push registration, hidden-app queueing');
 } finally { for (const ws of sockets) ws.close(); }

@@ -3,6 +3,7 @@ part of 'main.dart';
 extension _AppSettings on _StoneBannerAppState {
   Future<void> _showSettings(BuildContext context) async {
     final preferences = SharedPreferences.getInstance();
+    if (friendsAvailable) unawaited(_friends.prepareNotifications());
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => StatefulBuilder(
@@ -148,6 +149,54 @@ extension _AppSettings on _StoneBannerAppState {
                 ),
               ],
             );
+            final multiplayer = ListenableBuilder(
+              listenable: _friends,
+              builder: (context, _) => Column(
+                children: [
+                  FutureBuilder<SharedPreferences>(
+                    future: preferences,
+                    builder: (context, snapshot) {
+                      final name =
+                          _friends.displayName ??
+                          snapshot.data?.getString(playerNameKey);
+                      return Semantics(
+                        identifier: 'settings-player-name',
+                        child: ListTile(
+                          key: const ValueKey('settings-player-name'),
+                          dense: compact,
+                          contentPadding: tilePadding,
+                          leading: const Icon(Icons.badge_outlined),
+                          title: const Text('Player name'),
+                          subtitle: Text(name ?? 'Not set'),
+                          trailing: const Icon(Icons.edit_outlined),
+                          onTap: () async {
+                            await showPlayerNameDialog(context, _friends);
+                            if (context.mounted) refresh(() {});
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                  if (friendsAvailable && _friends.notificationsSupported)
+                    Semantics(
+                      identifier: 'settings-invite-notifications',
+                      child: SwitchListTile(
+                        key: const ValueKey('settings-invite-notifications'),
+                        dense: compact,
+                        contentPadding: tilePadding,
+                        secondary: const Icon(Icons.notifications_outlined),
+                        title: const Text('Invitation notifications'),
+                        value: _friends.notificationsEnabled,
+                        onChanged:
+                            _friends.notificationsReady ||
+                                _friends.notificationsEnabled
+                            ? (value) => _setInviteNotifications(context, value)
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            );
             final dataTransfer = Column(
               children: [
                 ListTile(
@@ -249,6 +298,11 @@ extension _AppSettings on _StoneBannerAppState {
                                           icon: Icons.storage_outlined,
                                         ),
                                         dataTransfer,
+                                        const MenuSection(
+                                          'Multiplayer',
+                                          icon: Icons.groups_outlined,
+                                        ),
+                                        multiplayer,
                                       ],
                                     ),
                                   ),
@@ -306,6 +360,11 @@ extension _AppSettings on _StoneBannerAppState {
                                       icon: Icons.storage_outlined,
                                     ),
                                     dataTransfer,
+                                    const MenuSection(
+                                      'Multiplayer',
+                                      icon: Icons.groups_outlined,
+                                    ),
+                                    multiplayer,
                                   ],
                                 ),
                               ),
@@ -319,6 +378,21 @@ extension _AppSettings on _StoneBannerAppState {
         ),
       ),
     );
+  }
+
+  Future<void> _setInviteNotifications(BuildContext context, bool on) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (on) {
+        await _friends.enableNotifications();
+      } else {
+        await _friends.disableNotifications();
+      }
+    } on StateError catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text(error.message)));
+    } on Object catch (error) {
+      messenger.showSnackBar(SnackBar(content: Text('$error')));
+    }
   }
 
   Future<void> _exportAppData(BuildContext context) async {

@@ -36,9 +36,11 @@ import 'ui/game_notice.dart';
 import 'ui/resource_icon.dart';
 import 'ui/p2p_room_page.dart';
 import 'ui/friends_page.dart';
+import 'ui/player_name_dialog.dart';
 import 'network/p2p_transport.dart';
 import 'network/p2p_links.dart';
 import 'network/friends.dart';
+import 'network/web_app.dart';
 
 import 'ui/landing_hall.dart';
 
@@ -438,6 +440,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     _foreground = state == AppLifecycleState.resumed;
     _friends.setForeground(
       kIsWeb || _foreground || state == AppLifecycleState.inactive,
+      visible: state == AppLifecycleState.resumed,
     );
     _syncAi();
   }
@@ -456,6 +459,33 @@ class _StoneBannerAppState extends State<StoneBannerApp>
           enableSignalling: true,
           friends: _friends,
           initialRoomKey: invite.roomKey,
+        ),
+      ),
+    );
+  }
+
+  /// Invite from the Friends page: host a lobby; the invite is sent as soon
+  /// as it is online, even if this device is still offline right now.
+  Future<void> _inviteToNewLobby(FriendContact friend) async {
+    if (_friends.roomActive) {
+      messengerKey.currentState?.showSnackBar(
+        GameNotice.snackBar(
+          context,
+          'Open your lobby to invite ${friend.name}',
+        ),
+      );
+      return;
+    }
+    await _friends.queueInvite(friend);
+    if (!mounted) return;
+    _pauseAi();
+    final navigator = _navigatorKey.currentState;
+    navigator?.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => P2pRoomPage(
+          enableSignalling: true,
+          friends: _friends,
+          autoHost: true,
         ),
       ),
     );
@@ -530,7 +560,10 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     WidgetsBinding.instance.addObserver(this);
     _friends.onInvite = (invite) => unawaited(_showFriendInvite(invite));
     _friends.onJoin = _joinFriend;
-    if (!kIsWeb) unawaited(_friends.initialize());
+    if (friendsAvailable) {
+      unawaited(_friends.initialize());
+      if (kIsWeb) WebApp.onNotificationInvite(_friends.openNotificationInvite);
+    }
     ai = AiTurnCoordinator(
       read: () => match,
       commit: _commitAi,
@@ -1188,7 +1221,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
                         onP2p: null,
                         onFriends: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
-                            builder: (_) => FriendsPage(controller: _friends),
+                            builder: (_) => FriendsPage(
+                              controller: _friends,
+                              onStartLobby: (friend) =>
+                                  unawaited(_inviteToNewLobby(friend)),
+                            ),
                           ),
                         ),
                         onLan: () => Navigator.of(context).push(

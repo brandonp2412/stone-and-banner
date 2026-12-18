@@ -1,8 +1,10 @@
 import 'menu_section.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'game_notice.dart';
+import 'player_name_dialog.dart';
 
 import '../network/friends.dart';
 import '../network/p2p_room.dart';
@@ -17,6 +19,7 @@ class FriendsPage extends StatefulWidget {
     this.hostName = 'Player',
     this.alreadyJoined = const {},
     this.room,
+    this.onStartLobby,
   });
   final FriendsController controller;
   final List<FriendContact> suggested;
@@ -25,6 +28,9 @@ class FriendsPage extends StatefulWidget {
   final String hostName;
   final Set<String> alreadyJoined;
   final P2pRoom? room;
+
+  /// From the home screen: host a new lobby and invite this friend to it.
+  final void Function(FriendContact friend)? onStartLobby;
 
   @override
   State<FriendsPage> createState() => _FriendsPageState();
@@ -74,6 +80,7 @@ class _FriendsPageState extends State<FriendsPage> {
     super.initState();
     friends.initialize();
     friends.startPresence();
+    friends.prepareNotifications();
   }
 
   @override
@@ -136,30 +143,113 @@ class _FriendsPageState extends State<FriendsPage> {
   }
 
   Future<void> _invite(FriendContact friend) async {
+    if (!hosting) {
+      widget.onStartLobby?.call(friend);
+      return;
+    }
+    if (friends.isQueued(friend.id)) {
+      await friends.cancelQueuedInvite(friend.id);
+      return;
+    }
     final key = roomKey;
-    if (key == null || !_sending.add(friend.id)) return;
+    if (key == null) {
+      // The lobby is still connecting (or this device is offline): send it
+      // automatically as soon as the lobby is online.
+      await friends.queueInvite(friend);
+      _notice('${friend.name} will be invited when your lobby is online');
+      return;
+    }
+    if (!_sending.add(friend.id)) return;
     setState(() {});
     try {
-      final delivered = await friends.invite(friend, widget.hostName, key);
+      final outcome = await friends.sendInvite(friend, widget.hostName, key);
       if (!mounted) return;
-      if (delivered) _sent.add(friend.id);
-      final queued =
-          friend.id.isNotEmpty &&
-          friends.presenceOf(friend.id) == FriendPresence.offline;
-      if (!delivered) {
-        _notice('${friend.name} is offline');
-      } else if (queued) {
-        _notice(
-          '${friend.name} is offline. They will get it when they open the app',
-        );
-      } else {
-        _notice('Invitation sent to ${friend.name}');
-      }
+      _sent.add(friend.id);
+      _notice(switch (outcome) {
+        InviteOutcome.delivered => 'Invitation sent to ${friend.name}',
+        InviteOutcome.queued =>
+          '${friend.name} is away. They will get it when they open the app',
+      });
     } on Object catch (error) {
-      _notice('$error');
+      if (error is StateError &&
+          error.message.contains('unavailable') &&
+          roomKey != null) {
+        // Network trouble: keep it and retry while the lobby is open.
+        await friends.queueInvite(friend);
+        _notice('Could not reach ${friend.name} yet. Retrying…');
+      } else {
+        _notice(error is StateError ? error.message : '$error');
+      }
     } finally {
       if (mounted) setState(() => _sending.remove(friend.id));
     }
+  }
+
+  String _inviteLabel(FriendContact friend) => switch (true) {
+    _ when friends.isQueued(friend.id) => 'Queued',
+    _ when _sending.contains(friend.id) => 'Sending…',
+    _ when _sent.contains(friend.id) => 'Invite again',
+    _ => 'Invite',
+  };
+
+  IconData _inviteIcon(FriendContact friend) => switch (true) {
+    _ when friends.isQueued(friend.id) => Icons.schedule_send,
+    _ when _sent.contains(friend.id) => Icons.check,
+    _ => Icons.send,
+  };
+
+  Future<void> _toggleNotifications(bool enable) async {
+    try {
+      if (enable) {
+        await friends.enableNotifications();
+        _notice('Invitation notifications are on');
+      } else {
+        await friends.disableNotifications();
+      }
+    } on Object catch (error) {
+      _notice(error is StateError ? error.message : '$error');
+    }
+  }
+
+  Widget _profile() {
+    final name = friends.displayName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          identifier: 'friends-player-name',
+          child: ListTile(
+            key: const ValueKey('friends-player-name'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.badge_outlined),
+            title: Text(name ?? 'Choose your name'),
+            subtitle: const Text('Friends see this name on your invitations'),
+            trailing: const Icon(Icons.edit_outlined),
+            onTap: () => showPlayerNameDialog(context, friends),
+          ),
+        ),
+        if (friends.notificationsSupported)
+          Semantics(
+            identifier: 'friends-notifications',
+            child: SwitchListTile(
+              key: const ValueKey('friends-notifications'),
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.notifications_outlined),
+              title: const Text('Invitation notifications'),
+              subtitle: Text(
+                friends.notificationPermission == 'denied'
+                    ? 'Blocked in your device settings'
+                    : 'Get invitations while the app is closed',
+              ),
+              value: friends.notificationsEnabled,
+              onChanged:
+                  friends.notificationsReady || friends.notificationsEnabled
+                  ? _toggleNotifications
+                  : null,
+            ),
+          ),
+      ],
+    );
   }
 
   @override
@@ -195,10 +285,19 @@ class _FriendsPageState extends State<FriendsPage> {
               key: const ValueKey('friends-list'),
               padding: const EdgeInsets.all(16),
               children: [
+                if (!hosting || kIsWeb) _profile(),
+                if (!hosting && widget.onStartLobby != null)
+                  const Text(
+                    'Invite starts a new lobby and sends your invitation. '
+                    'Friends who are away get it when they open the app.',
+                  ),
                 if (hosting)
                   const Text('Invite a friend directly to this lobby.'),
                 if (hosting && roomKey == null)
-                  const Text('Waiting for the invitation service…'),
+                  const Text(
+                    'Your lobby is connecting. Invitations you choose now '
+                    'are sent as soon as it is online.',
+                  ),
                 if (hosting && !hasRoomSpace)
                   const Text('Free a seat before inviting another player.'),
                 const SizedBox(height: 12),
@@ -277,35 +376,25 @@ class _FriendsPageState extends State<FriendsPage> {
                     trailing: Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (hosting && !joined.contains(friend.id))
+                        if ((hosting || widget.onStartLobby != null) &&
+                            !joined.contains(friend.id))
                           Semantics(
                             identifier: 'friend-invite-${friend.id}',
                             child: FilledButton.tonalIcon(
                               key: ValueKey('friend-invite-${friend.id}'),
                               onPressed:
                                   _sending.contains(friend.id) ||
-                                      roomKey == null ||
-                                      !hasRoomSpace
+                                      (hosting &&
+                                          !hasRoomSpace &&
+                                          !friends.isQueued(friend.id))
                                   ? null
                                   : () => _invite(friend),
-                              icon: Icon(
-                                _sent.contains(friend.id)
-                                    ? Icons.check
-                                    : Icons.send,
-                                size: 18,
-                              ),
+                              icon: Icon(_inviteIcon(friend), size: 18),
                               label: Semantics(
                                 identifier: _sent.contains(friend.id)
                                     ? 'friend-invite-sent-${friend.id}'
                                     : 'friend-invite-label-${friend.id}',
-                                child: Text(switch (true) {
-                                  _ when _sent.contains(friend.id) =>
-                                    'Invite again',
-                                  _ =>
-                                    _sending.contains(friend.id)
-                                        ? 'Sending…'
-                                        : 'Invite',
-                                }),
+                                child: Text(_inviteLabel(friend)),
                               ),
                             ),
                           ),

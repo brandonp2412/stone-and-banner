@@ -1,4 +1,5 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import '../network/friends.dart' show friendsAvailable;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -160,7 +161,7 @@ class LandingHall extends StatelessWidget {
                   return Wrap(
                     children: [
                       for (final child in [
-                        if (!kIsWeb)
+                        if (friendsAvailable)
                           action(
                             'home-friends',
                             'Friends',

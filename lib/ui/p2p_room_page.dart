@@ -41,7 +41,11 @@ class P2pRoomPage extends StatefulWidget {
     this.initialRoomKey,
     this.initialInviteLink,
     this.enableSignalling = P2pSignalling.enabled,
+    this.autoHost = false,
   });
+
+  /// Host straight away, e.g. to send queued friend invitations.
+  final bool autoHost;
   final FriendsController? friends;
   final String? initialRoomKey;
   final String? initialInviteLink;
@@ -157,7 +161,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         savedSeats != seats) {
       setState(() => seats = savedSeats);
     }
-    final saved = prefs.getString('multiplayer_player_name');
+    final saved = prefs.getString(playerNameKey);
     if (saved != null && (name.text == 'Host' || name.text == 'Guest')) {
       name.text = saved;
       _hasSavedName = true;
@@ -179,7 +183,14 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     final playerName = name.text.trim();
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('multiplayer_player_name', playerName);
+      await prefs.setString(playerNameKey, playerName);
+      final friends = widget.friends;
+      if (friends != null &&
+          playerName.isNotEmpty &&
+          playerName.length <= playerNameMaxLength &&
+          friends.displayName != playerName) {
+        await friends.setDisplayName(playerName);
+      }
     } on Object {
       /* Preferences are optional for joining. */
     }
@@ -259,7 +270,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       onCheckpoint: (checkpoint) => unawaited(_saveHostedMatch(checkpoint)),
     )..addListener(_refresh);
     final friends = widget.friends;
-    if (friends != null && !kIsWeb) {
+    if (friends != null && friendsAvailable) {
+      friends.onNotice = _friendNotice;
       unawaited(
         friends.initialize().then((_) {
           if (mounted) room.setFriendIdentity(friends.id);
@@ -271,7 +283,16 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       _prepareRoomJoin(key, autoJoinWithSavedName: true);
       return;
     }
-    unawaited(_restorePreferences());
+    final restored = _restorePreferences();
+    unawaited(restored);
+    if (widget.autoHost) {
+      unawaited(
+        restored.then((_) {
+          if (mounted && room.roomId == null && !room.preparing) _host();
+        }),
+      );
+      return;
+    }
     if (widget.initialInviteLink case final link?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_receiveAndroidInvite(link));
@@ -363,6 +384,28 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     }
   }
 
+  void _friendNotice(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)
+        ?.showSnackBar(GameNotice.snackBar(context, message));
+  }
+
+  String? _flushingKey;
+
+  /// Queued friend invitations go out once this hosted lobby is online.
+  void _syncFriendInvites() {
+    final friends = widget.friends;
+    if (friends == null) return;
+    final key = room.isHost && !room.started ? room.onlineRoomKey : null;
+    if (key == _flushingKey) return;
+    _flushingKey = key;
+    if (key == null) {
+      friends.stopFlushing();
+    } else {
+      unawaited(friends.flushInvites(key, name.text.trim()));
+    }
+  }
+
   (String?, int)? _recentMatch;
   final _recordedPlayers = <String>{};
 
@@ -402,6 +445,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
       });
     }
     _recordRecentPlayers();
+    _syncFriendInvites();
     _syncBackgroundService();
     _syncBrowserBack();
     widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;
@@ -518,6 +562,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     _joinFeedback.dispose();
     WidgetsBinding.instance.removeObserver(this);
     room.removeListener(_refresh);
+    if (widget.friends case final friends?) {
+      if (_flushingKey != null) friends.stopFlushing();
+      if (friends.onNotice == _friendNotice) friends.onNotice = null;
+    }
     if (_browserBackProtected) P2pTransport.setRoomBackHandler(null);
     if (_serviceStarted) {
       _serviceStarted = false;

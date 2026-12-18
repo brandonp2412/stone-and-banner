@@ -200,7 +200,7 @@ jobs:
       - name: Build website
         run: flutter build web --release --wasm --dart-define=STONE_SIGNAL_ENABLED=true --base-href /
       - name: Bust browser bridge cache on each deployment
-        run: sed -i -E "s#(p2p|iab_banner)\.js\?v=[^\"]+#\1.js?v=$(git rev-parse HEAD)#" build/web/index.html
+        run: sed -i -E "s#(p2p|iab_banner|friends_push)\.js\?v=[^\"]+#\1.js?v=$(git rev-parse HEAD)#" build/web/index.html
       - name: Generate full screenshot gallery
         run: |
           google-chrome --version

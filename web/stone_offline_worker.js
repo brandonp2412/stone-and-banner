@@ -17,7 +17,7 @@ const packs = ['banner', 'treasury', 'carved-stone', 'game-icons',
   'mdi', 'fluent-emoji-flat', 'noto', 'twemoji'];
 const goods = ['wood', 'brick', 'wheat', 'wool', 'ore', 'paper', 'cloth', 'coin'];
 const shell = [
-  'index.html', 'flutter_bootstrap.js', 'p2p.js', 'iab_banner.js',
+  'index.html', 'flutter_bootstrap.js', 'p2p.js', 'iab_banner.js', 'friends_push.js',
   ...(wasm ? ['main.dart.wasm', 'main.dart.mjs'] : ['main.dart.js']),
   'manifest.json', 'favicon.png', 'version.json',
   'assets/AssetManifest.bin', 'assets/AssetManifest.bin.json',
@@ -134,5 +134,43 @@ self.addEventListener('message', (event) => {
       const response = await fetch(key, {cache: 'no-cache'});
       if (response.ok) await cache.put(key, response);
     }));
+  })());
+});
+
+// Friend invitations pushed to the installed web app while it is closed.
+const roomLink = (key) => {
+  const json = JSON.stringify({v: 2, type: 'room', key});
+  const encoded = btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return new URL('#p2p=' + encoded, scope).href;
+};
+
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) {}
+  const key = /^[a-f0-9]{32}$/.test(data.roomKey || '') ? data.roomKey : null;
+  const name = typeof data.name === 'string' && data.name.trim()
+    ? data.name.trim().slice(0, 32) : 'A friend';
+  event.waitUntil(self.registration.showNotification(name + ' invited you', {
+    body: key ? 'Tap to join their Stone & Banner lobby.' : 'Open Stone & Banner to see it.',
+    icon: asset('icons/Icon-192.png'),
+    badge: asset('icons/Icon-192.png'),
+    tag: 'friend-invite-' + (key || 'unknown'),
+    renotify: true,
+    data: {key, expires: typeof data.expires === 'number' ? data.expires : null},
+  }));
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const {key, expires} = event.notification.data || {};
+  const live = key && (!expires || expires > Date.now());
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
+    for (const client of windows) {
+      if (!client.url.startsWith(scope.href)) continue;
+      if (live) client.postMessage({type: 'stone-friend-invite', key});
+      if ('focus' in client) return client.focus();
+    }
+    return self.clients.openWindow(live ? roomLink(key) : scope.href);
   })());
 });

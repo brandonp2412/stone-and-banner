@@ -4,6 +4,9 @@
   "main": "tool/stone_banner_signal_worker.js",
   "compatibility_date": "2026-11-01",
   "workers_dev": true,
+  // Public half of the Web Push (VAPID) key pair. The private half is the
+  // VAPID_PRIVATE_KEY secret: wrangler secret put VAPID_PRIVATE_KEY
+  "vars": { "VAPID_PUBLIC_KEY": "BGTq9hJxSOi6dS2F4t-MvWK3glJELhvVj4RvWbEz1pI_Ov1GId5e5NPa4b5dKEEgNZUgv6m0ZVS-TF3UDqXjKg4" },
   "durable_objects": {
     "bindings": [{ "name": "SIGNAL_ROOMS", "class_name": "SignalRoom" }]
   },
