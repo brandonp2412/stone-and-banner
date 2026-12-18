@@ -1,0 +1,5 @@
+- Friends now works in the installed web app, including on iPhone home screens
+- Set a player name once in Settings or Friends and it is used everywhere
+- Invite friends before your lobby is online; invites send as soon as it connects
+- Inviting from the Friends list starts a lobby for you
+- Installed web app can get notifications for invites while it is closed
