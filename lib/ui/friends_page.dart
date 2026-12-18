@@ -243,8 +243,7 @@ class _FriendsPageState extends State<FriendsPage> {
                 _ => 'Get invitations while the app is closed',
               }),
               value:
-                  friends.notificationsEnabled ||
-                  friends.enablingNotifications,
+                  friends.notificationsEnabled || friends.enablingNotifications,
               onChanged:
                   friends.notificationsReady || friends.notificationsEnabled
                   ? _toggleNotifications
