@@ -66,6 +66,7 @@ class FriendsController extends ChangeNotifier {
   final Set<String> _legacy = {};
   final List<FriendInvite> _inbox = [];
   final Set<String> _answered = {};
+  final Set<String> _answeredRooms = {};
   // Invites chosen before the lobby could accept players. They are sent as
   // soon as a hosted lobby is online, and survive restarts briefly.
   final Map<String, FriendContact> _outbox = {};
@@ -391,13 +392,24 @@ class FriendsController extends ChangeNotifier {
     }
   }
 
-  bool get notificationsReady => _vapidKey != null;
+  bool get notificationsReady => _vapidKey != null && !enablingNotifications;
+
+  /// Registering with the browser's push service can take half a minute.
+  bool enablingNotifications = false;
 
   /// Turn invitation notifications on. Call directly from a tap.
   Future<void> enableNotifications() async {
     final key = _vapidKey;
     if (key == null) throw StateError('Notifications are not available yet.');
-    final subscription = await WebApp.subscribe(key);
+    enablingNotifications = true;
+    notifyListeners();
+    final String? subscription;
+    try {
+      subscription = await WebApp.subscribe(key);
+    } finally {
+      enablingNotifications = false;
+      if (!_closed) notifyListeners();
+    }
     if (subscription == null) {
       throw StateError(
         notificationPermission == 'denied'
@@ -424,9 +436,20 @@ class FriendsController extends ChangeNotifier {
     }
   }
 
+  /// This lobby is already being joined (e.g. from a notification), so
+  /// drop and ignore in-app invitations for it.
+  void answerRoom(String roomKey) {
+    if (_answeredRooms.length > 50) _answeredRooms.clear();
+    _answeredRooms.add(roomKey);
+    final before = _inbox.length;
+    _inbox.removeWhere((i) => i.roomKey == roomKey);
+    if (_inbox.length != before && !_closed) notifyListeners();
+  }
+
   /// Open the lobby from a tapped invitation notification.
   void openNotificationInvite(String roomKey) {
     if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(roomKey)) return;
+    if (roomActive) return;
     final matches = _inbox.where((i) => i.roomKey == roomKey).toList();
     final invite = matches.isEmpty
         ? FriendInvite(
@@ -436,6 +459,7 @@ class FriendsController extends ChangeNotifier {
             DateTime.now().add(const Duration(minutes: 30)),
           )
         : matches.first;
+    answerRoom(roomKey);
     join(invite);
   }
 
@@ -596,6 +620,7 @@ class FriendsController extends ChangeNotifier {
               );
               if (invite.expired ||
                   _answered.contains('${invite.from}:${invite.roomKey}') ||
+                  _answeredRooms.contains(invite.roomKey) ||
                   _inbox.any(
                     (i) => i.from == invite.from && i.roomKey == invite.roomKey,
                   )) {

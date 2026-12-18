@@ -139,7 +139,7 @@ self.addEventListener('message', (event) => {
 
 // Friend invitations pushed to the installed web app while it is closed.
 const roomLink = (key) => {
-  const json = JSON.stringify({v: 2, type: 'room', key});
+  const json = JSON.stringify({v: 2, type: 'room', key, via: 'invite'});
   const encoded = btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return new URL('#p2p=' + encoded, scope).href;
 };

@@ -186,7 +186,12 @@ extension _AppSettings on _StoneBannerAppState {
                         contentPadding: tilePadding,
                         secondary: const Icon(Icons.notifications_outlined),
                         title: const Text('Invitation notifications'),
-                        value: _friends.notificationsEnabled,
+                        subtitle: _friends.enablingNotifications
+                            ? const Text('Turning on…')
+                            : null,
+                        value:
+                            _friends.notificationsEnabled ||
+                            _friends.enablingNotifications,
                         onChanged:
                             _friends.notificationsReady ||
                                 _friends.notificationsEnabled

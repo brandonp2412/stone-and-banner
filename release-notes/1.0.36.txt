@@ -1,0 +1,2 @@
+- Tapping a friend's invite notification now takes you straight into their lobby
+- Turning on invite notifications shows progress while it registers

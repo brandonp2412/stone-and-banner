@@ -305,7 +305,13 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         incoming = P2pLinks.parse(incomingLink);
         if (incoming!['type'] == 'offer' || incoming!['type'] == 'room') {
           if (incoming!['type'] == 'room') {
-            _prepareRoomJoin(incoming!['key'] as String);
+            final key = incoming!['key'] as String;
+            // Opened from a friend-invite notification: the tap is the
+            // answer, so join with the saved name and skip the duplicate
+            // in-app invitation for the same lobby.
+            final fromInvite = incoming!['via'] == 'invite';
+            if (fromInvite) widget.friends?.answerRoom(key);
+            _prepareRoomJoin(key, autoJoinWithSavedName: fromInvite);
           } else {
             name.text = 'Guest';
           }

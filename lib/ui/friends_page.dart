@@ -236,12 +236,15 @@ class _FriendsPageState extends State<FriendsPage> {
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.notifications_outlined),
               title: const Text('Invitation notifications'),
-              subtitle: Text(
-                friends.notificationPermission == 'denied'
-                    ? 'Blocked in your device settings'
-                    : 'Get invitations while the app is closed',
-              ),
-              value: friends.notificationsEnabled,
+              subtitle: Text(switch (true) {
+                _ when friends.enablingNotifications => 'Turning on…',
+                _ when friends.notificationPermission == 'denied' =>
+                  'Blocked in your device settings',
+                _ => 'Get invitations while the app is closed',
+              }),
+              value:
+                  friends.notificationsEnabled ||
+                  friends.enablingNotifications,
               onChanged:
                   friends.notificationsReady || friends.notificationsEnabled
                   ? _toggleNotifications
