@@ -18,7 +18,7 @@ const LIVE_SOCKET = 70000;
 const MAX_PUSH_DEVICES = 4;
 const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/,
   /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/,
-  /^android\.googleapis\.com$/];
+  /^android\.googleapis\.com$/, /^jmt\d+\.google\.com$/];
 const PUSH_LIMIT = 12, PUSH_WINDOW = 10 * 60000;
 
 const enc = s => new TextEncoder().encode(s);

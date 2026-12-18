@@ -84,12 +84,15 @@ try {
     body:JSON.stringify({subscription})});
   assert.equal((await register(sender.secret, {endpoint:'https://web.push.apple.com/x', keys})).status,403);
   assert.equal((await register(subscriber.secret, {endpoint:'https://evil.example/x', keys})).status,400);
+  // Desktop Chrome/Chromium subscriptions use jmt*.google.com endpoints.
+  const chromium = await register(subscriber.secret, {endpoint:'https://jmt17.google.com/fcm/send/x', keys});
+  assert.equal(chromium.status,200);
   const ok = await register(subscriber.secret, {endpoint:'https://web.push.apple.com/x', keys});
-  assert.equal(ok.status,200); assert.equal((await ok.json()).devices,1);
+  assert.equal(ok.status,200); assert.equal((await ok.json()).devices,2);
   const removed = await fetch(http + subscriber.id + '/push', {method:'POST',
     headers:{Authorization:'Bearer '+subscriber.secret,'Content-Type':'application/json'},
     body:JSON.stringify({remove:true, endpoint:'https://web.push.apple.com/x'})});
-  assert.equal((await removed.json()).devices,0);
+  assert.equal((await removed.json()).devices,1);
   // A hidden app still gets the invite queued for when it comes back.
   const hidden = await connect(recipient.id, recipient.secret);
   assert.equal((await hidden.receive()).op,'ready');
