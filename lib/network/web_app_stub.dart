@@ -2,6 +2,7 @@
 abstract final class WebApp {
   static bool get installed => false;
   static bool get pushSupported => false;
+  static Future<bool> persistStorage() async => true;
   static String get pushPermission => 'unsupported';
   static Future<String?> subscribe(String applicationKey) async => null;
   static Future<String?> currentSubscription() async => null;

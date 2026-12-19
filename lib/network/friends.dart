@@ -11,10 +11,10 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'p2p_signalling.dart';
 import 'web_app.dart';
 
-/// Native apps always have friends. On the web they need the installed
-/// (home-screen) app: browser tabs can lose the identity in storage and
-/// cannot receive invitation notifications.
-bool get friendsAvailable => !kIsWeb || WebApp.installed;
+/// Friends work everywhere, browser tabs included. On the web the app asks
+/// the browser to keep its storage persistent so the friend identity is not
+/// evicted; invitation notifications still need Web Push support.
+bool get friendsAvailable => true;
 
 /// The saved multiplayer name, shared by lobbies and friend invitations.
 const playerNameKey = 'multiplayer_player_name';
@@ -251,6 +251,9 @@ class FriendsController extends ChangeNotifier {
       // A damaged outbox only loses unsent invitations.
     }
     notifyListeners();
+    // Friends exist, so this identity is worth keeping: ask the browser not to
+    // evict it. Browsers that prompt (Firefox) only do so once friends exist.
+    if (kIsWeb && _contacts.isNotEmpty) unawaited(WebApp.persistStorage());
     if (networkEnabled) {
       unawaited(_connect());
       if (kIsWeb) unawaited(_syncPushSubscription());
@@ -502,6 +505,7 @@ class FriendsController extends ChangeNotifier {
       (name) => name.toLowerCase() == contact.name.toLowerCase(),
     );
     await _save();
+    if (kIsWeb) unawaited(WebApp.persistStorage());
     if (!_closed) {
       notifyListeners();
       unawaited(_refreshPresence());

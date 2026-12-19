@@ -2,6 +2,8 @@ import 'dart:js_interop';
 
 @JS('stoneFriendsPush.installed')
 external JSBoolean _installed();
+@JS('stoneFriendsPush.persist')
+external JSPromise<JSBoolean> _persist();
 @JS('stoneFriendsPush.supported')
 external JSBoolean _supported();
 @JS('stoneFriendsPush.permission')
@@ -15,12 +17,22 @@ external JSPromise<JSString> _unsubscribe();
 @JS('stoneFriendsPush.onInvite')
 external void _onInvite(JSFunction? callback);
 
-/// The installed (home-screen) web app and its Web Push notifications.
+/// Web storage persistence and Web Push notifications for friends.
 /// Every call tolerates a page without friends_push.js, such as tests.
 abstract final class WebApp {
   static bool get installed {
     try {
       return _installed().toDart;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Asks the browser to exempt this site's storage (and so the friend
+  /// identity) from eviction. Installed apps usually already are.
+  static Future<bool> persistStorage() async {
+    try {
+      return (await _persist().toDart).toDart;
     } on Object {
       return false;
     }

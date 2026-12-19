@@ -347,7 +347,9 @@ class _FriendsPageState extends State<FriendsPage> {
                 for (final name in unavailable)
                   ListTile(
                     title: Text(name),
-                    subtitle: const Text('Update both apps to add as a friend'),
+                    subtitle: const Text(
+                      'They need to update Stone & Banner to add as a friend',
+                    ),
                   ),
                 const MenuSection('Your friends', icon: Icons.people_outline),
                 if (contacts.isEmpty &&
