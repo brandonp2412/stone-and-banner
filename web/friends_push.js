@@ -1,6 +1,7 @@
 'use strict';
-// Friends on the web: only offered in the installed app (home-screen PWA),
-// where storage is durable and iOS allows Web Push notifications.
+// Friends on the web, in browser tabs and the installed app. Storage is asked
+// to persist so the friend identity survives; iOS only allows Web Push in the
+// installed (home-screen) app.
 (() => {
   const media = (query) => {
     try { return window.matchMedia(query).matches; } catch (_) { return false; }
@@ -38,6 +39,14 @@
   window.stoneFriendsPush = {
     installed,
     supported,
+    async persist() {
+      try {
+        const storage = navigator.storage;
+        if (!storage || !storage.persist) return false;
+        if (storage.persisted && await storage.persisted()) return true;
+        return await storage.persist();
+      } catch (_) { return false; }
+    },
     permission: () => supported() ? Notification.permission : 'unsupported',
     // Call from a tap: the permission prompt must start inside the gesture.
     async subscribe(key) {
