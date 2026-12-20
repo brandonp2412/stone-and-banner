@@ -136,37 +136,20 @@ extension _MatchBoardView on _MatchViewState {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (roundsRemaining <= 1)
-                      Icon(Icons.warning_amber_rounded, size: 13, color: accent)
-                    else
-                      _tabletopIcon('defense', 13),
-                    const SizedBox(width: 3),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          'Raid Defense',
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            height: 1.1,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 3),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (roundsRemaining <= 1) ...[
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 13,
+                          color: accent,
+                        ),
+                        const SizedBox(width: 3),
+                      ],
                       Text(
                         'Raid $raidProgress / ${s.raidInterval} rounds',
                         style: TextStyle(
@@ -342,10 +325,27 @@ extension _MatchBoardView on _MatchViewState {
                   ),
                 ),
               ];
+              // The raid HUD is pinned to the top-left of this stack. Keep
+              // port badges from being drawn behind it.
+              final raidHudRect = showRaidHud
+                  ? Rect.fromLTWH(10, 8, switch ((
+                      mobileFullscreen,
+                      MediaQuery.sizeOf(context).height >
+                          MediaQuery.sizeOf(context).width,
+                    )) {
+                      (false, _) => _raidHudMaxWidth,
+                      (true, false) => 145.0,
+                      (true, true) => 240.0,
+                    }, 60)
+                  : null;
               final docks = IgnorePointer(
                 child: RepaintBoundary(
                   child: CustomPaint(
-                    painter: _DockPainter(s.board, s.topology),
+                    painter: _DockPainter(
+                      s.board,
+                      s.topology,
+                      raidHud: raidHudRect,
+                    ),
                   ),
                 ),
               );

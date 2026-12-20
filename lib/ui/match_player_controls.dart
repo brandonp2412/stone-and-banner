@@ -351,10 +351,19 @@ extension _MatchPlayerControls on _MatchViewState {
           ),
         },
       };
+      // Seats act in turnOrder; the viewer's tile stays pinned at the front
+      // so their settings and trade controls never scroll out of reach.
+      final orderedSeats = s.turnOrder.length == s.players.length
+          ? s.turnOrder
+          : [for (var seat = 0; seat < s.players.length; seat++) seat];
+      final actingIndex = orderedSeats.indexOf(s.actingSeat);
+      final nextSeat = winner == null && actingIndex >= 0
+          ? orderedSeats[(actingIndex + 1) % orderedSeats.length]
+          : null;
       final tiles = <Widget>[
         for (final i in [
           viewerSeat,
-          for (var seat = 0; seat < s.players.length; seat++)
+          for (final seat in orderedSeats)
             if (seat != viewerSeat) seat,
         ])
           SizedBox(
@@ -368,7 +377,7 @@ extension _MatchPlayerControls on _MatchViewState {
                   '${s.players[i].id}, ${MatchEngine.score(s, i)} of ${s.balance.renownTarget} Renown${switch (true) {
                     _ when i == winner => ', winner',
                     _ => i == s.actingSeat && winner == null ? ', active player' : '',
-                  }}',
+                  }}${i == nextSeat ? ', next player' : ''}',
               child: Tooltip(
                 message: switch (true) {
                   _ when i == viewerSeat => 'Settings',
@@ -486,10 +495,13 @@ extension _MatchPlayerControls on _MatchViewState {
                                               when i == s.actingSeat &&
                                                   winner == null =>
                                             '$actingLabel · $clock${s.crownRoadHolder == i ? ' · Road +2' : ''}',
-                                          _ =>
-                                            s.crownRoadHolder == i
-                                                ? 'Crown road · +2 Renown'
-                                                : 'Realm ${i + 1}',
+                                          _ => switch (true) {
+                                            _ when i == nextSeat => 'Next',
+                                            _ =>
+                                              s.crownRoadHolder == i
+                                                  ? 'Crown road · +2 Renown'
+                                                  : 'Realm ${i + 1}',
+                                          },
                                         },
                                       },
                                       key: i == s.actingSeat && winner == null
@@ -507,6 +519,20 @@ extension _MatchPlayerControls on _MatchViewState {
                                                 context,
                                                 const Color(0xffa6b6ba),
                                               ),
+                                      ),
+                                    )
+                                  else if (i == nextSeat)
+                                    Text(
+                                      'Next',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        height: 1.2,
+                                        color: gameColor(
+                                          context,
+                                          seatColors[i],
+                                        ),
                                       ),
                                     ),
                                 ],

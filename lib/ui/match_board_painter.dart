@@ -131,6 +131,57 @@ class BoardGeometry {
       );
 }
 
+/// True when [badge] overlaps the terrain hexagon drawn around [tileCenter].
+/// Hexagons are scaled anisotropically like the rest of the table
+/// projection, so the separating-axis test runs in unscaled hex space.
+/// Touching edges without overlap is allowed.
+bool rectOverlapsTerrainHex(BoardGeometry g, Rect badge, Offset tileCenter) {
+  final sx = g.radius * g.horizontalFactor;
+  final sy = g.radius * g.verticalFactor;
+  final center = Offset(
+    (badge.center.dx - tileCenter.dx) / sx,
+    (badge.center.dy - tileCenter.dy) / sy,
+  );
+  final hw = badge.width / 2 / sx;
+  final hh = badge.height / 2 / sy;
+  final rect = [
+    center + Offset(-hw, -hh),
+    center + Offset(hw, -hh),
+    center + Offset(hw, hh),
+    center + Offset(-hw, hh),
+  ];
+  final hex = [
+    for (var n = 0; n < 6; n++)
+      Offset(
+        math.cos((n * 60 - 30) * math.pi / 180),
+        math.sin((n * 60 - 30) * math.pi / 180),
+      ),
+  ];
+  for (final shape in [hex, rect]) {
+    for (var i = 0; i < shape.length; i++) {
+      final edge = shape[(i + 1) % shape.length] - shape[i];
+      final axis = Offset(-edge.dy, edge.dx);
+      double project(Offset p) => p.dx * axis.dx + p.dy * axis.dy;
+      var lo = double.infinity;
+      var hi = -double.infinity;
+      for (final p in hex) {
+        final v = project(p);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      var rectLo = double.infinity;
+      var rectHi = -double.infinity;
+      for (final p in rect) {
+        final v = project(p);
+        if (v < rectLo) rectLo = v;
+        if (v > rectHi) rectHi = v;
+      }
+      if (hi <= rectLo || rectHi <= lo) return false;
+    }
+  }
+  return true;
+}
+
 Rect _siteSpriteBounds(BoardGeometry g, Offset c, Site site) {
   final size = g.size;
   final sprite = _tabletopArt['${site.structure.name}${site.owner}'];
@@ -1008,10 +1059,21 @@ class _Painter extends CustomPainter {
     for (final entry in state.guards.entries) {
       final guard = entry.value;
       final c = g.vertex(state.topology.vertices[entry.key]);
-      canvas.drawCircle(c, 9, Paint()..color = const Color(0xff182a32));
       canvas.drawCircle(
         c,
-        7,
+        10,
+        Paint()
+          // A rested guard keeps its owner's colour as the outer ring, so
+          // deactivated knights stay attributable while the grey fill marks
+          // them as inactive. The band is four pixels wide so the two ring
+          // schemes stay legible at phone-scale boards.
+          ..color = guard.active
+              ? const Color(0xff182a32)
+              : seatColors[guard.owner],
+      );
+      canvas.drawCircle(
+        c,
+        6,
         Paint()
           ..color = guard.active
               ? seatColors[guard.owner]
@@ -1258,13 +1320,18 @@ class _BanditPainter extends CustomPainter {
 // Docks depend only on board geometry and icon art. Keep them out of the
 // display list rebuilt by road previews and board-piece animations.
 class _DockPainter extends CustomPainter {
-  _DockPainter(this.board, this.topology)
+  _DockPainter(this.board, this.topology, {this.raidHud})
     : super(
         repaint: Listenable.merge([resourceIconStyle, resourceIconsRevision]),
       );
 
   final Board board;
   final BoardTopology topology;
+
+  /// The pinned raid HUD card in map coordinates. Badges that would be
+  /// drawn behind it move to the nearest water spot that clears the card
+  /// without landing on the board.
+  final Rect? raidHud;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1292,6 +1359,7 @@ class _DockPainter extends CustomPainter {
       ..color = const Color(0xffc7ac78).withValues(alpha: .4)
       ..style = PaintingStyle.stroke
       ..strokeWidth = .6;
+    final onBoard = _boardContains(g, board);
     // Keep each dock immediately offshore from its own trading edge.
     for (final dock in topology.docks) {
       final a = g.vertex(topology.vertices[dock.edge.a]);
@@ -1304,6 +1372,8 @@ class _DockPainter extends CustomPainter {
         b: b,
         tileCenter: tile,
         hasResource: dock.resource != null,
+        raidHud: raidHud,
+        onBoard: onBoard,
       );
       final badge = layout.badge;
       canvas.drawLine(layout.shore, layout.connection, gold);
@@ -1335,6 +1405,7 @@ class _DockPainter extends CustomPainter {
   @override
   SemanticsBuilderCallback get semanticsBuilder => (size) {
     final g = BoardGeometry(size);
+    final onBoard = _boardContains(g, board);
     return [
       for (final dock in topology.docks)
         CustomPainterSemantics(
@@ -1344,6 +1415,8 @@ class _DockPainter extends CustomPainter {
             b: g.vertex(topology.vertices[dock.edge.b]),
             tileCenter: g.tile(board.tiles[dock.edge.tiles.single].position),
             hasResource: dock.resource != null,
+            raidHud: raidHud,
+            onBoard: onBoard,
           ).badge,
           properties: SemanticsProperties(
             label: '${dock.label} port',
@@ -1355,8 +1428,27 @@ class _DockPainter extends CustomPainter {
 
   @override
   bool shouldRebuildSemantics(_DockPainter old) =>
-      !identical(old.board, board) || !identical(old.topology, topology);
+      !identical(old.board, board) ||
+      !identical(old.topology, topology) ||
+      old.raidHud != raidHud;
 
   @override
   bool shouldRepaint(_DockPainter old) => shouldRebuildSemantics(old);
+}
+
+/// A predicate reporting whether a badge rectangle sits on the board. The
+/// dock's own coast tile is exempt: natural badges may clip it slightly at
+/// tight viewports, and relocations may do no more.
+bool Function(Rect badge, Offset ownTileCenter) _boardContains(
+  BoardGeometry g,
+  Board board,
+) {
+  final tileCenters = [for (final tile in board.tiles) g.tile(tile.position)];
+  return (badge, ownTileCenter) {
+    for (final tileCenter in tileCenters) {
+      if (tileCenter == ownTileCenter) continue;
+      if (rectOverlapsTerrainHex(g, badge, tileCenter)) return true;
+    }
+    return false;
+  };
 }

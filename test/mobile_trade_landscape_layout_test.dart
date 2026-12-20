@@ -142,7 +142,7 @@ void main() {
     await tester.pumpAndSettle();
     final hud = find.byKey(const ValueKey('mobile-raid-defense-hud'));
     expect(hud, findsOneWidget);
-    expect(find.text('Raid Defense'), findsOneWidget);
+    expect(find.text('Raid Defense'), findsNothing);
     expect(tester.getSize(hud).height, lessThan(100));
     expect(tester.getSize(hud).width, lessThanOrEqualTo(145));
     expect(

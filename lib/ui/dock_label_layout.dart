@@ -11,6 +11,8 @@ import 'package:flutter/painting.dart';
   required Offset b,
   required Offset tileCenter,
   required bool hasResource,
+  Rect? raidHud,
+  bool Function(Rect badge, Offset ownTileCenter)? onBoard,
 }) {
   final shore = (a + b) / 2;
   final edge = b - a;
@@ -35,17 +37,65 @@ import 'package:flutter/painting.dart';
       math.max(height / 2 + 2, size.height - height / 2 - 2),
     ),
   );
-  // The raid HUD is pinned to the top-left on landscape layouts. A port
-  // next to it can slide along its own vertical shore, rather than hiding.
-  final raidHud = const Rect.fromLTWH(10, 8, 145, 60);
-  if (size.width > 550 &&
-      size.aspectRatio < 2.2 &&
+  // The raid HUD is pinned to the top-left of the map. A badge that would
+  // be drawn behind it moves to the nearest spot that clears the card, fits
+  // on the canvas, and stays in the water around the board, never onto a
+  // hex. With no such spot nearby it keeps its natural position instead of
+  // being pushed onto the board.
+  if (raidHud != null &&
       Rect.fromCenter(
         center: center,
         width: width,
         height: height,
       ).overlaps(raidHud)) {
-    center = Offset(center.dx, raidHud.bottom + height / 2 + 3);
+    final along = edge / edge.distance;
+    final directions = <Offset>[
+      along,
+      -along,
+      (along + normal) / (along + normal).distance,
+      (-along + normal) / (-along + normal).distance,
+      normal,
+    ];
+    bool clear(Offset candidate) {
+      final rect = Rect.fromCenter(
+        center: candidate,
+        width: width,
+        height: height,
+      );
+      if (rect.overlaps(raidHud)) return false;
+      if (rect.left < 2 ||
+          rect.top < 2 ||
+          rect.right > size.width - 2 ||
+          rect.bottom > size.height - 2) {
+        return false;
+      }
+      // Stay on the water side of this dock's own coastal edge.
+      final cross =
+          edge.dx * (candidate.dy - a.dy) - edge.dy * (candidate.dx - a.dx);
+      final tileCross =
+          edge.dx * (tileCenter.dy - a.dy) - edge.dy * (tileCenter.dx - a.dx);
+      if (cross * tileCross > 0) return false;
+      // Never place a badge on top of the board itself, beyond the small
+      // clip onto its own coast tile that natural badges also allow.
+      if (onBoard != null && onBoard(rect, tileCenter)) return false;
+      return true;
+    }
+
+    final base = support + 6;
+    Offset? best;
+    var bestDistance = double.infinity;
+    for (var reach = base; reach <= base + 120; reach += 14) {
+      for (final direction in directions) {
+        final candidate = shore + direction * reach;
+        if (!clear(candidate)) continue;
+        final moved = (candidate - center).distance;
+        if (moved < bestDistance) {
+          bestDistance = moved;
+          best = candidate;
+        }
+      }
+    }
+    if (best != null) center = best;
   }
   final badge = Rect.fromCenter(center: center, width: width, height: height);
   final connection = Offset(
