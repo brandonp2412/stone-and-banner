@@ -1,0 +1,6 @@
+- Friends now work in any browser, not just the installed web app, and your friend identity is kept
+- Undo your last build or trade in online games
+- Opening a room link joins in one tap
+- Players are listed in turn order, showing who is next
+- Port labels no longer hide behind the raid card
+- Online games recover when a phone screen turns off or a browser tab is put away, instead of freezing or dropping you into a bot game
