@@ -294,6 +294,39 @@ class P2pRoom extends ChangeNotifier {
     notifyListeners();
   }
 
+  Timer? _hostSilenceTimer, _hostSilenceProbe;
+  DateTime _lastHostMessage = DateTime.now();
+
+  /// A host that vanished (screen off, tab frozen, network lost) can leave
+  /// the guest channel looking open. After a quiet spell the guest asks for
+  /// a snapshot; no reply means the host is gone, so reconnect rather than
+  /// letting the turn clock run out on a dead match.
+  void _watchHostSilence() {
+    _hostSilenceTimer ??= Timer.periodic(const Duration(seconds: 5), (_) {
+      final peer = guestPeer;
+      if (_disposed || isHost || peer == null || !connected || !started) {
+        return;
+      }
+      if (_hostSilenceProbe != null || _guestAwaitingSnapshot || pending) {
+        return;
+      }
+      if (DateTime.now().difference(_lastHostMessage) <
+          const Duration(seconds: 20)) {
+        return;
+      }
+      final probeStart = DateTime.now();
+      _send(peer, {'op': 'sync', 'from': version, 'generation': generation});
+      _hostSilenceProbe = Timer(const Duration(seconds: 8), () {
+        _hostSilenceProbe = null;
+        if (_disposed || isHost || guestPeer != peer) return;
+        if (_lastHostMessage.isAfter(probeStart)) return;
+        _recordDiagnostic('host stopped responding; reconnecting');
+        _rtc.close(peer);
+        _onEvent(peer, 'close', '');
+      });
+    });
+  }
+
   void _armGuestSyncTimeout() {
     _guestSyncTimeout?.cancel();
     _guestSyncTimeout = Timer(const Duration(seconds: 6), () {
@@ -532,6 +565,12 @@ class P2pRoom extends ChangeNotifier {
 
   /// Reuse one room key across mobile suspension or signalling network loss.
   void ensureInvitesConnected() {
+    // After a suspension the old socket may look open but be dead; probe it
+    // so a stale one is replaced and returning guests can rejoin.
+    if (!_disposed && isHost && _signalling != null) {
+      _signalling!.checkAlive();
+      return;
+    }
     if (!_disposed &&
         isHost &&
         _signalling == null &&
@@ -1103,6 +1142,8 @@ class P2pRoom extends ChangeNotifier {
 
   @override
   void dispose() {
+    _hostSilenceTimer?.cancel();
+    _hostSilenceProbe?.cancel();
     _disposed = true;
     _destructionPause.cancel();
     _botEmoteReply?.cancel();

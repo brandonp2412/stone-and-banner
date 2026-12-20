@@ -378,10 +378,7 @@ void exportStore(Directory captures, Directory android, Directory desktop) {
 Future<void> main(List<String> arguments) async {
   final args =
       (ArgParser()
-            ..addOption(
-              'url',
-              defaultsTo: 'https://sb.dickhq.nz/',
-            )
+            ..addOption('url', defaultsTo: 'https://sb.dickhq.nz/')
             ..addOption('web')
             ..addOption(
               'output',

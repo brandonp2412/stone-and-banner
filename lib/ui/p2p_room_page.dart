@@ -82,6 +82,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   bool? responseDelivered;
   bool forwardingResponse = false;
   bool _leaveApproved = false;
+  bool _wasInRoom = false;
   bool _browserBackProtected = false;
 
   void _syncBrowserBack() {
@@ -456,7 +457,12 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     _syncFriendInvites();
     _syncBackgroundService();
     _syncBrowserBack();
-    widget.friends?.roomActive = room.roomId != null || room.joiningOneLink;
+    // Once this page has been in a room it stays the active room until it
+    // closes: a reconnect clears roomId briefly, and that must not let the
+    // app resume a local match or another invitation underneath.
+    _wasInRoom = _wasInRoom || room.roomId != null || room.started;
+    widget.friends?.roomActive =
+        _wasInRoom || room.roomId != null || room.joiningOneLink;
     setState(() {});
   }
 

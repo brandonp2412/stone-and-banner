@@ -194,7 +194,7 @@ extension _P2pRoomLobby on _P2pRoomPageState {
         Expanded(
           child: const MenuSection('Players', icon: Icons.groups_outlined),
         ),
-        if (!kIsWeb)
+        if (friendsAvailable && widget.friends != null)
           Semantics(
             identifier: 'p2p-friends',
             child: TextButton.icon(

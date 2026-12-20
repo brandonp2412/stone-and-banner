@@ -122,6 +122,60 @@ class Smoke {
     );
   }
 
+  /// The host freezes mid-match (Android screen off, backgrounded mobile
+  /// tab). The guest must notice the silent host instead of running its turn
+  /// clock out on a dead match, and both must recover once the host returns.
+  Future<void> hostSuspend() async {
+    final host = await player(), guest = await player();
+    final invite = await hostInvite(host, four: true);
+    await join(guest, invite, name: 'HumanGuest');
+    await host.waitId('lobby-connected-1');
+    await host.clickId('p2p-fill-bots');
+    await host.waitId('lobby-bot-3');
+    await host.clickId('p2p-start');
+    await allReady([host, guest]);
+    await host.cdp('Page.setWebLifecycleState', {'state': 'frozen'});
+    var noticed = false;
+    for (var i = 0; i < 60 && !noticed; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      final text = await guest.body();
+      noticed =
+          text.contains('Host disconnected') || text.contains('Reconnecting');
+    }
+    await save(guest, 'host-suspend-guest-noticed');
+    if (!noticed) {
+      stdout.writeln(
+        'GUEST BODY: ${(await guest.body()).replaceAll('\n', ' | ')}',
+      );
+    }
+    check(noticed, 'Guest never noticed the frozen host');
+    await host.cdp('Page.setWebLifecycleState', {'state': 'active'});
+    var recovered = false;
+    for (var i = 0; i < 120 && !recovered; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+      recovered =
+          !(await guest.body()).contains('Host disconnected') &&
+          !(await guest.body()).contains('Reconnecting') &&
+          await guest.countId('realm-map') == 1 &&
+          await host.countId('p2p-disconnected') == 0 &&
+          await guest.countId('p2p-disconnected') == 0;
+    }
+    await save(host, 'host-suspend-host-after');
+    await save(guest, 'host-suspend-guest-after');
+    if (!recovered) {
+      stdout.writeln(
+        'GUEST AFTER: ${(await guest.body()).replaceAll('\n', ' | ')}',
+      );
+      stdout.writeln(
+        'HOST AFTER: ${(await host.body()).replaceAll('\n', ' | ')}',
+      );
+    }
+    check(recovered, 'Match did not recover after the host resumed');
+    stdout.writeln(
+      'PASS frozen host detected by guest, match recovered after host resumed',
+    );
+  }
+
   Future<String?> session(BrowserPage page) async => (await page.js(
     'return sessionStorage.getItem(arguments[0])',
     [sessionKey],
@@ -429,6 +483,8 @@ class Smoke {
           await reconnect();
         case 'friends':
           await friends();
+        case 'host-suspend':
+          await hostSuspend();
         case 'diagnostics':
           await diagnostics();
         default:
@@ -504,7 +560,7 @@ Future<void> main(List<String> arguments) async {
   final args = parser.parse(arguments);
   if (args.rest.length != 1) {
     throw ArgumentError(
-      'Choose one-link, two-humans-two-bots, friends, reconnect, or diagnostics',
+      'Choose one-link, two-humans-two-bots, friends, reconnect, host-suspend, or diagnostics',
     );
   }
   final scenario = args.rest.single;

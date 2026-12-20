@@ -18,6 +18,10 @@ class P2pSignalling {
   ) {
     _subscription = _channel.stream.listen(
       (event) {
+        // Any traffic proves the socket is alive.
+        _lastHeard = DateTime.now();
+        _probe?.cancel();
+        _probe = null;
         if (event is! String || event.length > 20000) {
           _trace('invalid_response', detail: 'Malformed or oversized message');
           return;
@@ -42,7 +46,7 @@ class P2pSignalling {
                 _ready.complete();
                 _heartbeat ??= Timer.periodic(
                   const Duration(seconds: 25),
-                  (_) => send({'op': 'ping'}),
+                  (_) => _beat(),
                 );
               }
               return;
@@ -136,7 +140,8 @@ class P2pSignalling {
   final int _attempt;
   final Completer<void> _ready = Completer<void>();
   late final StreamSubscription<dynamic> _subscription;
-  Timer? _heartbeat;
+  Timer? _heartbeat, _probe;
+  DateTime _lastHeard = DateTime.now();
   bool _closed = false;
   bool _active = false;
 
@@ -329,6 +334,41 @@ class P2pSignalling {
     );
   }
 
+  /// A socket can stay half-open after the app or tab is suspended: sends
+  /// succeed but nothing arrives. Two missed heartbeats mean it is dead.
+  void _beat() {
+    if (_closed || !_active) return;
+    if (DateTime.now().difference(_lastHeard) > const Duration(seconds: 60)) {
+      _declareDead('heartbeat_lost');
+      return;
+    }
+    send({'op': 'ping'});
+  }
+
+  /// Confirms the socket still answers, e.g. after the app resumes. Reports
+  /// it as closed when no reply arrives within [timeout].
+  void checkAlive({Duration timeout = const Duration(seconds: 5)}) {
+    if (_closed || !_active || _probe != null) return;
+    _probe = Timer(timeout, () {
+      _probe = null;
+      _declareDead('probe_timeout');
+    });
+    try {
+      send({'op': 'ping'});
+    } on Object {
+      _probe?.cancel();
+      _probe = null;
+      _declareDead('probe_send_failed');
+    }
+  }
+
+  void _declareDead(String reason) {
+    if (_closed || !_active) return;
+    _active = false;
+    _trace('socket_stale', code: reason);
+    onError('Signalling connection stopped responding.');
+  }
+
   void send(Map<String, dynamic> message) {
     if (!_closed) _channel.sink.add(jsonEncode(message));
   }
@@ -337,6 +377,7 @@ class P2pSignalling {
     if (_closed) return;
     _closed = true;
     _heartbeat?.cancel();
+    _probe?.cancel();
     await _subscription.cancel();
     await _channel.sink.close();
   }

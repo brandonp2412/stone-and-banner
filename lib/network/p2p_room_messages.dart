@@ -12,6 +12,8 @@ extension _P2pRoomMessages on P2pRoom {
       case 'open':
         _open.add(peer);
         if (!isHost && peer == guestPeer) {
+          _lastHostMessage = DateTime.now();
+          _watchHostSilence();
           _send(peer, {
             'op': 'hello',
             'name': _guestName,
@@ -24,6 +26,9 @@ extension _P2pRoomMessages on P2pRoom {
         _open.remove(peer);
         if (isHost && _peerSeats.containsKey(peer)) {
           final seat = _peerSeats.remove(peer)!;
+          // Retire the peer connection too: ICE can recover after the
+          // channel closed, leaving a ghost connection with no channel.
+          _rtc.close(peer);
           _invited.remove(peer);
           _answered.remove(peer);
           peerPaths.remove(peer);
@@ -72,6 +77,7 @@ extension _P2pRoomMessages on P2pRoom {
             throw const FormatException('Oversized peer message.');
           }
           final msg = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+          if (!isHost && peer == guestPeer) _lastHostMessage = DateTime.now();
           if (isHost) {
             _hostMessage(peer, msg);
           } else if (peer == guestPeer) {
