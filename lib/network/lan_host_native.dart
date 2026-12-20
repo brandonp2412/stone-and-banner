@@ -482,6 +482,35 @@ class _LanServerProtocol {
         } else {
           sendState(conn);
         }
+      case 'undo':
+        if (msg['id'] is! String || msg['base'] is! int) return;
+        if ((msg['generation'] ?? 0) != room.generation) {
+          conn.send({
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match changed; resynchronise.',
+          });
+          sendState(conn);
+          return;
+        }
+        if (room.waitingForPlayers) {
+          conn.send({
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match paused while players reconnect.',
+          });
+          return;
+        }
+        final before = room.version;
+        final reply = room.undo(seat, msg['id'] as String, msg['base'] as int);
+        conn.send(reply);
+        if (reply['ok'] == true) {
+          if (room.version != before) broadcast(room);
+        } else {
+          sendState(conn);
+        }
       case 'sync':
         final from = (msg['generation'] ?? 0) == room.generation
             ? (msg['from'] as int?) ?? 0
@@ -512,6 +541,7 @@ class _LanServerProtocol {
         )
       else if (pausedClockRemaining[room] case final int remaining)
         'turnRemainingMs': remaining,
+      'canUndo': room.canUndoFor(conn.seat!),
       'view': RoomProtocol.view(room.state!, conn.seat!),
     });
   }

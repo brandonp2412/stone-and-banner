@@ -4,6 +4,7 @@ import 'dart:math';
 import '../engine/cards.dart';
 import '../engine/heuristic_ai.dart';
 import '../engine/match.dart';
+import '../engine/turn_undo.dart';
 import 'room_protocol.dart';
 
 String _secret(int bytes) {
@@ -82,6 +83,8 @@ class HostedRoom {
 
   final _responses = <int, Map<String, (String, Map<String, Object?>)>>{};
   final _audit = <Map<String, Object?>>[];
+  final _undo = TurnUndo();
+  int? _undoActor;
 
   int get version => state?.events.length ?? 0;
 
@@ -155,6 +158,8 @@ class HostedRoom {
     generation++;
     _responses.clear();
     _audit.clear();
+    _undo.reset();
+    _undoActor = null;
     state = next;
   }
 
@@ -279,11 +284,13 @@ class HostedRoom {
           offerUnavailable = true;
         }
       }
-      state = MatchEngine.apply(
+      final applied = MatchEngine.apply(
         current,
         committedEvent,
       ); // Final legality authority.
+      state = applied;
       _record(committedEvent, seat);
+      _checkpointUndo(current, applied, committedEvent, seat);
       reply = {
         'op': 'ack',
         'id': id,
@@ -313,6 +320,7 @@ class HostedRoom {
     final event = TimeoutTactical(windowId, responder);
     state = MatchEngine.apply(current!, event);
     _record(event, responder);
+    _checkpointUndo(current, state!, event, responder);
     return true;
   }
 
@@ -328,7 +336,58 @@ class HostedRoom {
     final event = MatchEngine.idleEvent(current)!;
     state = MatchEngine.apply(current, event);
     _record(event, event is DiscardResources ? event.player : current.active);
+    _checkpointUndo(current, state!, event, current.active);
     return true;
+  }
+
+  /// Whether [seat] may rewind its own last deterministic action. Anyone
+  /// else moving the match on, or a tactical window, voids the checkpoint.
+  bool canUndoFor(int seat) =>
+      state != null && _undo.canUndo(state!) && _undoActor == seat;
+
+  Map<String, Object?> undo(int seat, String id, int base) {
+    if (id.isEmpty || id.length > 128) {
+      return {
+        'op': 'ack',
+        'id': id,
+        'ok': false,
+        'error': 'Invalid request ID.',
+      };
+    }
+    final current = state;
+    if (current == null) {
+      return {
+        'op': 'ack',
+        'id': id,
+        'ok': false,
+        'error': 'Match not started.',
+      };
+    }
+    if (base != version) {
+      return {
+        'op': 'ack',
+        'id': id,
+        'ok': false,
+        'error': 'Stale view; resynchronise.',
+      };
+    }
+    if (!canUndoFor(seat)) {
+      return {'op': 'ack', 'id': id, 'ok': false, 'error': 'Nothing to undo.'};
+    }
+    final previous = _undo.take(current)!;
+    _undoActor = null;
+    state = previous;
+    return {'op': 'ack', 'id': id, 'ok': true, 'version': version};
+  }
+
+  void _checkpointUndo(
+    MatchState before,
+    MatchState after,
+    MatchEvent event,
+    int actor,
+  ) {
+    _undo.record(before, after, event);
+    _undoActor = _undo.canUndo(after) ? actor : null;
   }
 
   void _record(MatchEvent event, int actor) {

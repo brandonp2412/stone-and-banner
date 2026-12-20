@@ -207,6 +207,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   Future<void> _join() async {
     if (room.preparing || room.joiningOneLink) return;
+    parseError = null;
     try {
       unawaited(_saveName());
       if (incoming!['type'] == 'room') {
@@ -307,11 +308,12 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
           if (incoming!['type'] == 'room') {
             final key = incoming!['key'] as String;
             // Opened from a friend-invite notification: the tap is the
-            // answer, so join with the saved name and skip the duplicate
-            // in-app invitation for the same lobby.
-            final fromInvite = incoming!['via'] == 'invite';
-            if (fromInvite) widget.friends?.answerRoom(key);
-            _prepareRoomJoin(key, autoJoinWithSavedName: fromInvite);
+            // answer, so skip the duplicate in-app invitation for the lobby.
+            if (incoming!['via'] == 'invite') widget.friends?.answerRoom(key);
+            // A room link is a one-tap invitation: join as soon as a name is
+            // known, from a saved seat or the persistent player name, so
+            // pasting a link into a browser joins without another tap.
+            _prepareRoomJoin(key, autoJoinWithSavedName: true);
           } else {
             name.text = 'Guest';
           }
@@ -799,6 +801,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           ? room.fastForwardBots
                           : null,
                       tradeReplyAllowed: canReplyToTrade,
+                      onUndo: room.canUndo ? room.undo : null,
                       onEvent: room.dispatch,
                       onEmote: room.sendEmote,
                       networkEmote: room.emote,

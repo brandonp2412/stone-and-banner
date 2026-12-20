@@ -378,6 +378,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
                     observing: !canAct,
                     tradeReplyAllowed: canReplyToTrade,
                     waitingMessage: canAct ? null : wait,
+                    onUndo: client.hostCanUndo ? client.undo : null,
                     onEvent: client.dispatch,
                     onLeaveRoom: () => Navigator.pop(context),
                   ),

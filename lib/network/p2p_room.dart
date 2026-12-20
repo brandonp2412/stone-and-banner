@@ -243,6 +243,15 @@ class P2pRoom extends ChangeNotifier {
   bool _guestFirstSnapshot = false;
   Timer? _guestSyncTimeout;
   String? _pendingMoveId;
+  String? _pendingUndoId;
+
+  /// Host-published availability of the local seat's undo, refreshed with
+  /// every authoritative snapshot.
+  bool hostCanUndo = false;
+
+  /// Marks the snapshot broadcast that follows a successful undo, so guests
+  /// accept the version regression instead of discarding it as stale.
+  bool _undoBroadcast = false;
   final _guestTurnClock = Stopwatch();
   int? _guestTurnRemainingMs;
 
@@ -986,6 +995,45 @@ class P2pRoom extends ChangeNotifier {
         'base': version,
         'generation': generation,
         'event': event.toJson(),
+      });
+      _armGuestSyncTimeout();
+      notifyListeners();
+    }
+  }
+
+  /// Whether the local seat may rewind its own last deterministic action.
+  bool get canUndo {
+    if (!connected || paused || pending || game == null) return false;
+    if (isHost) {
+      final room = _room;
+      return room != null && room.canUndoFor(0);
+    }
+    return hostCanUndo;
+  }
+
+  void undo() {
+    if (!connected || paused || pending || game == null) return;
+    final id = _randomId(16);
+    if (isHost) {
+      final room = _room!;
+      final reply = room.undo(0, id, room.version);
+      if (reply['ok'] == true) {
+        _undoBroadcast = true;
+        _broadcast();
+        _undoBroadcast = false;
+        _schedule();
+      } else {
+        message = reply['error'] as String?;
+        notifyListeners();
+      }
+    } else if (guestPeer != null) {
+      pending = true;
+      _pendingUndoId = id;
+      _send(guestPeer!, {
+        'op': 'undo',
+        'id': id,
+        'base': version,
+        'generation': generation,
       });
       _armGuestSyncTimeout();
       notifyListeners();

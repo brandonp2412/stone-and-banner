@@ -18,6 +18,9 @@ class LanRoomClient extends ChangeNotifier {
   Timer? _retry;
   Map<String, Object?>? _firstMessage;
   Map<String, Object?>? _outstanding;
+
+  /// Host-published availability of the local seat's undo.
+  bool hostCanUndo = false;
   bool _disposed = false;
   String url = '';
   String? room, token, error;
@@ -196,6 +199,7 @@ class LanRoomClient extends ChangeNotifier {
         if (!paused) _turnClock.start();
         view = Map<String, dynamic>.from(msg['view'] as Map);
         game = RoomProtocol.readView(view!, previous: game);
+        hostCanUndo = (msg['canUndo'] as bool?) ?? false;
       case 'history':
         history = (msg['events'] as List);
       case 'ack':
@@ -232,6 +236,25 @@ class LanRoomClient extends ChangeNotifier {
       'base': version,
       'generation': generation,
       'event': event.toJson(),
+    };
+    pending = true;
+    error = null;
+    _send(_outstanding!);
+    notifyListeners();
+  }
+
+  void undo() {
+    if (!connected || paused || pending || game == null) return;
+    final random = Random.secure();
+    final id = [
+      for (var i = 0; i < 16; i++)
+        random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+    ].join();
+    _outstanding = {
+      'op': 'undo',
+      'id': id,
+      'base': version,
+      'generation': generation,
     };
     pending = true;
     error = null;

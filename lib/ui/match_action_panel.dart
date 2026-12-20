@@ -678,11 +678,13 @@ extension _MatchActionPanel on _MatchViewState {
   };
 
   Widget _turnButtons({bool compact = false}) {
+    // Offline passes onUndo only when a checkpoint exists; online rooms
+    // publish availability through their own canUndo, so the callback
+    // alone gates the button.
     final undo =
         s.phase == MatchPhase.actions &&
             s.tactical == null &&
             !widget.observing &&
-            !widget.online &&
             s.actingSeat == viewerSeat
         ? widget.onUndo
         : null;

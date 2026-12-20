@@ -37,6 +37,11 @@ class TurnUndo {
     }
   }
 
+  /// Drop any checkpoint, e.g. when a rematch starts a fresh match.
+  void reset() {
+    _before = _after = null;
+  }
+
   MatchState? take(MatchState current) {
     if (!canUndo(current)) return null;
     final previous = _before;

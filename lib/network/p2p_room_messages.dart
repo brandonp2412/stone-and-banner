@@ -220,6 +220,40 @@ extension _P2pRoomMessages on P2pRoom {
         } else {
           _stateFor(peer, seat);
         }
+      case 'undo':
+        if (msg['id'] is! String || msg['base'] is! int) return;
+        if ((msg['generation'] ?? 0) != room.generation) {
+          _send(peer, {
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match changed; resynchronise.',
+          });
+          _stateFor(peer, seat);
+          return;
+        }
+        if (room.waitingForPlayers) {
+          _send(peer, {
+            'op': 'ack',
+            'id': msg['id'],
+            'ok': false,
+            'error': 'Match paused while players reconnect.',
+          });
+          _stateFor(peer, seat);
+          return;
+        }
+        final reply = room.undo(seat, msg['id'] as String, msg['base'] as int);
+        _send(peer, reply);
+        if (reply['ok'] == true) {
+          // The rewound snapshot must reach every peer, including through
+          // the version-regression guard in _guestMessage.
+          _undoBroadcast = true;
+          _broadcast();
+          _undoBroadcast = false;
+          _schedule();
+        } else {
+          _stateFor(peer, seat);
+        }
       case 'chat':
         // Ignore obsolete text-chat packets from older clients.
         break;
@@ -257,6 +291,7 @@ extension _P2pRoomMessages on P2pRoom {
         _guestAwaitingSnapshot = true;
         _guestFirstSnapshot = true;
         _pendingMoveId = null;
+        _pendingUndoId = null;
         pending = false;
         _guestTurnClock.stop();
         connected = true;
@@ -332,7 +367,10 @@ extension _P2pRoomMessages on P2pRoom {
       case 'state':
         final nextVersion = msg['version'] as int;
         final nextGeneration = (msg['generation'] as int?) ?? 0;
-        if (!_guestFirstSnapshot &&
+        // An undo deliberately rewinds the version; only the host's flagged
+        // snapshot may regress it.
+        if (msg['undo'] != true &&
+            !_guestFirstSnapshot &&
             (nextGeneration < generation ||
                 (nextGeneration == generation && nextVersion < version))) {
           return;
@@ -343,6 +381,7 @@ extension _P2pRoomMessages on P2pRoom {
         generation = nextGeneration;
         view = nextView;
         game = nextGame;
+        hostCanUndo = (msg['canUndo'] as bool?) ?? false;
         _guestAwaitingSnapshot = false;
         _guestFirstSnapshot = false;
         _guestTurnRemainingMs = msg['turnRemainingMs'] as int?;
@@ -355,6 +394,18 @@ extension _P2pRoomMessages on P2pRoom {
           _guestSyncTimeout?.cancel();
         }
       case 'ack':
+        if (msg['id'] == _pendingUndoId) {
+          _pendingUndoId = null;
+          if (msg['ok'] != true) {
+            pending = false;
+            _guestSyncTimeout?.cancel();
+            message = msg['error'] as String? ?? 'Undo rejected.';
+          } else {
+            // The host broadcasts the rewound snapshot after the ack.
+            _armGuestSyncTimeout();
+          }
+          return;
+        }
         if (_pendingMoveId == null || msg['id'] != _pendingMoveId) return;
         _pendingMoveId = null;
         if (msg['ok'] != true) {
@@ -386,6 +437,8 @@ extension _P2pRoomMessages on P2pRoom {
         'version': _room!.version,
         'generation': _room!.generation,
         'turnRemainingMs': _hostTurnRemainingMs,
+        'canUndo': _room!.canUndoFor(seat),
+        if (_undoBroadcast) 'undo': true,
         'view': RoomProtocol.view(state, seat),
       });
     }
