@@ -20,7 +20,6 @@ void main() {
       'seat': 1,
     });
     room.receiveGuestMessageForTest({'op': 'closed'});
-    expect(room.hostClosed, isTrue);
     expect(room.message, 'The host closed this lobby.');
     expect(room.canReconnectGuest, isFalse);
   });

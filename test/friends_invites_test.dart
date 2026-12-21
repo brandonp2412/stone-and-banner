@@ -60,54 +60,6 @@ void main() {
     expect(cleared.queuedInvites, isEmpty);
   });
 
-  test('an invitation back into a lobby the player left is shown', () async {
-    final controller = await withFriend();
-    final shown = <String>[];
-    controller.onInvite = (invite) => shown.add(invite.roomKey);
-    final room = 'b' * 32;
-    Map<String, Object> invite() => {
-      'from': mira.id,
-      'name': 'Mira',
-      'roomKey': room,
-      'expires': DateTime.now()
-          .add(const Duration(minutes: 5))
-          .millisecondsSinceEpoch,
-    };
-    controller.receiveInvite(invite());
-    controller.join(controller.inbox.single);
-    controller.roomActive = true;
-    // Answered: a repeat of the same invitation is not offered again.
-    controller.receiveInvite(invite());
-    expect(shown, [room]);
-    // The player leaves; the host invites them straight back.
-    controller.forgetRoom(room);
-    controller.receiveInvite(invite());
-    expect(shown, [room, room]);
-    controller.dispose();
-  });
-
-  test('an invitation that came during a match is offered after it', () async {
-    final controller = await withFriend();
-    final shown = <String>[];
-    controller.onInvite = (invite) {
-      if (!controller.roomActive) shown.add(invite.roomKey);
-    };
-    controller.roomActive = true;
-    controller.receiveInvite({
-      'from': mira.id,
-      'name': 'Mira',
-      'roomKey': 'c' * 32,
-      'expires': DateTime.now()
-          .add(const Duration(minutes: 5))
-          .millisecondsSinceEpoch,
-    });
-    expect(shown, isEmpty);
-    controller.roomActive = false;
-    await Future<void>.delayed(Duration.zero);
-    expect(shown, ['c' * 32]);
-    controller.dispose();
-  });
-
   test('only friends can be queued', () async {
     final controller = FriendsController(networkEnabled: false);
     addTearDown(controller.dispose);

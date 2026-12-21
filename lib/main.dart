@@ -89,7 +89,11 @@ class StoneBannerApp extends StatefulWidget {
     this.randomizeTurnOrder = true,
     this.aiDecisionForTest,
     this.initialAndroidInvites = const [],
+    this.friends,
   });
+
+  /// The player's friends and invitations; the app makes its own if null.
+  final FriendsController? friends;
 
   /// Production games get a fresh seed; tests may supply a fixed seed.
   final int Function() worldSeedFactory;
@@ -452,7 +456,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
 
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
   final _navigatorKey = GlobalKey<NavigatorState>();
-  final _friends = FriendsController();
+  late final _friends = widget.friends ?? FriendsController();
   bool _inviteDialogOpen = false;
 
   void _joinFriend(FriendInvite invite) {
@@ -462,7 +466,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         ?.push(
           MaterialPageRoute<void>(
             builder: (_) => P2pRoomPage(
-              enableSignalling: true,
+              enableSignalling: _friends.networkEnabled,
               friends: _friends,
               initialRoomKey: invite.roomKey,
             ),
