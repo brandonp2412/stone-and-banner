@@ -1,0 +1,6 @@
+- Your name and friends come back if the browser clears its storage
+- Opening the game from Messenger or Instagram, then in your browser, keeps you as the same player
+- Use this profile elsewhere in Friends moves you to another device
+- Guests are told when the host closes a lobby instead of reconnecting forever
+- Leaving a lobby frees your seat, so the host can invite you straight back
+- Invites that arrive during a match show when it ends
