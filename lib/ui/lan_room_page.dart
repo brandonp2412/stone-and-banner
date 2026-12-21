@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'compact_layout.dart';
 import 'bot_difficulty_picker.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:flutter/services.dart';

@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 
 import 'compact_layout.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'game_colors.dart';
 

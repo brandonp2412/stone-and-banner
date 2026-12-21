@@ -16,6 +16,7 @@ dependencies:
   flutter_webrtc: ^1.6.3
   package_info_plus: ^10.2.2
   share_plus: ^13.3.1
+  material_ui: any
 dev_dependencies:
   dart_code_linter: 4.4.5
   analyzer: ^14.7.0

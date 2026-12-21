@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/network/p2p_room.dart';
 import 'package:stone_and_banner/network/room_host.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/p2p_room_page.dart';

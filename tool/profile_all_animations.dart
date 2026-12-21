@@ -27,7 +27,7 @@ import 'package:stone_and_banner/network/room_host.dart';
 import 'package:stone_and_banner/network/lan_host_native.dart';
 import 'package:stone_and_banner/network/lan_client.dart';
 import 'package:stone_and_banner/main.dart' as app;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/board.dart';

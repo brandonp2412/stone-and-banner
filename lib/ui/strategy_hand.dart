@@ -1,6 +1,6 @@
 import '../network/room_protocol.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'card_effect.dart';
 import 'strategy_card_art.dart';

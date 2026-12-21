@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Phone-landscape layouts have much less height than a portrait phone.
 bool isCompactLandscape(BuildContext context) {

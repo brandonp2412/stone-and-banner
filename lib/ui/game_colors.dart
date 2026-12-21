@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Theme counterparts for the game's illustrated dark palette. Map surfaces and
 /// their inks together; board art, resource art and player pieces keep their
