@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/board.dart';
@@ -10,6 +10,21 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
+  test('guests of a lobby the host closed stop reconnecting', () {
+    final room = P2pRoom(enableSignalling: false);
+    addTearDown(room.dispose);
+    room.roomId = 'test-room';
+    room.receiveGuestMessageForTest({
+      'op': 'welcome',
+      'room': 'test-room',
+      'seat': 1,
+    });
+    room.receiveGuestMessageForTest({'op': 'closed'});
+    expect(room.hostClosed, isTrue);
+    expect(room.message, 'The host closed this lobby.');
+    expect(room.canReconnectGuest, isFalse);
+  });
+
   test(
     'guest stays paused until the replacement channel delivers fresh state',
     () {

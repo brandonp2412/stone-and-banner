@@ -204,6 +204,9 @@ class P2pRoom extends ChangeNotifier {
   String? _friendId;
   String? get onlineRoomKey => _signalling != null ? _signallingKey : null;
 
+  /// The signalling key of the lobby this room hosted or joined, if any.
+  String? get lobbyKey => _signallingKey ?? _guestRoomKey;
+
   void setFriendIdentity(String? id) {
     if (!validFriendId(id) || _friendId == id) return;
     _friendId = id;
@@ -337,6 +340,24 @@ class P2pRoom extends ChangeNotifier {
       _rtc.close(peer);
       _onEvent(peer, 'close', '');
     });
+  }
+
+  bool _saidGoodbye = false;
+
+  /// True once the host said it closed this lobby on purpose.
+  bool hostClosed = false;
+
+  /// Tell the other side this leave is deliberate. A host learns at once
+  /// that the guest's seat is empty (so it can invite them again), and the
+  /// guests of a closed lobby stop trying to reconnect to it. A paused match
+  /// sends nothing: its guests keep waiting for the host to resume.
+  void sayGoodbye() {
+    if (_disposed || _saidGoodbye || (isHost && started)) return;
+    final peers = isHost ? _peerSeats.keys.toList() : [?guestPeer];
+    for (final peer in peers.where(_open.contains)) {
+      _send(peer, {'op': isHost ? 'closed' : 'leave'});
+      _saidGoodbye = true;
+    }
   }
 
   void leaveGuestSession() {
@@ -1156,7 +1177,13 @@ class P2pRoom extends ChangeNotifier {
     _guestSyncTimeout?.cancel();
     if (isHost) P2pTransport.setHosting(false);
     unawaited(_signalling?.dispose());
-    _rtc.dispose();
+    if (_saidGoodbye) {
+      // Let the goodbye flush before the channels close.
+      final rtc = _rtc;
+      Timer(const Duration(milliseconds: 500), rtc.dispose);
+    } else {
+      _rtc.dispose();
+    }
     super.dispose();
   }
 }

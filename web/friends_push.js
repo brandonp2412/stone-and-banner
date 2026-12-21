@@ -85,5 +85,31 @@
       inviteListener = callback;
       while (callback && pendingKeys.length) callback(pendingKeys.shift());
     },
+    // Facebook and Messenger in-app browsers keep their own storage, so a
+    // player who moves to their real browser would otherwise start over.
+    inAppBrowser() {
+      try { return !!(window.stoneIab && window.stoneIab.detect(navigator.userAgent)); } catch (_) { return false; }
+    },
+    // A ?profile= link moves this player's profile to another browser.
+    profileParam() {
+      try { return new URLSearchParams(location.search).get('profile') || ''; } catch (_) { return ''; }
+    },
+    // Keeps a fresh profile link in the address so the in-app browser's
+    // "Open in browser" and "Copy link" take the profile along. Empty clears.
+    setProfileParam(token) {
+      try {
+        const url = new URL(location.href);
+        if (token) url.searchParams.set('profile', token); else url.searchParams.delete('profile');
+        history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+      } catch (_) {}
+    },
+    // Where profile.js sends encrypted backups; this build's signalling Worker.
+    setEndpoint(value) {
+      try { localStorage.setItem('stone-friends-endpoint', value); } catch (_) {}
+    },
+    // The identity or friends changed: refresh the cookie and backup now.
+    profileChanged() {
+      try { window.stoneProfile && window.stoneProfile.sync(); } catch (_) {}
+    },
   };
 })();

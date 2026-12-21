@@ -17,7 +17,7 @@ const packs = ['banner', 'treasury', 'carved-stone', 'game-icons',
   'mdi', 'fluent-emoji-flat', 'noto', 'twemoji'];
 const goods = ['wood', 'brick', 'wheat', 'wool', 'ore', 'paper', 'cloth', 'coin'];
 const shell = [
-  'index.html', 'flutter_bootstrap.js', 'p2p.js', 'iab_banner.js', 'friends_push.js',
+  'index.html', 'flutter_bootstrap.js', 'p2p.js', 'iab_banner.js', 'friends_push.js', 'profile.js',
   ...(wasm ? ['main.dart.wasm', 'main.dart.mjs'] : ['main.dart.js']),
   'manifest.json', 'favicon.png', 'version.json',
   'assets/AssetManifest.bin', 'assets/AssetManifest.bin.json',

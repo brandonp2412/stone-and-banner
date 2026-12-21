@@ -20,8 +20,11 @@ class MainActivity : FlutterActivity() {
         val website = (uri.host == "sb.dickhq.nz" && uri.path in listOf("/", "")) ||
             (uri.host == "brandonp2412.github.io" &&
                 uri.path in listOf("/stone-and-banner/", "/stone-and-banner"))
+        // A ?profile= link moves a player's profile here from a browser.
+        val profile = uri.getQueryParameter("profile")
+            ?.matches(Regex("^[a-f0-9]{32}$")) == true
         if (uri.scheme != "https" || !website ||
-            uri.fragment?.startsWith("p2p=") != true ||
+            (uri.fragment?.startsWith("p2p=") != true && !profile) ||
             uri.toString().length > 30000) return
         pendingInvitations.add(uri.toString())
         // Clear consumed data so an activity recreation cannot join twice.

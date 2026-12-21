@@ -1,9 +1,11 @@
 import 'menu_section.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'game_notice.dart';
+import 'compact_layout.dart';
 import 'player_name_dialog.dart';
 
 import '../network/friends.dart';
@@ -188,7 +190,7 @@ class _FriendsPageState extends State<FriendsPage> {
   String _inviteLabel(FriendContact friend) => switch (true) {
     _ when friends.isQueued(friend.id) => 'Queued',
     _ when _sending.contains(friend.id) => 'Sending…',
-    _ when _sent.contains(friend.id) => 'Invite again',
+    _ when _sent.contains(friend.id) => 'Resend',
     _ => 'Invite',
   };
 
@@ -211,6 +213,52 @@ class _FriendsPageState extends State<FriendsPage> {
     }
   }
 
+  bool _linking = false;
+
+  Future<void> _copyProfileLink() async {
+    setState(() => _linking = true);
+    try {
+      final link = await friends.createProfileLink();
+      await Clipboard.setData(ClipboardData(text: link));
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => CompactAlertDialog(
+          title: const Text('Profile link copied'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Open it in the other browser or on the other device within 30 minutes. It works once.',
+              ),
+              const SizedBox(height: 12),
+              Semantics(
+                identifier: 'friends-profile-link',
+                child: SelectableText(
+                  link,
+                  style: const TextStyle(fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Done'),
+            ),
+          ],
+        ),
+      );
+    } on Object catch (error) {
+      _notice(
+        error is StateError ? error.message : 'Could not make a profile link.',
+      );
+    } finally {
+      if (mounted) setState(() => _linking = false);
+    }
+  }
+
   Widget _profile() {
     final name = friends.displayName;
     return Column(
@@ -228,6 +276,26 @@ class _FriendsPageState extends State<FriendsPage> {
             onTap: () => showPlayerNameDialog(context, friends),
           ),
         ),
+        if (!hosting && friends.networkEnabled)
+          Semantics(
+            identifier: 'friends-move-profile',
+            child: ListTile(
+              key: const ValueKey('friends-move-profile'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.devices_outlined),
+              title: const Text('Use this profile elsewhere'),
+              subtitle: const Text(
+                'Copy a link that brings your name and friends to another browser or device',
+              ),
+              trailing: _linking
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.link),
+              onTap: _linking ? null : _copyProfileLink,
+            ),
+          ),
         if (friends.notificationsSupported)
           Semantics(
             identifier: 'friends-notifications',
@@ -362,7 +430,11 @@ class _FriendsPageState extends State<FriendsPage> {
                 for (final friend in contacts)
                   ListTile(
                     leading: _presenceIcon(friend),
-                    title: Text(friend.name),
+                    title: Text(
+                      friend.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Semantics(
                       identifier: joined.contains(friend.id)
                           ? 'friend-joined-${friend.id}'

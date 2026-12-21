@@ -32,6 +32,17 @@ class FriendContact {
 
 enum InviteOutcome { delivered, queued }
 
+/// Whose profile a handoff link carries, shown before taking it.
+class ProfilePreview {
+  const ProfilePreview(this.id, this.name, this.friends);
+  final String id;
+  final String? name;
+  final int friends;
+}
+
+bool validProfileToken(String? value) =>
+    value != null && RegExp(r'^[a-f0-9]{32}$').hasMatch(value);
+
 class FriendInvite {
   const FriendInvite(this.from, this.name, this.roomKey, this.expires);
   final String from, name, roomKey;
@@ -157,7 +168,22 @@ class FriendsController extends ChangeNotifier {
 
   bool _closed = false, _foreground = true, _connecting = false;
   bool online = false;
-  bool roomActive = false;
+  bool _roomActive = false;
+
+  /// A lobby or match is open. Invitations that arrive meanwhile only get a
+  /// brief notice, so the newest is offered again once the room closes.
+  bool get roomActive => _roomActive;
+  set roomActive(bool value) {
+    if (_roomActive == value) return;
+    _roomActive = value;
+    if (value || _closed) return;
+    Timer.run(() {
+      if (_closed || _roomActive) return;
+      final waiting = inbox;
+      if (waiting.isNotEmpty) onInvite?.call(waiting.last);
+    });
+  }
+
   void Function(FriendInvite)? onInvite;
   void Function(FriendInvite)? onJoin;
   List<FriendContact> get contacts =>
@@ -180,6 +206,7 @@ class FriendsController extends ChangeNotifier {
     _displayName = name;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(playerNameKey, name);
+    _profileChanged();
     if (!_closed) notifyListeners();
   }
 
@@ -254,10 +281,193 @@ class FriendsController extends ChangeNotifier {
     // Friends exist, so this identity is worth keeping: ask the browser not to
     // evict it. Browsers that prompt (Firefox) only do so once friends exist.
     if (kIsWeb && _contacts.isNotEmpty) unawaited(WebApp.persistStorage());
+    if (kIsWeb) {
+      WebApp.setFriendsEndpoint(_http('').toString());
+      WebApp.profileChanged();
+    }
     if (networkEnabled) {
       unawaited(_connect());
       if (kIsWeb) unawaited(_syncPushSubscription());
+      if (kIsWeb && WebApp.inAppBrowser) _startCarryingProfile();
     }
+  }
+
+  // In an in-app browser, the address always holds a fresh handoff link, so
+  // "Open in browser" or "Copy link" moves the profile to the real browser.
+  Timer? _carryTimer, _carryDebounce;
+  bool _carrying = false;
+
+  void _startCarryingProfile() {
+    _carrying = true;
+    unawaited(_carryProfile());
+    _carryTimer = Timer.periodic(
+      const Duration(minutes: 10),
+      (_) => unawaited(_carryProfile()),
+    );
+  }
+
+  Future<void> _carryProfile() async {
+    if (_closed || !_carrying) return;
+    try {
+      WebApp.setProfileParam(await _createHandoff());
+    } on Object {
+      // Retried on the next change or timer tick.
+    }
+  }
+
+  void _profileChanged() {
+    if (!kIsWeb) return;
+    WebApp.profileChanged();
+    if (!_carrying) return;
+    _carryDebounce?.cancel();
+    _carryDebounce = Timer(
+      const Duration(seconds: 2),
+      () => unawaited(_carryProfile()),
+    );
+  }
+
+  Map<String, Object?> _profileJson() {
+    String clip(String value) =>
+        value.length > 32 ? value.substring(0, 32) : value;
+    return {
+      if (_displayName != null) 'name': clip(_displayName!),
+      'contacts': [
+        for (final c in _contacts.values.take(200))
+          {'id': c.id, 'name': clip(c.name)},
+      ],
+      'recent': [
+        for (final c in _recent.take(50)) {'id': c.id, 'name': clip(c.name)},
+      ],
+    };
+  }
+
+  Future<String> _createHandoff() async {
+    await initialize();
+    if (_closed || _secret == null || !networkEnabled) {
+      throw StateError('Profile links need an internet connection.');
+    }
+    final response = await http
+        .post(
+          _http('$id/handoff'),
+          headers: {
+            'Authorization': 'Bearer $_secret',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({'profile': _profileJson()}),
+        )
+        .timeout(const Duration(seconds: 8));
+    final token = response.statusCode == 200
+        ? jsonDecode(response.body)['token']
+        : null;
+    if (!validProfileToken(token as String?)) {
+      throw StateError('Could not make a profile link. Try again.');
+    }
+    return token!;
+  }
+
+  /// A single-use link that moves this profile (identity, name, friends) to
+  /// another browser or device. It expires after 30 minutes.
+  Future<String> createProfileLink() async =>
+      profileLink(await _createHandoff());
+
+  static String profileLink(String token) {
+    final site = kIsWeb && Uri.base.scheme.startsWith('http')
+        ? '${Uri.base.origin}${Uri.base.path}'
+        : 'https://sb.dickhq.nz/';
+    return '$site?profile=$token';
+  }
+
+  /// Whose profile [token] carries, or null if it expired or was used.
+  Future<ProfilePreview?> peekProfile(String token) async {
+    if (!validProfileToken(token)) return null;
+    final response = await http
+        .get(_http('handoff/$token'))
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw StateError('Profile service unavailable.');
+    }
+    final data = jsonDecode(response.body);
+    if (!validFriendId(data['id'])) return null;
+    return ProfilePreview(
+      data['id'] as String,
+      data['name'] is String ? data['name'] as String : null,
+      data['friends'] is int ? data['friends'] as int : 0,
+    );
+  }
+
+  /// Become the player [token] belongs to. Friends already added here are
+  /// kept, so nobody is lost when two browsers had separate profiles.
+  Future<void> adoptProfile(String token) async {
+    await initialize();
+    if (!validProfileToken(token)) throw StateError('Invalid profile link.');
+    final response = await http
+        .post(_http('handoff/$token'))
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode == 404) {
+      throw StateError('That link expired or was already used.');
+    }
+    if (response.statusCode != 200) {
+      throw StateError('Profile service unavailable.');
+    }
+    final data = jsonDecode(response.body);
+    final secret = data['secret'];
+    if (!validFriendId(secret) ||
+        sha256.convert(utf8.encode(secret as String)).toString() !=
+            data['id']) {
+      throw StateError('That profile link is damaged.');
+    }
+    if (_closed) return;
+    final newId = data['id'] as String;
+    final profile = data['profile'] is Map ? data['profile'] as Map : const {};
+    List<FriendContact> people(Object? raw) => [
+      if (raw is List)
+        for (final item in raw)
+          if (item is Map &&
+              validFriendId(item['id']) &&
+              item['id'] != newId &&
+              item['name'] is String)
+            FriendContact(item['id'] as String, item['name'] as String),
+    ];
+    final oldId = id;
+    _secret = secret;
+    id = newId;
+    for (final contact in people(profile['contacts'])) {
+      _contacts[contact.id] = contact;
+    }
+    _contacts.remove(newId);
+    final incoming = people(profile['recent']);
+    _recent
+      ..removeWhere((p) => p.id == newId || incoming.any((i) => i.id == p.id))
+      ..insertAll(0, incoming);
+    if (_recent.length > _recentLimit) {
+      _recent.removeRange(_recentLimit, _recent.length);
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_identityKey, secret);
+    final name = profile['name'];
+    if (name is String &&
+        name.trim().isNotEmpty &&
+        name.trim().length <= playerNameMaxLength) {
+      _displayName = name.trim();
+      await prefs.setString(playerNameKey, _displayName!);
+    }
+    await prefs.setStringList(_recentKey, [
+      for (final player in _recent)
+        jsonEncode({'id': player.id, 'name': player.name}),
+    ]);
+    await _save();
+    _inbox.clear();
+    _outbox.clear();
+    await _saveOutbox();
+    if (oldId != newId) {
+      // Reconnect as the adopted identity; push subscriptions follow it.
+      _disconnect();
+      if (networkEnabled && _foreground) unawaited(_connect());
+      if (kIsWeb && networkEnabled) unawaited(_syncPushSubscription());
+    }
+    _profileChanged();
+    if (!_closed) notifyListeners();
   }
 
   Future<void> _saveOutbox() async {
@@ -449,6 +659,46 @@ class FriendsController extends ChangeNotifier {
     if (_inbox.length != before && !_closed) notifyListeners();
   }
 
+  /// Show an invitation from the friends socket, unless it is invalid,
+  /// expired, already answered or already waiting.
+  @visibleForTesting
+  void receiveInvite(Object? message) {
+    if (message is! Map ||
+        !validFriendId(message['from']) ||
+        message['name'] is! String ||
+        message['roomKey'] is! String ||
+        !RegExp(r'^[a-f0-9]{32}$').hasMatch(message['roomKey'] as String) ||
+        message['expires'] is! int) {
+      return;
+    }
+    final invite = FriendInvite(
+      message['from'] as String,
+      _contacts[message['from']]?.name ?? message['name'] as String,
+      message['roomKey'] as String,
+      DateTime.fromMillisecondsSinceEpoch(message['expires'] as int),
+    );
+    if (invite.expired ||
+        _answered.contains('${invite.from}:${invite.roomKey}') ||
+        _answeredRooms.contains(invite.roomKey) ||
+        _inbox.any(
+          (i) => i.from == invite.from && i.roomKey == invite.roomKey,
+        )) {
+      return;
+    }
+    _inbox.removeWhere((i) => i.expired);
+    if (_inbox.length >= 10) _inbox.removeAt(0);
+    _inbox.add(invite);
+    notifyListeners();
+    onInvite?.call(invite);
+  }
+
+  /// The player left this lobby: a new invitation back into it should show,
+  /// not be dropped as one already answered.
+  void forgetRoom(String roomKey) {
+    _answeredRooms.remove(roomKey);
+    _answered.removeWhere((key) => key.endsWith(':$roomKey'));
+  }
+
   /// Open the lobby from a tapped invitation notification.
   void openNotificationInvite(String roomKey) {
     if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(roomKey)) return;
@@ -494,6 +744,7 @@ class FriendsController extends ChangeNotifier {
       for (final player in _recent)
         jsonEncode({'id': player.id, 'name': player.name}),
     ]);
+    _profileChanged();
     if (!_closed) notifyListeners();
   }
 
@@ -505,6 +756,7 @@ class FriendsController extends ChangeNotifier {
       (name) => name.toLowerCase() == contact.name.toLowerCase(),
     );
     await _save();
+    _profileChanged();
     if (kIsWeb) unawaited(WebApp.persistStorage());
     if (!_closed) {
       notifyListeners();
@@ -517,6 +769,7 @@ class FriendsController extends ChangeNotifier {
     _presence.remove(id);
     _presenceGeneration++;
     await _save();
+    _profileChanged();
     if (!_closed) {
       notifyListeners();
       unawaited(_refreshPresence());
@@ -609,32 +862,8 @@ class FriendsController extends ChangeNotifier {
               unawaited(_refreshPresence());
             } else if (message['op'] == 'pong') {
               _lastReply = DateTime.now();
-            } else if (message['op'] == 'invite' &&
-                validFriendId(message['from']) &&
-                message['name'] is String &&
-                message['roomKey'] is String &&
-                RegExp(r'^[a-f0-9]{32}$')
-                    .hasMatch(message['roomKey'] as String) &&
-                message['expires'] is int) {
-              final invite = FriendInvite(
-                message['from'] as String,
-                _contacts[message['from']]?.name ?? message['name'] as String,
-                message['roomKey'] as String,
-                DateTime.fromMillisecondsSinceEpoch(message['expires'] as int),
-              );
-              if (invite.expired ||
-                  _answered.contains('${invite.from}:${invite.roomKey}') ||
-                  _answeredRooms.contains(invite.roomKey) ||
-                  _inbox.any(
-                    (i) => i.from == invite.from && i.roomKey == invite.roomKey,
-                  )) {
-                return;
-              }
-              _inbox.removeWhere((i) => i.expired);
-              if (_inbox.length >= 10) _inbox.removeAt(0);
-              _inbox.add(invite);
-              notifyListeners();
-              onInvite?.call(invite);
+            } else if (message['op'] == 'invite') {
+              receiveInvite(message);
             }
           } on Object {
             /* Invalid message. */
@@ -738,6 +967,8 @@ class FriendsController extends ChangeNotifier {
   @override
   void dispose() {
     _closed = true;
+    _carryTimer?.cancel();
+    _carryDebounce?.cancel();
     _presenceTimer?.cancel();
     _flushRetry?.cancel();
     _disconnect();

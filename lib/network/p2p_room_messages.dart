@@ -182,6 +182,10 @@ extension _P2pRoomMessages on P2pRoom {
     final seat = _peerSeats[peer];
     if (seat == null) return;
     switch (msg['op']) {
+      case 'leave':
+        // The guest left on purpose: free the seat now rather than waiting
+        // for the transport to notice the closed channel.
+        _onEvent(peer, 'close', '');
       case 'friend_identity':
         _recordFriend(seat, msg['id']);
         _broadcast();
@@ -280,6 +284,16 @@ extension _P2pRoomMessages on P2pRoom {
 
   void _guestMessage(Map<String, dynamic> msg) {
     switch (msg['op']) {
+      case 'closed':
+        hostClosed = true;
+        _guestLeaving = true;
+        _guestRetry?.cancel();
+        _guestSyncTimeout?.cancel();
+        P2pTransport.clearGuestSession(_guestRoomKey);
+        message = 'The host closed this lobby.';
+        final signalling = _signalling;
+        _signalling = null;
+        unawaited(signalling?.dispose());
       case 'replaced':
         _guestLeaving = true;
         _guestRetry?.cancel();

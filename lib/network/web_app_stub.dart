@@ -8,4 +8,9 @@ abstract final class WebApp {
   static Future<String?> currentSubscription() async => null;
   static Future<String?> unsubscribe() async => null;
   static void onNotificationInvite(void Function(String roomKey)? callback) {}
+  static bool get inAppBrowser => false;
+  static String? get profileParam => null;
+  static void setProfileParam(String? token) {}
+  static void setFriendsEndpoint(String value) {}
+  static void profileChanged() {}
 }

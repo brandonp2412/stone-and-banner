@@ -12,7 +12,7 @@ import 'ui/app_update_settings.dart';
 import 'ui/compact_layout.dart';
 import 'ui/rules_page.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'ui/game_colors.dart';
 
@@ -129,6 +129,11 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         if (links == null || links.isEmpty) break;
         for (final link in links) {
           if (!mounted) return;
+          final profile = Uri.tryParse(link)?.queryParameters['profile'];
+          if (validProfileToken(profile)) {
+            unawaited(_offerProfile(profile!));
+            continue;
+          }
           final Map<String, dynamic> invite;
           try {
             invite = P2pLinks.parse(link);
@@ -453,15 +458,20 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   void _joinFriend(FriendInvite invite) {
     if (!mounted || _friends.roomActive || invite.expired) return;
     _pauseAi();
-    _navigatorKey.currentState?.push(
-      MaterialPageRoute<void>(
-        builder: (_) => P2pRoomPage(
-          enableSignalling: true,
-          friends: _friends,
-          initialRoomKey: invite.roomKey,
-        ),
-      ),
-    );
+    _navigatorKey.currentState
+        ?.push(
+          MaterialPageRoute<void>(
+            builder: (_) => P2pRoomPage(
+              enableSignalling: true,
+              friends: _friends,
+              initialRoomKey: invite.roomKey,
+            ),
+          ),
+        )
+        .then((_) {
+          // Leaving may have cleared the recoverable seat shown on the home page.
+          if (mounted) setState(() {});
+        });
   }
 
   /// Invite from the Friends page: host a lobby; the invite is sent as soon
@@ -532,6 +542,86 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     }
   }
 
+  /// Opened with a profile link from another browser or device (often a
+  /// Facebook or Messenger in-app browser): offer to continue as that player.
+  Future<void> _offerProfile(String token) async {
+    if (!validProfileToken(token)) return;
+    final carried = kIsWeb && WebApp.inAppBrowser;
+    // An in-app browser keeps its own link in the address; others drop it.
+    if (!carried) WebApp.setProfileParam(null);
+    await _friends.initialize();
+    ProfilePreview? preview;
+    try {
+      preview = await _friends.peekProfile(token);
+    } on Object {
+      if (!carried) {
+        fail('Could not open that profile link. Check your connection.');
+      }
+      return;
+    }
+    if (!mounted || preview?.id == _friends.id) return;
+    if (preview == null) {
+      if (!carried) {
+        fail(
+          'That profile link expired or was already used. Make a new one from Friends on your other device.',
+        );
+      }
+      return;
+    }
+    if (_navigatorKey.currentContext == null) {
+      await WidgetsBinding.instance.endOfFrame;
+    }
+    final context = _navigatorKey.currentContext;
+    if (context == null || !context.mounted) return;
+    final name = preview.name;
+    final friendCount = switch (preview.friends) {
+      0 => 'your profile',
+      1 => 'your profile and 1 friend',
+      final n => 'your profile and $n friends',
+    };
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => CompactAlertDialog(
+        title: Text(
+          name == null ? 'Continue your profile?' : 'Continue as $name?',
+        ),
+        content: Text(
+          'This brings $friendCount from your other browser or device, so friends can keep inviting you.'
+          '${_friends.contacts.isEmpty ? '' : ' Friends you added here are kept.'}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Not me'),
+          ),
+          Semantics(
+            identifier: 'profile-continue',
+            child: FilledButton(
+              key: const ValueKey('profile-continue'),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Continue'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (accepted != true || !mounted) return;
+    try {
+      await _friends.adoptProfile(token);
+      if (!mounted) return;
+      messengerKey.currentState?.showSnackBar(
+        GameNotice.snackBar(
+          this.context,
+          name == null ? 'Profile moved here' : 'Welcome back, $name',
+        ),
+      );
+    } on StateError catch (error) {
+      fail(error.message);
+    } on Object {
+      fail('Could not move the profile. Check your connection.');
+    }
+  }
+
   String? savedReplay;
   DateTime? _matchStartedAt;
   DateTime? _matchFinishedAt;
@@ -563,6 +653,8 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     if (friendsAvailable) {
       unawaited(_friends.initialize());
       if (kIsWeb) WebApp.onNotificationInvite(_friends.openNotificationInvite);
+      final profileToken = kIsWeb ? WebApp.profileParam : null;
+      if (profileToken != null) unawaited(_offerProfile(profileToken));
     }
     ai = AiTurnCoordinator(
       read: () => match,
@@ -589,7 +681,9 @@ class _StoneBannerAppState extends State<StoneBannerApp>
       _androidInvitations.setMethodCallHandler((call) async {
         if (call.method == 'available') await _drainAndroidInvites();
       });
-      _receivedAndroidInvite = widget.initialAndroidInvites.isNotEmpty;
+      _receivedAndroidInvite = widget.initialAndroidInvites.any(
+        (link) => link.contains('#p2p='),
+      );
       unawaited(
         _drainAndroidInvites(
           initial: widget.initialAndroidInvites.isEmpty

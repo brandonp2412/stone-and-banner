@@ -107,5 +107,40 @@ try {
   hidden.socket.send(JSON.stringify({op:'visibility',visible:true}));
   assert.equal((await hidden.receive()).roomKey,hiddenKey);
   hidden.socket.close();
-  console.log('PASS authenticated friend delivery, spoof rejection, CORS, offline, rate limit, online and disconnect presence, push registration, hidden-app queueing');
+  // Profile handoff: only the owner can make a link; it can be seen, then
+  // taken once.
+  const traveller = identity();
+  const handoff = (secret, profile, id=traveller.id) => fetch(http + id + '/handoff', {
+    method:'POST', headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+    body:JSON.stringify({profile})});
+  const profile = {name:'Traveller', contacts:[{id:sender.id, name:'Host'}], recent:[]};
+  assert.equal((await handoff(sender.secret, profile)).status,403);
+  assert.equal((await handoff(traveller.secret, {contacts:[{id:'bad',name:'x'}]})).status,400);
+  const made = await handoff(traveller.secret, profile);
+  assert.equal(made.status,200);
+  const {token} = await made.json();
+  assert.match(token,/^[a-f0-9]{32}$/);
+  const peek = await fetch(http + 'handoff/' + token, {headers:{Origin:'https://sb.dickhq.nz'}});
+  assert.equal(peek.status,200);
+  assert.deepEqual(await peek.json().then(p => [p.id,p.name,p.friends]), [traveller.id,'Traveller',1]);
+  const claim = await fetch(http + 'handoff/' + token, {method:'POST'});
+  assert.equal(claim.status,200);
+  const claimed = await claim.json();
+  assert.equal(claimed.secret,traveller.secret); assert.deepEqual(claimed.profile,profile);
+  assert.equal((await fetch(http + 'handoff/' + token, {method:'POST'})).status,404);
+  assert.equal((await fetch(http + 'handoff/' + token)).status,404);
+  assert.equal((await fetch(http + 'handoff/' + randomBytes(16).toString('hex'))).status,404);
+  // Encrypted backups: owner only, opaque to the Worker.
+  const backup = (secret, body, id=traveller.id, path='/backup') => fetch(http + id + path, {
+    method:'POST', headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},
+    body:JSON.stringify(body)});
+  assert.equal((await backup(traveller.secret, {}, traveller.id, '/restore')).status,404);
+  const data = randomBytes(80).toString('base64url');
+  assert.equal((await backup(sender.secret, {data})).status,403);
+  assert.equal((await backup(traveller.secret, {data:'not base64!'})).status,400);
+  assert.equal((await backup(traveller.secret, {data})).status,200);
+  assert.equal((await backup(sender.secret, {}, traveller.id, '/restore')).status,403);
+  const restored = await backup(traveller.secret, {}, traveller.id, '/restore');
+  assert.equal(restored.status,200); assert.equal((await restored.json()).data,data);
+  console.log('PASS authenticated friend delivery, spoof rejection, CORS, offline, rate limit, online and disconnect presence, push registration, hidden-app queueing, single-use profile handoff, encrypted backup');
 } finally { for (const ws of sockets) ws.close(); }

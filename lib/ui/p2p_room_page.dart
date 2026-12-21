@@ -8,7 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'compact_layout.dart';
 import 'bot_difficulty_picker.dart';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'game_colors.dart';
 import 'game_notice.dart';
@@ -504,7 +504,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   Future<void> _requestLeave() async {
     if (_leavePromptOpen || _leaveApproved) return;
-    if (room.roomId == null) {
+    if (room.roomId == null || room.hostClosed) {
       _exitRoom();
       return;
     }
@@ -546,6 +546,10 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   void _confirmLeave() {
     _leaveApproved = true;
     _syncBrowserBack();
+    // Forget this lobby's answered invitation before the host hears the
+    // goodbye, so an immediate invitation back in is not dropped.
+    if (room.lobbyKey case final key?) widget.friends?.forgetRoom(key);
+    room.sayGoodbye();
     if (!room.isHost) room.leaveGuestSession();
     if (widget.onExitToHome != null) {
       _exitRoom();
@@ -587,6 +591,8 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     }
     room.dispose();
     widget.friends?.roomActive = false;
+    // A friend may invite this player back into the lobby they just left.
+    if (room.lobbyKey case final key?) widget.friends?.forgetRoom(key);
     name.dispose();
     answerField.dispose();
     inviteField.dispose();

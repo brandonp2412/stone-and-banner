@@ -16,8 +16,8 @@
 
   function message(platform) {
     return platform === 'ios'
-      ? 'Back may close the game here. Tap ⋯, then “Open in Safari”.'
-      : 'Back may close the game here. Tap ⋮, then “Open in browser”.';
+      ? 'Back may close the game here. Tap ⋯, then “Open in Safari”. Your name and friends come with you.'
+      : 'Back may close the game here. Tap ⋮, then “Open in browser”. Your name and friends come with you.';
   }
 
   async function copy(text, doc, nav) {
@@ -87,5 +87,8 @@
 
   const api = {detect, message, show, copy, init};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  else init(root);
+  else {
+    root.stoneIab = api;
+    init(root);
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

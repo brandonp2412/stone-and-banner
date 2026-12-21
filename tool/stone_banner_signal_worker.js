@@ -1,6 +1,9 @@
 // Ephemeral WebRTC negotiation and live friend invitations. Game messages
-// always use DataChannels. No accounts, persistent contact lists, game state
-// or SDP logs are kept here. Uses the existing Free Durable Object binding.
+// always use DataChannels. No accounts, readable contact lists, game state
+// or SDP logs are kept here: a profile backup is encrypted in the browser
+// with a key derived from the player's secret, and a profile handoff link is
+// single-use and expires in minutes. Uses the existing Free Durable Object
+// binding.
 // The website moved to sb.dickhq.nz; the old GitHub Pages origin stays allowed
 // while pages opened there before the move are still running.
 const ALLOWED_ORIGINS = new Set(['https://sb.dickhq.nz', 'https://brandonp2412.github.io']);
@@ -20,6 +23,11 @@ const PUSH_HOSTS = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/,
   /(^|\.)push\.services\.mozilla\.com$/, /(^|\.)notify\.windows\.com$/,
   /^android\.googleapis\.com$/, /^jmt\d+\.google\.com$/];
 const PUSH_LIMIT = 12, PUSH_WINDOW = 10 * 60000;
+// Moving a profile to another browser or device (an in-app browser to the
+// real browser, a phone to a computer): one use, then gone.
+const HANDOFF_TTL = 30 * 60000;
+const HANDOFF_KEY = /^[a-f0-9]{32}$/;
+const MAX_PROFILE = 16000, MAX_BACKUP = 32000;
 
 const enc = s => new TextEncoder().encode(s);
 const b64u = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -89,16 +97,35 @@ async function friendId(secret) {
   return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2, '0')).join('');
 }
 
+async function readJson(request, limit) {
+  const raw = await request.text();
+  if (raw.length > limit) throw new RangeError('Payload too large');
+  return JSON.parse(raw);
+}
+
+function validProfile(profile) {
+  if (!profile || typeof profile !== 'object' || Array.isArray(profile)) return false;
+  if (profile.name != null && (typeof profile.name !== 'string' || profile.name.length > 32)) return false;
+  for (const list of [profile.contacts, profile.recent]) {
+    if (list == null) continue;
+    if (!Array.isArray(list) || list.length > 200 ||
+        list.some(c => !c || !FRIEND_KEY.test(c.id) || typeof c.name !== 'string' || c.name.length > 32))
+      return false;
+  }
+  return true;
+}
+
 async function friends(request, env, url) {
-  const match = /^\/friends\/([a-f0-9]{64})(\/invite|\/presence|\/push)?$/.exec(url.pathname);
+  const match = /^\/friends\/([a-f0-9]{64})(\/invite|\/presence|\/push|\/handoff|\/backup|\/restore)?$/.exec(url.pathname);
+  const handoff = /^\/friends\/handoff\/([a-f0-9]{32})$/.exec(url.pathname);
   const vapid = url.pathname === '/friends/vapid';
-  if (!match && !vapid) return fail('Not found', 404);
+  if (!match && !vapid && !handoff) return fail('Not found', 404);
   const origin = request.headers.get('Origin');
   if (origin && !ALLOWED_ORIGINS.has(origin) &&
       !/^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(origin)) return fail('Origin not allowed', 403);
   const headers = {
     'Access-Control-Allow-Origin': origin || '*',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Authorization, Content-Type',
     'Cache-Control': 'no-store',
     'Content-Type': 'application/json',
@@ -108,6 +135,15 @@ async function friends(request, env, url) {
   if (vapid) {
     if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return reply({error:'Notifications unavailable'}, 503);
     return reply({key: env.VAPID_PUBLIC_KEY});
+  }
+  if (handoff) {
+    // GET shows whose profile this is, so the player can confirm it is
+    // theirs; POST takes it, once.
+    if (request.method !== 'GET' && request.method !== 'POST') return reply({error:'Method not allowed'}, 405);
+    const box = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('handoff:' + handoff[1]));
+    const response = await box.fetch(new Request(
+      'https://internal/handoff/' + (request.method === 'GET' ? 'peek' : 'claim'), {method:'POST'}));
+    return new Response(response.body, {status:response.status, headers});
   }
   const target = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('friend:' + match[1]));
   if (!match[2]) {
@@ -135,6 +171,36 @@ async function friends(request, env, url) {
     const response = await target.fetch(new Request('https://internal/friends/push', {
       method:'POST', body:JSON.stringify({add:{endpoint, keys:{p256dh:keys.p256dh, auth:keys.auth}}})}));
     return new Response(response.body, {status:response.status, headers});
+  }
+  if (match[2] === '/handoff' || match[2] === '/backup' || match[2] === '/restore') {
+    if (from !== match[1]) return reply({error:'Invalid identity'}, 403);
+    let payload;
+    try {
+      payload = await readJson(request, match[2] === '/backup' ? MAX_BACKUP : MAX_PROFILE);
+    } catch (error) {
+      return reply({error: error instanceof RangeError ? 'Payload too large' : 'Invalid request'},
+        error instanceof RangeError ? 413 : 400);
+    }
+    if (match[2] === '/restore') {
+      const response = await target.fetch(new Request('https://internal/friends/restore', {method:'POST'}));
+      return new Response(response.body, {status:response.status, headers});
+    }
+    if (match[2] === '/backup') {
+      // Ciphertext only: the key never leaves the player's browser.
+      if (typeof payload?.data !== 'string' || !/^[A-Za-z0-9_-]{24,}$/.test(payload.data))
+        return reply({error:'Invalid backup'}, 400);
+      const response = await target.fetch(new Request('https://internal/friends/backup', {
+        method:'POST', body:JSON.stringify({data:payload.data})}));
+      return new Response(response.body, {status:response.status, headers});
+    }
+    if (!validProfile(payload?.profile)) return reply({error:'Invalid profile'}, 400);
+    const token = [...crypto.getRandomValues(new Uint8Array(16))]
+      .map(x => x.toString(16).padStart(2, '0')).join('');
+    const box = env.SIGNAL_ROOMS.get(env.SIGNAL_ROOMS.idFromName('handoff:' + token));
+    const response = await box.fetch(new Request('https://internal/handoff/put', {
+      method:'POST', body:JSON.stringify({id:from, secret, profile:payload.profile})}));
+    if (!response.ok) return reply({error:'Could not create link'}, 503);
+    return reply({token, expires:Date.now() + HANDOFF_TTL});
   }
   if (match[2] === '/presence') {
     if (from !== match[1]) return reply({error:'Invalid identity'}, 403);
@@ -259,8 +325,44 @@ export class SignalRoom {
     return sent;
   }
 
+  async alarm() {
+    // Only handoff boxes set alarms: an unclaimed profile link expires.
+    await this.state.storage.delete('handoff');
+  }
+
   async fetch(request) {
     const path = new URL(request.url).pathname;
+    if (path === '/handoff/put') {
+      const {id, secret, profile} = await request.json();
+      const expires = Date.now() + HANDOFF_TTL;
+      await this.state.storage.put('handoff', {id, secret, profile, expires});
+      await this.state.storage.setAlarm(expires);
+      return Response.json({ok:true});
+    }
+    if (path === '/handoff/peek' || path === '/handoff/claim') {
+      const box = await this.state.storage.get('handoff');
+      if (!box || box.expires <= Date.now()) {
+        if (box) await this.state.storage.delete('handoff');
+        return Response.json({error:'This link has expired or was already used.'}, {status:404});
+      }
+      if (path === '/handoff/peek') {
+        return Response.json({id:box.id, name:box.profile?.name ?? null,
+          friends:box.profile?.contacts?.length ?? 0, expires:box.expires});
+      }
+      await this.state.storage.delete('handoff');
+      await this.state.storage.deleteAlarm();
+      return Response.json({id:box.id, secret:box.secret, profile:box.profile});
+    }
+    if (path === '/friends/backup') {
+      const {data} = await request.json();
+      await this.state.storage.put('backup', {data, saved:Date.now()});
+      return Response.json({ok:true});
+    }
+    if (path === '/friends/restore') {
+      const backup = await this.state.storage.get('backup');
+      return backup ? Response.json({data:backup.data, saved:backup.saved})
+        : Response.json({error:'No backup'}, {status:404});
+    }
     if (path === '/friends/presence') {
       const online = this.state.getWebSockets('friend').some(ws => {
         const info = ws.deserializeAttachment();
