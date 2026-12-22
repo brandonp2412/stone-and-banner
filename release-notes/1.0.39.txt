@@ -1,0 +1,4 @@
+- Five new Strategy Cards: Loaded Dice, Clerical Error, Turncoat, Everybody Up and Cornered Market
+- Loaded Dice is played before you roll to pick the total
+- Guards have a cleaner look with thinner lines, and rested ones keep their colour
+- The resource tray no longer slips under the bottom of the screen in the iPhone home-screen app
