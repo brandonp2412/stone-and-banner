@@ -158,20 +158,36 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       _mapCard != null && _mapCardOptions.isNotEmpty;
   bool get _mapCardUsesRoads =>
       {CardPower.freeRoad, CardPower.sabotageRoad}.contains(_mapCard?.power);
-  bool get _mapCardUsesTiles =>
-      {CardPower.moveBandit, CardPower.massExhaust}.contains(_mapCard?.power);
+  bool get _mapCardUsesTiles => {
+    CardPower.moveBandit,
+    CardPower.massExhaust,
+    CardPower.swapNumbers,
+  }.contains(_mapCard?.power);
+
+  /// The first hex picked for a number swap; the second tap completes it.
+  int? _swapFirstTile;
   Set<int> get _mapCardEdges => _mapCardUsesRoads
       ? {
           for (final option in _mapCardOptions)
             if (option.vertex != null) option.vertex!,
         }
       : {};
-  Set<int> get _mapCardTiles => _mapCardUsesTiles
-      ? {
-          for (final option in _mapCardOptions)
-            if (option.tile != null) option.tile!,
-        }
-      : {};
+  Set<int> get _mapCardTiles {
+    if (!_mapCardUsesTiles) return {};
+    final first = _swapFirstTile;
+    if (_mapCard?.power == CardPower.swapNumbers && first != null) {
+      return {
+        first,
+        for (final option in _mapCardOptions)
+          if (option.tile == first) option.otherTile!,
+      };
+    }
+    return {
+      for (final option in _mapCardOptions)
+        if (option.tile != null) option.tile!,
+    };
+  }
+
   Set<int> get _mapCardVertices {
     if (!_choosingCardTarget || _mapCardUsesRoads || _mapCardUsesTiles) {
       return {};
@@ -202,6 +218,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     selectedGuard = null;
     _mapCard = null;
     _mapCardOptions = const [];
+    _swapFirstTile = null;
   }
 
   void _cancelActionSelection() => setState(_clearActionSelection);

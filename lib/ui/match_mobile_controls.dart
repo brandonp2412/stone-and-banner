@@ -237,6 +237,11 @@ extension _MatchMobileControls on _MatchViewState {
     CardPower.activate ||
     CardPower.promote ||
     CardPower.exhaust => 'Tap a glowing guard',
+    CardPower.turncoat => 'Tap a rival guard',
+    CardPower.swapNumbers =>
+      _swapFirstTile == null
+          ? 'Tap a number to move'
+          : 'Tap the hex to swap with',
     CardPower.sabotageRoad => 'Tap a rival road',
     CardPower.razeVillage || CardPower.annex => 'Tap a rival village',
     CardPower.siege => 'Tap a rival town',

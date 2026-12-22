@@ -21,6 +21,11 @@ enum CardPower {
   razeVillage,
   siege,
   annex,
+  setRoll,
+  swapNumbers,
+  turncoat,
+  rallyAll,
+  monopoly,
 }
 
 class StrategyCard {
@@ -54,7 +59,7 @@ class HeldCard {
 
 abstract final class StrategyCards {
   static const handLimit = 4;
-  static const currentVersion = 4;
+  static const currentVersion = 5;
   static const definitions = <StrategyCard>[
     StrategyCard(
       'forecast',
@@ -485,6 +490,61 @@ abstract final class StrategyCards {
     ),
   ];
 
+  /// Version 5 adds cards inspired by classic tabletop favourites. They are
+  /// appended after every older card of their track, so earlier hands and
+  /// replays keep their indexes.
+  static const funDefinitions = <StrategyCard>[
+    StrategyCard(
+      'loaded-dice',
+      'Loaded Dice',
+      StrategyDeck.innovation,
+      CardPower.setRoll,
+      'Play before you roll and pick the total the dice will show. Nobody in this kingdom checks the dice.',
+      copies: 2,
+    ),
+    StrategyCard(
+      'clerical-error',
+      'Clerical Error',
+      StrategyDeck.innovation,
+      CardPower.swapNumbers,
+      'Swap the numbers on two hexes. The 2, 6, 8 and 12 are nailed down. The map office regrets nothing.',
+      copies: 1,
+    ),
+    StrategyCard(
+      'cornered-market',
+      'Cornered Market',
+      StrategyDeck.commerce,
+      CardPower.monopoly,
+      'Name a basic good. Every rival hands you up to two of it. You call it a fair price.',
+      copies: 1,
+    ),
+    StrategyCard(
+      'turncoat',
+      'Turncoat',
+      StrategyDeck.governance,
+      CardPower.turncoat,
+      'A rival Guard beside your roads joins you with its rank and starts rested. The pay is better, apparently.',
+      copies: 1,
+    ),
+    StrategyCard(
+      'everybody-up',
+      'Everybody Up',
+      StrategyDeck.governance,
+      CardPower.rallyAll,
+      'Activate all of your rested Guards for free. The bugle is very loud.',
+      copies: 1,
+    ),
+  ];
+
+  /// Numbers a Clerical Error may not move.
+  static const fixedNumbers = {2, 6, 8, 12};
+
+  /// The dice that show [total] when Loaded Dice sets it.
+  static (int, int) diceFor(int total) {
+    final first = total > 7 ? total - 6 : 1;
+    return (first, total - first);
+  }
+
   static bool isOffensive(CardPower power) => const {
     CardPower.sabotageRoad,
     CardPower.razeVillage,
@@ -510,12 +570,23 @@ abstract final class StrategyCards {
       ]),
   };
 
+  static final _funDecks = {
+    for (final track in StrategyDeck.values)
+      track: List<StrategyCard>.unmodifiable([
+        ..._offensiveDecks[track]!,
+        for (final card in funDefinitions)
+          if (card.track == track)
+            for (var i = 0; i < card.copies; i++) card,
+      ]),
+  };
+
   static List<StrategyCard> deck(StrategyDeck track) => _decks[track]!;
   static List<StrategyCard> expandedDeck(StrategyDeck track) =>
       _expandedDecks[track]!;
   static List<StrategyCard> deckForVersion(StrategyDeck track, int version) =>
       switch (version) {
-        >= 4 => _offensiveDecks[track]!,
+        >= 5 => _funDecks[track]!,
+        4 => _offensiveDecks[track]!,
         3 => _redesignedDecks[track]!,
         2 => expandedDeck(track),
         _ => deck(track),

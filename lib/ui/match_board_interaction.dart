@@ -28,7 +28,20 @@ extension _MatchBoardInteraction on _MatchViewState {
       for (final tile in _mapCardTiles) {
         if ((tap - geometry.tile(s.board.tiles[tile].position)).distance <=
             geometry.radius * .72) {
-          matches = _mapCardOptions.where((o) => o.tile == tile).toList();
+          if (_mapCard?.power == CardPower.swapNumbers) {
+            // The first tap picks a number and the second the hex it swaps
+            // with. Tapping the first hex again puts it back.
+            final first = _swapFirstTile;
+            if (first == null || first == tile) {
+              _updateView(() => _swapFirstTile = first == null ? tile : null);
+              return;
+            }
+            matches = _mapCardOptions
+                .where((o) => o.tile == first && o.otherTile == tile)
+                .toList();
+          } else {
+            matches = _mapCardOptions.where((o) => o.tile == tile).toList();
+          }
           break;
         }
       }
@@ -333,7 +346,12 @@ extension _MatchBoardInteraction on _MatchViewState {
                 (point - g.tile(s.board.tiles[tile].position)).distance <
                 g.radius * .72,
           )) {
-        return 'Play ${_mapCard!.name} on this hex';
+        return switch (true) {
+          _ when _mapCard!.power != CardPower.swapNumbers =>
+            'Play ${_mapCard!.name} on this hex',
+          _ when _swapFirstTile == null => 'Move this number',
+          _ => 'Swap the numbers on these hexes',
+        };
       }
       if (_mapCardVertices.any(
         (v) =>

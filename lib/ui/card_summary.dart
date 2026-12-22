@@ -48,6 +48,17 @@ String cardSummary(StrategyCard card) {
     CardPower.siege =>
       'From round $round, pay $cost to destroy a rival Town or Capital. '
           'Fortified ones and those next to their active Guards are safe.',
+    CardPower.setRoll =>
+      'Play before you roll. Pick the total the dice will show, from 2 to 12 '
+          'but not 7.',
+    CardPower.swapNumbers =>
+      'Swap the numbers on two hexes. The 2, 6, 8 and 12 cannot move.',
+    CardPower.turncoat =>
+      'Take over a rival Guard next to one of your roads. It keeps its rank '
+          'and starts inactive.',
+    CardPower.rallyAll => 'Activate all of your inactive Guards for free.',
+    CardPower.monopoly =>
+      'Name a basic good. Every rival gives you up to 2 of it.',
     CardPower.annex =>
       'From round $round, pay $cost to take a rival village or Town near '
           'your road. Fortified ones and those next to their active Guards '

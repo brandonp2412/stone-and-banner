@@ -111,6 +111,7 @@ class MatchState {
     this.setupStep = 0,
     this.pendingVillage,
     this.dice,
+    this.riggedRoll,
     this.rollCount = 0,
     this.banditTile = 0,
     this.round = 1,
@@ -206,6 +207,9 @@ class MatchState {
   final MatchPhase phase;
   final int? pendingVillage, dice, crownRoadHolder;
 
+  /// The dice total that a played Loaded Dice fixes for the next roll.
+  final int? riggedRoll;
+
   /// Players who have built something after the free setup placements.
   final Set<int> builders;
   final Set<int> lastSevenDiscarders;
@@ -256,6 +260,9 @@ class MatchState {
     bool clearPendingVillage = false,
     int? dice,
     bool clearDice = false,
+    int? riggedRoll,
+    bool clearRiggedRoll = false,
+    Board? board,
     int? rollCount,
     int? banditTile,
     int? round,
@@ -283,7 +290,7 @@ class MatchState {
     seed: seed,
     cardDeckVersion: cardDeckVersion ?? this.cardDeckVersion,
     balance: balance,
-    board: board,
+    board: board ?? this.board,
     topology: topology,
     players: players ?? this.players,
     turnOrder: turnOrder,
@@ -308,6 +315,7 @@ class MatchState {
         ? null
         : pendingVillage ?? this.pendingVillage,
     dice: clearDice ? null : dice ?? this.dice,
+    riggedRoll: clearRiggedRoll ? null : riggedRoll ?? this.riggedRoll,
     rollCount: rollCount ?? this.rollCount,
     banditTile: banditTile ?? this.banditTile,
     round: round ?? this.round,

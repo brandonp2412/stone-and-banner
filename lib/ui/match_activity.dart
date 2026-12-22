@@ -371,7 +371,8 @@ class _MatchActivityState extends State<MatchActivity> {
         if (state.cardDeckVersion >= 3) {
           final target =
               event.target ??
-              (card?.power == CardPower.exhaust
+              (card?.power == CardPower.exhaust ||
+                      card?.power == CardPower.turncoat
                   ? previous.guards[event.vertex]?.owner
                   : null);
           final rival = target == null ? null : state.players[target].id;
@@ -393,6 +394,21 @@ class _MatchActivityState extends State<MatchActivity> {
             CardPower.massExhaust =>
               'The rival Guards on this hex are off duty.',
             CardPower.moveBandit => 'The Bandit has a new address.',
+            CardPower.turncoat =>
+              pending
+                  ? '$rival gets a chance to keep their Guard.'
+                  : 'One of $rival\'s Guards changes sides.',
+            CardPower.setRoll =>
+              event.roll == null
+                  ? 'The dice have been looked after.'
+                  : 'The next roll will be ${event.roll}.',
+            CardPower.swapNumbers => 'Two hexes swap their numbers.',
+            CardPower.rallyAll => 'Every rested Guard is back on duty.',
+            CardPower.monopoly =>
+              event.receive == null
+                  ? 'Every rival hands over up to two of one good.'
+                  : 'Every rival hands over up to two '
+                        '${event.receive!.displayName}.',
             _ => rival == null ? '' : '$rival is told to see the clerk.',
           };
           return cue(

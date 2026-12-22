@@ -168,6 +168,33 @@ class CardEffect extends StatelessWidget {
             word('on one hex'),
           ]),
         ],
+        CardPower.setRoll => [
+          group([
+            icon(Icons.casino_outlined, gain),
+            word('Pick the roll', gain),
+          ]),
+        ],
+        CardPower.swapNumbers => [
+          group([icon(Icons.swap_horiz_rounded, gain), word('2 numbers')]),
+        ],
+        CardPower.turncoat => [
+          group([icon(guard, warn), arrow(), icon(guard, gain)]),
+        ],
+        CardPower.rallyAll => [
+          group([
+            icon(Icons.bolt, gain),
+            icon(Icons.groups_outlined),
+            word('Free', gain),
+          ]),
+        ],
+        CardPower.monopoly => [
+          group([
+            icon(Icons.back_hand_outlined, warn),
+            amount('+2', gain),
+            anyOf(_basics),
+            word('each rival'),
+          ]),
+        ],
         CardPower.sabotageRoad ||
         CardPower.razeVillage ||
         CardPower.siege ||
@@ -240,8 +267,14 @@ class CardEffect extends StatelessWidget {
     if (state.round < earliest) {
       return (Icons.lock_outline, 'Round $earliest', muted);
     }
+    if (card.power == CardPower.setRoll && state.phase != MatchPhase.roll) {
+      return (Icons.schedule, 'Next turn', muted);
+    }
     final plays = options;
     if (plays == null) return null;
+    if (state.phase == MatchPhase.roll && card.power != CardPower.setRoll) {
+      return (Icons.schedule, 'Roll first', muted);
+    }
     if (plays.isEmpty) return (Icons.block, 'No target', warn);
     final active = state.active;
     switch (card.power) {
@@ -250,6 +283,7 @@ class CardEffect extends StatelessWidget {
       case CardPower.activate:
       case CardPower.promote:
       case CardPower.exhaust:
+      case CardPower.turncoat:
       case CardPower.sabotageRoad:
       case CardPower.razeVillage:
       case CardPower.siege:
@@ -289,7 +323,22 @@ class CardEffect extends StatelessWidget {
       case CardPower.swap:
       case CardPower.portSwap:
       case CardPower.leverageSwap:
+      case CardPower.swapNumbers:
+        final hexes = {for (final play in plays) play.tile}.length;
+        return (Icons.hexagon_outlined, '$hexes', muted);
+      case CardPower.rallyAll:
+        final rested = state.guards.values
+            .where(
+              (guard) =>
+                  guard.owner == active &&
+                  !guard.active &&
+                  guard.actedTurn != state.turnSerial,
+            )
+            .length;
+        return (Icons.groups_outlined, '$rested', muted);
       case CardPower.moveBandit:
+      case CardPower.setRoll:
+      case CardPower.monopoly:
         return null;
     }
   }

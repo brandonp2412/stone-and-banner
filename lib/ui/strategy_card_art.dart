@@ -315,11 +315,72 @@ class _CardIllustration extends CustomPainter {
         for (final y in [-5.0, -1.0, 3.0]) {
           trace([Offset(-4, y), Offset(4, y)]);
         }
+      case CardPower.setRoll:
+        // A die showing five.
+        trace([
+          const Offset(-9, -9),
+          const Offset(9, -9),
+          const Offset(9, 9),
+          const Offset(-9, 9),
+          const Offset(-9, -9),
+        ]);
+        for (final (x, y) in [(-4.5, -4.5), (4.5, -4.5), (0.0, 0.0)]) {
+          circle(x, y, 1.7, solid: true);
+        }
+        circle(-4.5, 4.5, 1.7, solid: true);
+        circle(4.5, 4.5, 1.7, solid: true);
+      case CardPower.swapNumbers:
+        // Two number tokens trading places.
+        circle(-6, -4, 5);
+        circle(6, -4, 5);
+        trace([const Offset(-8, 6), const Offset(8, 6)]);
+        trace([const Offset(5, 3), const Offset(8, 6), const Offset(5, 9)]);
+        trace([const Offset(-5, 3), const Offset(-8, 6), const Offset(-5, 9)]);
+      case CardPower.turncoat:
+        _shield(canvas, line, 0, 0, 1);
+        trace([const Offset(-4, 0), const Offset(4, 0)]);
+        trace([const Offset(1, -3), const Offset(4, 0), const Offset(1, 3)]);
+      case CardPower.rallyAll:
+        _shield(canvas, line, -7, 2, .55);
+        _shield(canvas, line, 7, 2, .55);
+        _shield(canvas, line, 0, -3, .7);
+      case CardPower.monopoly:
+        // A funnel gathering one good from everyone.
+        trace([
+          const Offset(-11, -8),
+          const Offset(11, -8),
+          const Offset(2, 2),
+          const Offset(2, 10),
+          const Offset(-2, 10),
+          const Offset(-2, 2),
+          const Offset(-11, -8),
+        ]);
+        circle(-5, -12, 1.4, solid: true);
+        circle(0, -12, 1.4, solid: true);
+        circle(5, -12, 1.4, solid: true);
     }
     canvas.restore();
     trace([const Offset(16, 57), const Offset(32, 57)]);
     circle(24, 5, 1.2, solid: true);
     canvas.restore();
+  }
+
+  /// A Guard's shield outline centred on ([x], [y]).
+  static void _shield(Canvas canvas, Paint line, double x, double y, double k) {
+    final path = Path()
+      ..addPolygon([
+        for (final (px, py) in const [
+          (-9.0, -8.0),
+          (9.0, -8.0),
+          (8.0, 3.0),
+          (5.0, 7.0),
+          (0.0, 11.0),
+          (-5.0, 7.0),
+          (-8.0, 3.0),
+        ])
+          Offset(x + px * k, y + py * k),
+      ], true);
+    canvas.drawPath(path, line);
   }
 
   @override

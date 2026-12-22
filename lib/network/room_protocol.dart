@@ -47,6 +47,8 @@ abstract final class RoomProtocol {
         'target': event.target,
         'give': null,
         'receive': null,
+        // A loaded roll is announced to the table.
+        if (event.roll != null) 'roll': event.roll,
       },
       DiscardStrategyCard() => {'type': 'cardDiscard', 'hand': -1},
       DiscardResources() when event.player == viewer => event.toJson(),
@@ -93,7 +95,8 @@ abstract final class RoomProtocol {
     };
     data['options'] = <String, Object>{
       if (seat == state.active &&
-          state.phase == MatchPhase.actions &&
+          (state.phase == MatchPhase.actions ||
+              state.phase == MatchPhase.roll) &&
           state.tactical == null)
         for (var i = 0; i < state.current.cards.length; i++)
           '$i': [
@@ -373,6 +376,8 @@ abstract final class RoomProtocol {
         target: e['target'] as int?,
         give: e['give'] == null ? null : good('give'),
         receive: e['receive'] == null ? null : good('receive'),
+        otherTile: e['otherTile'] as int?,
+        roll: e['roll'] as int?,
       ),
       'cardDiscard' => DiscardStrategyCard(intAt('hand')),
       'end' => EndTurn(expiresOffers: e['expiresOffers'] == true),

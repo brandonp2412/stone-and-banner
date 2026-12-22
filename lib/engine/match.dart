@@ -678,12 +678,14 @@ class MatchEngine {
     int handIndex, {
     bool resolving = false,
   }) {
-    if (s.phase != MatchPhase.actions ||
-        handIndex < 0 ||
-        handIndex >= s.current.cards.length) {
+    if (handIndex < 0 || handIndex >= s.current.cards.length) return [];
+    final card = s.current.cards[handIndex].definition;
+    // Loaded Dice is the one card played before the roll, and only then.
+    final beforeRoll = card.power == CardPower.setRoll;
+    if (s.phase != (beforeRoll ? MatchPhase.roll : MatchPhase.actions) ||
+        (beforeRoll && (s.tactical != null || s.riggedRoll != null))) {
       return [];
     }
-    final card = s.current.cards[handIndex].definition;
     final choices = <PlayStrategyCard>[];
     void add({
       int? vertex,
@@ -691,6 +693,8 @@ class MatchEngine {
       int? target,
       Resource? give,
       Resource? receive,
+      int? otherTile,
+      int? roll,
     }) {
       choices.add(
         PlayStrategyCard(
@@ -700,6 +704,8 @@ class MatchEngine {
           target: target,
           give: give,
           receive: receive,
+          otherTile: otherTile,
+          roll: roll,
         ),
       );
     }
@@ -852,6 +858,53 @@ class MatchEngine {
             }
           }
         }
+      case CardPower.setRoll:
+        for (var total = 2; total <= 12; total++) {
+          if (total != 7) add(roll: total);
+        }
+      case CardPower.swapNumbers:
+        bool movable(int tile) {
+          final number = s.board.tiles[tile].productionNumber;
+          return number != null && !StrategyCards.fixedNumbers.contains(number);
+        }
+        for (var a = 0; a < s.board.tiles.length; a++) {
+          if (!movable(a)) continue;
+          for (var b = 0; b < s.board.tiles.length; b++) {
+            if (b == a ||
+                !movable(b) ||
+                s.board.tiles[a].productionNumber ==
+                    s.board.tiles[b].productionNumber) {
+              continue;
+            }
+            add(tile: a, otherTile: b);
+          }
+        }
+      case CardPower.turncoat:
+        if (s.guards.values.where((k) => k.owner == s.active).length >= 3) {
+          break;
+        }
+        for (final vertex in (s.guards.keys.toList()..sort())) {
+          final guard = s.guards[vertex]!;
+          if (guard.owner != s.active &&
+              s.topology.vertices[vertex].edges.any(
+                (e) => s.roads[e] == s.active,
+              )) {
+            add(vertex: vertex, target: guard.owner);
+          }
+        }
+      case CardPower.rallyAll:
+        if (s.guards.values.any(
+          (k) =>
+              k.owner == s.active && !k.active && k.actedTurn != s.turnSerial,
+        )) {
+          add();
+        }
+      case CardPower.monopoly:
+        // Every basic good is offered, so the choice never reveals what
+        // rivals hold.
+        for (final good in Resource.values.take(5)) {
+          add(receive: good);
+        }
     }
     return choices;
   }
@@ -999,6 +1052,57 @@ class MatchEngine {
         lost[event.receive!] = lost[event.receive!]! - 1;
         players[event.target!] = victim.copyWith(stores: lost);
         stores[event.receive!] = (stores[event.receive!] ?? 0) + 1;
+      case CardPower.setRoll:
+        s = s.copyWith(riggedRoll: event.roll!);
+      case CardPower.swapNumbers:
+        final tiles = s.board.tiles.toList();
+        final a = tiles[event.tile!], b = tiles[event.otherTile!];
+        tiles[event.tile!] = HexTile(a.position, a.land, b.productionNumber);
+        tiles[event.otherTile!] = HexTile(
+          b.position,
+          b.land,
+          a.productionNumber,
+        );
+        s = s.copyWith(board: Board(s.board.seed, tiles));
+      case CardPower.turncoat:
+        final guard = s.guards[event.vertex]!;
+        s = _recalculateRoads(
+          s.copyWith(
+            guards: {
+              ...s.guards,
+              event.vertex!: GuardPiece(
+                s.active,
+                guard.rank,
+                false,
+                s.turnSerial,
+              ),
+            },
+          ),
+        );
+      case CardPower.rallyAll:
+        s = s.copyWith(
+          guards: {
+            for (final entry in s.guards.entries)
+              entry.key:
+                  entry.value.owner == s.active &&
+                      !entry.value.active &&
+                      entry.value.actedTurn != s.turnSerial
+                  ? entry.value.copyWith(active: true, actedTurn: s.turnSerial)
+                  : entry.value,
+          },
+        );
+      case CardPower.monopoly:
+        final good = event.receive!;
+        for (var seat = 0; seat < players.length; seat++) {
+          if (seat == s.active) continue;
+          final have = players[seat].stores[good] ?? 0;
+          final taken = have < 2 ? have : 2;
+          if (taken == 0) continue;
+          players[seat] = players[seat].copyWith(
+            stores: {...players[seat].stores, good: have - taken},
+          );
+          stores[good] = (stores[good] ?? 0) + taken;
+        }
     }
     for (final reward in rewards.entries) {
       bank[reward.key] = bank[reward.key]! - reward.value;
@@ -1011,6 +1115,7 @@ class MatchEngine {
   }
 
   static (int, int) expectedDice(MatchState s) {
+    if (s.riggedRoll case final int total) return StrategyCards.diceFor(total);
     final a = _random(s.seed ^ 0x9e3779b9 ^ ((s.rollCount + 1) * 0x85ebca6b));
     final b = _random(a ^ 0xc2b2ae35);
     return (a % 6 + 1, b % 6 + 1);
@@ -1617,6 +1722,7 @@ class MatchEngine {
     return switch (power) {
       CardPower.seizeGood => 'boundary-dispute',
       CardPower.exhaust ||
+      CardPower.turncoat ||
       CardPower.sabotageRoad ||
       CardPower.razeVillage ||
       CardPower.siege ||

@@ -272,6 +272,7 @@ MatchState _apply(
     );
     final value = event.first + event.second;
     s = s.copyWith(
+      clearRiggedRoll: true,
       dice: value,
       rollCount: s.rollCount + 1,
       phase: value == 7 ? MatchPhase.bandit : MatchPhase.actions,
@@ -591,7 +592,9 @@ MatchState _apply(
           when (power == CardPower.seizeGood ||
               StrategyCards.isOffensive(power)) =>
         event.target,
-      _ => power == CardPower.exhaust ? s.guards[event.vertex]?.owner : null,
+      _ when power == CardPower.exhaust || power == CardPower.turncoat =>
+        s.guards[event.vertex]?.owner,
+      _ => null,
     };
     s = target != null && MatchEngine.counterCards(s, target, event).isNotEmpty
         ? s.copyWith(

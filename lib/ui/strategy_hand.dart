@@ -50,6 +50,8 @@ class StrategyHand extends StatelessWidget {
     CardPower.moveBandit,
     CardPower.seizeGood,
     CardPower.massExhaust,
+    CardPower.turncoat,
+    CardPower.swapNumbers,
   }.contains(power);
 
   /// The legal plays of the card at [handIndex], from the reducer offline or

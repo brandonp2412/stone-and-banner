@@ -257,6 +257,33 @@ abstract final class AiCardStrategy {
         return danger ? 14 : 10;
       case CardPower.seizeGood:
         return -100; // Never peek into an opponent's hand to find a target.
+      case CardPower.setRoll:
+      case CardPower.swapNumbers:
+        return -100; // Judged on the public board by the heuristic bot.
+      case CardPower.turncoat:
+        final guard = view.strategy.publicGuards[play.vertex];
+        if (guard == null || guard.owner == view.seat) return -100;
+        return guard.rank.strength * (danger ? 5.0 : 3.0) +
+            view.publicScores[guard.owner] * 0.5;
+      case CardPower.rallyAll:
+        final rested = view.strategy.ownGuards.values
+            .where((guard) => !guard.active)
+            .length;
+        return rested * (danger ? 9.0 : 2.5);
+      case CardPower.monopoly:
+        // Only public production says who is likely to hold the good.
+        final good = play.receive!;
+        var producers = 0;
+        for (var seat = 0; seat < view.publicProduction.length; seat++) {
+          if (seat != view.seat && view.publicProduction[seat][good] == true) {
+            producers++;
+          }
+        }
+        final needed = ((goal[good] ?? 0) - (view.ownGoods[good] ?? 0)).clamp(
+          0,
+          2 * producers,
+        );
+        return producers * 2.0 + needed * 5.0;
     }
   }
 
@@ -282,9 +309,12 @@ abstract final class AiCardStrategy {
             CardPower.exhaust ||
             CardPower.massRaid ||
             CardPower.massExhaust ||
+            CardPower.turncoat ||
+            CardPower.monopoly ||
             CardPower.moveBandit => personality.offensiveCardWeight,
             CardPower.freeFort ||
             CardPower.activate ||
+            CardPower.rallyAll ||
             CardPower.promote => personality.defence,
             CardPower.freeRoad => personality.expansion,
             _ => 1.0,

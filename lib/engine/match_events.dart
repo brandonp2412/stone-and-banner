@@ -235,10 +235,18 @@ class PlayStrategyCard extends MatchEvent {
     this.target,
     this.give,
     this.receive,
+    this.otherTile,
+    this.roll,
   });
   final int handIndex;
   final int? vertex, tile, target;
   final Resource? give, receive;
+
+  /// The second hex of a number swap.
+  final int? otherTile;
+
+  /// The dice total that Loaded Dice sets for the coming roll.
+  final int? roll;
   @override
   Map<String, Object?> toJson() => {
     'type': 'cardPlay',
@@ -248,6 +256,9 @@ class PlayStrategyCard extends MatchEvent {
     'target': target,
     'give': give?.name,
     'receive': receive?.name,
+    // Only written when used, so older card plays keep their exact payload.
+    if (otherTile != null) 'otherTile': otherTile,
+    if (roll != null) 'roll': roll,
   };
 }
 

@@ -4,6 +4,7 @@ import 'ai.dart';
 import 'ai_cards.dart';
 import 'board.dart';
 import 'bot_personality.dart';
+import 'cards.dart';
 import 'game.dart';
 import 'match.dart';
 
@@ -92,6 +93,100 @@ class HeuristicAi {
     11: 2,
     12: 1,
   };
+
+  /// Goods [seat] collects on each tile when its number is rolled: one per
+  /// village and two per town or capital. Sites are public.
+  Map<int, int> _tileShares(MatchState state, int seat) {
+    final shares = <int, int>{};
+    for (final entry in state.sites.entries) {
+      if (entry.value.owner != seat) continue;
+      for (final tile in state.topology.vertices[entry.key].tiles) {
+        shares[tile] =
+            (shares[tile] ?? 0) +
+            (entry.value.structure == Structure.village ? 1 : 2);
+      }
+    }
+    return shares;
+  }
+
+  int _yieldOn(MatchState state, Map<int, int> shares, int total) {
+    var goods = 0;
+    for (final entry in shares.entries) {
+      final hex = state.board.tiles[entry.key];
+      if (entry.key != state.banditTile &&
+          hex.land.produces != null &&
+          hex.productionNumber == total) {
+        goods += entry.value;
+      }
+    }
+    return goods;
+  }
+
+  /// Plays Loaded Dice before the roll when one total pays clearly better
+  /// than an ordinary roll is expected to.
+  PlayStrategyCard? _loadedDice(MatchState state) {
+    if (state.tactical != null || state.riggedRoll != null) return null;
+    final shares = _tileShares(state, state.active);
+    var expected = 0.0;
+    for (var total = 2; total <= 12; total++) {
+      if (total == 7) continue;
+      expected += (_pips[total] ?? 0) / 36 * _yieldOn(state, shares, total);
+    }
+    PlayStrategyCard? best;
+    var bestYield = 0;
+    for (var i = 0; i < state.current.cards.length; i++) {
+      if (state.current.cards[i].definition.power != CardPower.setRoll) {
+        continue;
+      }
+      for (final play in MatchEngine.legalCardPlays(state, i)) {
+        final goods = _yieldOn(state, shares, play.roll!);
+        if (goods > bestYield) {
+          bestYield = goods;
+          best = play;
+        }
+      }
+      break;
+    }
+    return best != null && bestYield - expected >= 1.5 ? best : null;
+  }
+
+  /// Plays Clerical Error when a swap moves at least two pips of production
+  /// towards this seat, net of what the leading rival gains.
+  PlayStrategyCard? _numberSwap(MatchState state) {
+    final index = state.current.cards.indexWhere(
+      (card) => card.definition.power == CardPower.swapNumbers,
+    );
+    if (index < 0) return null;
+    final own = _tileShares(state, state.active);
+    var leader = -1;
+    for (var seat = 0; seat < state.players.length; seat++) {
+      if (seat == state.active) continue;
+      if (leader < 0 ||
+          MatchEngine.score(state, seat) > MatchEngine.score(state, leader)) {
+        leader = seat;
+      }
+    }
+    final rival = leader < 0 ? <int, int>{} : _tileShares(state, leader);
+    double gain(Map<int, int> shares, int a, int b) {
+      final pa = _pips[state.board.tiles[a].productionNumber] ?? 0;
+      final pb = _pips[state.board.tiles[b].productionNumber] ?? 0;
+      return ((shares[a] ?? 0) * (pb - pa) + (shares[b] ?? 0) * (pa - pb))
+          .toDouble();
+    }
+
+    PlayStrategyCard? best;
+    var bestValue = 1.9;
+    for (final play in MatchEngine.legalCardPlays(state, index)) {
+      final value =
+          gain(own, play.tile!, play.otherTile!) -
+          0.5 * gain(rival, play.tile!, play.otherTile!);
+      if (value > bestValue) {
+        bestValue = value;
+        best = play;
+      }
+    }
+    return best;
+  }
 
   int _have(MatchState state, Resource good) => state.current.stores[good] ?? 0;
 
@@ -319,6 +414,8 @@ class HeuristicAi {
           (e) => e.edge,
         );
       case MatchPhase.roll:
+        final loaded = _loadedDice(state);
+        if (loaded != null) return loaded;
         final (a, b) = MatchEngine.expectedDice(state);
         return RollDice(a, b);
       case MatchPhase.bandit:
@@ -534,6 +631,9 @@ class HeuristicAi {
       personality: view.personality,
     );
     if (answer != null) return answer;
+
+    final swap = _numberSwap(state);
+    if (swap != null) return swap;
 
     // Defend before all ore is sunk into points: a Guard needs a recruitment
     // turn and a later activation, so reacting at invasion time is too late.

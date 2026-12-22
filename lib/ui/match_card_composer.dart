@@ -11,7 +11,9 @@ extension _MatchCardComposer on _MatchViewState {
       !widget.archivedReplay &&
       _turnBlockReason == null &&
       s.active == viewerSeat &&
-      s.phase == MatchPhase.actions &&
+      // Loaded Dice is played before the roll; the reducer's options decide
+      // which cards each phase allows.
+      (s.phase == MatchPhase.actions || s.phase == MatchPhase.roll) &&
       s.tactical == null;
 
   List<PlayStrategyCard> _cardOptions(int handIndex) {
@@ -83,6 +85,8 @@ extension _MatchCardComposer on _MatchViewState {
           target: shared((o) => o.target),
           give: shared((o) => o.give),
           receive: shared((o) => o.receive),
+          otherTile: shared((o) => o.otherTile),
+          roll: shared((o) => o.roll),
         ),
       );
     });
@@ -114,7 +118,9 @@ extension _MatchCardComposer on _MatchViewState {
 
   void _discardCard() {
     final draft = _cardDraft;
-    if (draft == null || !draft.canAct) return;
+    if (draft == null || !draft.canAct || s.phase != MatchPhase.actions) {
+      return;
+    }
     _updateView(() => _cardDraft = null);
     send(DiscardStrategyCard(draft.handIndex));
   }
@@ -172,6 +178,8 @@ class _CardDraft {
       target = preset.target;
       give = preset.give;
       receive = preset.receive;
+      otherTile = preset.otherTile;
+      roll = preset.roll;
     }
   }
 
@@ -180,7 +188,7 @@ class _CardDraft {
   final bool fromMap;
   List<PlayStrategyCard> options;
   bool canAct;
-  int? vertex, tile, target;
+  int? vertex, tile, target, otherTile, roll;
   Resource? give, receive;
   bool confirmingDiscard = false;
 
@@ -188,10 +196,17 @@ class _CardDraft {
       StrategyHand.usesMap(card.power) && !fromMap && options.isNotEmpty;
   bool get choosesGive => !needsMap && options.any((o) => o.give != null);
   bool get choosesReceive => !needsMap && options.any((o) => o.receive != null);
+  bool get choosesRoll => !needsMap && options.any((o) => o.roll != null);
+
+  /// Dice totals this card can set, in order.
+  List<int> get rolls => [
+    for (final option in options)
+      if (option.roll != null) option.roll!,
+  ];
 
   int get giveAmount => card.power == CardPower.leverageSwap ? 2 : 1;
   int get receiveAmount => switch (card.power) {
-    CardPower.portSwap => 2,
+    CardPower.portSwap || CardPower.monopoly => 2,
     CardPower.chooseBasic || CardPower.chooseCommodity => card.amount,
     _ => 1,
   };
@@ -203,6 +218,8 @@ class _CardDraft {
   }) =>
       (vertex == null || o.vertex == vertex) &&
       (tile == null || o.tile == tile) &&
+      (otherTile == null || o.otherTile == otherTile) &&
+      (roll == null || o.roll == roll) &&
       (target == null || o.target == target) &&
       (anyGive || give == null || o.give == give) &&
       (anyReceive || receive == null || o.receive == receive);
@@ -251,6 +268,8 @@ class _CardDraft {
     final o = candidates.single;
     if ((o.vertex != null && vertex == null) ||
         (o.tile != null && tile == null) ||
+        (o.otherTile != null && otherTile == null) ||
+        (o.roll != null && roll == null) ||
         (o.target != null && target == null) ||
         (o.give != null && give == null) ||
         (o.receive != null && receive == null)) {
@@ -272,7 +291,11 @@ class _CardDraft {
       }
     }
     if (give != null) add(give!, -giveAmount);
-    if (receive != null) add(receive!, receiveAmount);
+    // A monopoly's haul depends on rivals' hidden stores, so it previews
+    // nothing.
+    if (receive != null && card.power != CardPower.monopoly) {
+      add(receive!, receiveAmount);
+    }
     change.removeWhere((_, amount) => amount == 0);
     return change;
   }
@@ -391,6 +414,9 @@ class _CardTopPanel extends StatelessWidget {
       _ when draft.needsMap => 'Pick a glowing spot',
       _ when draft.choosesGive && draft.give == null =>
         'Tap your tray to give ${draft.giveAmount}',
+      _ when draft.choosesRoll => 'Tap the total to roll',
+      _ when draft.choosesReceive && draft.card.power == CardPower.monopoly =>
+        'Tap the good every rival hands over',
       _ when draft.choosesReceive => 'Tap a good to take it',
       _ => null,
     };
@@ -431,7 +457,10 @@ class _CardTopPanel extends StatelessWidget {
             identifier: 'card-discard',
             child: TextButton.icon(
               key: const ValueKey('card-discard'),
-              onPressed: draft.canAct ? confirmDiscard : null,
+              // Cards are discarded after the roll, like any other action.
+              onPressed: draft.canAct && state.phase == MatchPhase.actions
+                  ? confirmDiscard
+                  : null,
               icon: const Icon(Icons.delete_outline),
               label: const Text('Discard card'),
             ),
@@ -447,7 +476,7 @@ class _CardTopPanel extends StatelessWidget {
                 label: const Text('Choose on map'),
               ),
             )
-          else if (!draft.choosesReceive)
+          else if (!draft.choosesReceive && !draft.choosesRoll)
             Semantics(
               identifier: 'card-play',
               child: FilledButton.icon(
@@ -526,12 +555,48 @@ class _CardTopPanel extends StatelessWidget {
                           options: draft.canAct ? draft.options : null,
                           size: 22,
                         ),
+                        if (draft.choosesRoll && draft.canAct) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              for (final total in draft.rolls)
+                                SizedBox(
+                                  width: wide ? 52 : 44,
+                                  height: 40,
+                                  child: OutlinedButton(
+                                    key: ValueKey('card-roll-$total'),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      foregroundColor: total == 6 || total == 8
+                                          ? const Color(0xffff9b8a)
+                                          : null,
+                                    ),
+                                    onPressed: () {
+                                      onChange(() => draft.roll = total);
+                                      if (draft.option != null) onPlay();
+                                    },
+                                    child: Text(
+                                      '$total',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
                         if (goods.isNotEmpty) ...[
                           const SizedBox(height: 6),
-                          Text(
-                            rival == null ? 'Receive' : 'Take from $rival',
-                            style: TextStyle(color: muted, fontSize: 12),
-                          ),
+                          Text(switch (true) {
+                            _ when card.power == CardPower.monopoly =>
+                              'Each rival gives up to 2',
+                            _ when rival == null => 'Receive',
+                            _ => 'Take from $rival',
+                          }, style: TextStyle(color: muted, fontSize: 12)),
                           const SizedBox(height: 4),
                           for (
                             var start = 0;
