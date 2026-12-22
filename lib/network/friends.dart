@@ -739,11 +739,7 @@ class FriendsController extends ChangeNotifier {
     if (_recent.length > _recentLimit) {
       _recent.removeRange(_recentLimit, _recent.length);
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_recentKey, [
-      for (final player in _recent)
-        jsonEncode({'id': player.id, 'name': player.name}),
-    ]);
+    await _saveRecent();
     _profileChanged();
     if (!_closed) notifyListeners();
   }
@@ -764,10 +760,24 @@ class FriendsController extends ChangeNotifier {
     }
   }
 
+  Future<void> _saveRecent() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_recentKey, [
+      for (final player in _recent)
+        jsonEncode({'id': player.id, 'name': player.name}),
+    ]);
+  }
+
   Future<void> remove(String id) async {
     _contacts.remove(id);
     _presence.remove(id);
     _presenceGeneration++;
+    // A removed friend must not linger in "Recently played with"; playing
+    // together again re-adds them through recordRecentPlayers.
+    if (_recent.any((player) => player.id == id)) {
+      _recent.removeWhere((player) => player.id == id);
+      await _saveRecent();
+    }
     await _save();
     _profileChanged();
     if (!_closed) {

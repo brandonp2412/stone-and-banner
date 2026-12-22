@@ -42,6 +42,31 @@ void main() {
     expect(restored.recentPlayers, hasLength(50));
   });
 
+  test(
+    'removing a friend also removes them from recently played with',
+    () async {
+      final friends = FriendsController(networkEnabled: false);
+      await friends.initialize();
+      final a = FriendContact('a' * 64, 'Mira');
+      final b = FriendContact('b' * 64, 'Rowan');
+      await friends.recordRecentPlayers([a, b]);
+      await friends.add(a);
+      expect(friends.contacts.map((c) => c.id), [a.id]);
+      await friends.remove(a.id);
+      expect(friends.contacts, isEmpty);
+      expect(friends.recentPlayers.map((p) => p.id), [b.id]);
+      // The removal is persisted too.
+      friends.dispose();
+      final restored = FriendsController(networkEnabled: false);
+      addTearDown(restored.dispose);
+      await restored.initialize();
+      expect(restored.recentPlayers.map((p) => p.id), [b.id]);
+      // Playing together again re-adds Mira to the front.
+      await restored.recordRecentPlayers([a]);
+      expect(restored.recentPlayers.map((p) => p.id), [a.id, b.id]);
+    },
+  );
+
   test('room only reports connected human opponents in a started match', () {
     final room = P2pRoom();
     addTearDown(room.dispose);
