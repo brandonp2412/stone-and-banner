@@ -80,20 +80,34 @@ class CostChips extends StatelessWidget {
 
   Widget _chips(BuildContext context, bool showNames) {
     final muted = gameColor(context, const Color(0xffadc4c6));
-    return Wrap(
+    final chips = Wrap(
       spacing: _gap,
       runSpacing: _gap,
-      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        if (label case final label?)
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: MediaQuery.textScalerOf(context).scale(60),
-            ),
-            child: Text(label, style: _style.copyWith(color: muted)),
-          ),
         for (final MapEntry(key: good, value: need) in cost.entries)
           _chip(context, good, need, showNames, muted),
+      ],
+    );
+    final label = this.label;
+    if (label == null) return chips;
+    // The label keeps its own column, so chips that wrap line up under the
+    // first chip instead of under the label.
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: MediaQuery.textScalerOf(context).scale(60),
+          ),
+          child: Padding(
+            // Matches the padding and border above the text in a chip.
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(label, style: _style.copyWith(color: muted)),
+          ),
+        ),
+        const SizedBox(width: _gap),
+        Flexible(child: chips),
       ],
     );
   }

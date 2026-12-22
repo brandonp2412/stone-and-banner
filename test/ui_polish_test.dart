@@ -152,6 +152,26 @@ void main() {
           greaterThanOrEqualTo(6),
         );
       }
+      // Capital goods that wrap must not slip back under the label.
+      final capitalCost = find.byWidgetPredicate(
+        (widget) => widget is CostChips && widget.label == 'Capital',
+      );
+      final icons = find.descendant(
+        of: capitalCost.last,
+        matching: find.byType(ResourceIcon),
+      );
+      expect(icons, findsNWidgets(5));
+      final labelEnd = tester
+          .getRect(
+            find.descendant(
+              of: capitalCost.last,
+              matching: find.text('Capital'),
+            ),
+          )
+          .right;
+      for (var i = 0; i < 5; i++) {
+        expect(tester.getRect(icons.at(i)).left, greaterThan(labelEnd));
+      }
       if (name == 'desktop-narrow') {
         // Capital fits on one line here, so nothing reserves a blank one.
         final upgrade = find.byKey(const ValueKey('build-upgrade'));
