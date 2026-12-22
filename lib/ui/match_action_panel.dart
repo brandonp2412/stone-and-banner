@@ -95,6 +95,8 @@ extension _MatchActionPanel on _MatchViewState {
             key: ValueKey('build-${action.name}'),
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              // Desktop's compact density would strip this padding.
+              visualDensity: VisualDensity.standard,
               minimumSize: const Size.fromHeight(52),
               alignment: Alignment.centerLeft,
               disabledForegroundColor: gameColor(
@@ -340,6 +342,8 @@ extension _MatchActionPanel on _MatchViewState {
               label: 'Warden',
               cost: MatchEngine.promotionCost(GuardRank.sentinel),
             ),
+          ],
+          [
             (
               label: 'Champion',
               cost: MatchEngine.promotionCost(GuardRank.warden),

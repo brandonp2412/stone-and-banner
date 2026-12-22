@@ -36,7 +36,7 @@ class CostChips extends StatelessWidget {
     fontWeight: FontWeight.w700,
   );
   static const _gap = 4.0;
-  static const _padding = 6.0;
+  static const _padding = 5.0;
 
   String _amount(Resource good, int need) {
     final have = stores[good] ?? 0;
@@ -88,7 +88,7 @@ class CostChips extends StatelessWidget {
         if (label case final label?)
           ConstrainedBox(
             constraints: BoxConstraints(
-              minWidth: MediaQuery.textScalerOf(context).scale(48),
+              minWidth: MediaQuery.textScalerOf(context).scale(60),
             ),
             child: Text(label, style: _style.copyWith(color: muted)),
           ),

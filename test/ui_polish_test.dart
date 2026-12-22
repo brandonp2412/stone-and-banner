@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
+import 'package:stone_and_banner/ui/cost_chips.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
@@ -46,11 +47,27 @@ void main() {
     }),
   );
 
-  for (final (name, size, brightness) in [
-    ('phone', const Size(360, 780), Brightness.dark),
-    ('phone-light', const Size(360, 780), Brightness.light),
-    ('landscape', const Size(780, 360), Brightness.dark),
-    ('desktop', const Size(1440, 900), Brightness.dark),
+  for (final (name, size, brightness, platform) in [
+    ('phone', const Size(360, 780), Brightness.dark, TargetPlatform.android),
+    (
+      'phone-light',
+      const Size(360, 780),
+      Brightness.light,
+      TargetPlatform.android,
+    ),
+    (
+      'landscape',
+      const Size(780, 360),
+      Brightness.dark,
+      TargetPlatform.android,
+    ),
+    ('desktop', const Size(1050, 1040), Brightness.dark, TargetPlatform.linux),
+    (
+      'desktop-narrow',
+      const Size(432, 768),
+      Brightness.dark,
+      TargetPlatform.linux,
+    ),
   ]) {
     testWidgets('shortages and controls read clearly on $name', (tester) async {
       tester.view.physicalSize = size;
@@ -74,7 +91,11 @@ void main() {
         RepaintBoundary(
           key: const ValueKey('capture'),
           child: MaterialApp(
-            theme: ThemeData(brightness: brightness, fontFamily: 'NotoSans'),
+            theme: ThemeData(
+              brightness: brightness,
+              fontFamily: 'NotoSans',
+              platform: platform,
+            ),
             home: Scaffold(
               body: MatchView(state: state, onEvent: (_) {}),
             ),
@@ -115,6 +136,34 @@ void main() {
       expect(inButton('upgrade', '1/3'), findsOneWidget);
       expect(inButton('activate', 'No Guards yet'), findsOneWidget);
       expect(inButton('road', '0/1'), findsWidgets);
+      // Compact desktop density must not press the content onto the border.
+      for (final (id, title) in [('road', 'Road'), ('fortify', 'Fortify')]) {
+        final button = tester.getRect(find.byKey(ValueKey('build-$id')));
+        final chips = find.descendant(
+          of: find.byKey(ValueKey('build-$id')),
+          matching: find.byType(CostChips),
+        );
+        expect(
+          tester.getRect(inButton(id, title)).top - button.top,
+          greaterThanOrEqualTo(6),
+        );
+        expect(
+          button.bottom - tester.getRect(chips.last).bottom,
+          greaterThanOrEqualTo(6),
+        );
+      }
+      if (name == 'desktop-narrow') {
+        // Capital fits on one line here, so nothing reserves a blank one.
+        final upgrade = find.byKey(const ValueKey('build-upgrade'));
+        final capital = find.descendant(
+          of: upgrade,
+          matching: find.text('Capital'),
+        );
+        expect(
+          tester.getRect(upgrade).bottom - tester.getRect(capital.last).bottom,
+          lessThan(16),
+        );
+      }
       await shot('build');
 
       await tester.tap(find.byKey(const ValueKey('match-tab-realm')));
