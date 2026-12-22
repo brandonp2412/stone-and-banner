@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'compact_layout.dart';
+import 'cost_chips.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show listEquals, mapEquals;

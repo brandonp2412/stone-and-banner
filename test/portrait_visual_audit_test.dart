@@ -8,6 +8,7 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
+import 'resource_label_finder.dart';
 
 Future<void> portraitSetup(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
@@ -115,7 +116,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('create-player-offer')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 380));
-    expect(find.text('Send offer'), findsOneWidget);
+    expect(resourceLabel('Offer ', contains: true), findsOneWidget);
     expect(
       tester.getCenter(find.byKey(const ValueKey('trade-close'))).dx,
       lessThan(56),
@@ -124,7 +125,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 380));
-    expect(find.text('Exchange'), findsOneWidget);
+    expect(resourceLabel('Exchange', contains: true), findsOneWidget);
     await golden(tester, 'bank_trade');
   });
 

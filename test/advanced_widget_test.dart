@@ -108,7 +108,8 @@ void main() {
       find.byKey(const ValueKey('realm-developments')),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Scriptorium'), findsOneWidget);
+    expect(find.text('Scriptorium'), findsOneWidget);
+    expect(find.text('Develop Scriptorium'), findsOneWidget);
     expect(
       find.textContaining('produce 1 paper in place of 1 wood'),
       findsOneWidget,

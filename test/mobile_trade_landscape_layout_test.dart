@@ -7,6 +7,7 @@ import 'package:stone_and_banner/engine/match.dart';
 import 'portrait_visual_audit_test.dart' show portraitSetup, renderMatch;
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
+import 'resource_label_finder.dart';
 
 void main() {
   for (final width in [640.0, 768.0, 844.0]) {
@@ -113,14 +114,20 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byKey(const ValueKey('mobile-minimize-trade')), findsNothing);
-    expect(find.text('Send offer'), findsOneWidget);
-    expect(tester.getBottomLeft(find.text('Send offer')).dy, lessThan(390));
+    expect(resourceLabel('Offer ', contains: true), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byKey(const ValueKey('trade-submit'))).dy,
+      lessThan(390),
+    );
     await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byKey(const ValueKey('bank-bundle-count')), findsOneWidget);
-    expect(find.text('Exchange'), findsOneWidget);
-    expect(tester.getBottomLeft(find.text('Exchange')).dy, lessThan(390));
+    expect(resourceLabel('Exchange', contains: true), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.byKey(const ValueKey('trade-submit'))).dy,
+      lessThan(390),
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

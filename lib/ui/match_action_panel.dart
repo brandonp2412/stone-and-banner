@@ -1,21 +1,56 @@
 part of 'match_screen.dart';
 
+/// One price on a Build button, labelled when the button has several.
+typedef _ActionCost = ({String? label, Map<Resource, int> cost});
+
 extension _MatchActionPanel on _MatchViewState {
+  /// [lines] holds the costs on each line of the button and [widest] the most
+  /// it can ever hold, so a changing cost never moves the actions below.
+  /// [note] sits beside the name. [unavailable] replaces it when the goods are
+  /// there but the board offers nothing to spend them on.
   Widget _buildAction(
     _Move action,
     IconData icon,
     String name,
-    String cost,
-    bool available,
-  ) {
-    final enabled =
-        (available || choice == action) &&
-        phaseAllowsChoice &&
-        _turnBlockReason == null;
+    List<List<_ActionCost>> lines,
+    bool available, {
+    List<List<_ActionCost>>? widest,
+    String? detail,
+    String? note,
+    required String unavailable,
+  }) {
+    final playable = phaseAllowsChoice && _turnBlockReason == null;
+    final enabled = (available || choice == action) && playable;
+    final stores = s.players[viewerSeat].stores;
+    final costs = [for (final line in lines) ...line];
+    final funded =
+        costs.isEmpty ||
+        costs.any((c) => MatchEngine.affordable(s, c.cost, viewerSeat));
+    final guardless =
+        const {
+          _Move.activate,
+          _Move.promote,
+          _Move.guardMove,
+        }.contains(action) &&
+        !s.guards.values.any((guard) => guard.owner == viewerSeat);
+    final shownNote = playable && !enabled && (funded || guardless)
+        ? unavailable
+        : note;
+    final summary = [
+      for (final cost in costs)
+        '${cost.label == null ? '' : '${cost.label}: '}${_costLabel(cost.cost)}',
+      ?detail,
+      ?shownNote,
+    ].join(' · ');
     final inputs = (
       name,
-      cost,
+      summary,
+      [
+        for (final cost in costs)
+          for (final good in cost.cost.keys) stores[good] ?? 0,
+      ].join(','),
       enabled,
+      playable,
       choice == action,
       Theme.of(context).brightness,
     );
@@ -23,28 +58,43 @@ extension _MatchActionPanel on _MatchViewState {
         when previous == inputs) {
       return button;
     }
-    final button = _actionButton(action, icon, name, cost, enabled);
-    _actionButtons[action] = (inputs, button);
-    return button;
-  }
-
-  Widget _actionButton(
-    _Move action,
-    IconData icon,
-    String name,
-    String cost,
-    bool enabled,
-  ) {
-    return Padding(
+    final muted = gameColor(context, const Color(0xffabbfc2));
+    Widget costLines(
+      List<List<_ActionCost>> lines,
+      Map<Resource, int> stores, {
+      bool names = false,
+    }) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (index, line) in lines.indexed)
+          Padding(
+            padding: EdgeInsets.only(top: index == 0 ? 0 : 4),
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                for (final cost in line)
+                  CostChips(
+                    cost.cost,
+                    stores: stores,
+                    label: cost.label,
+                    names: names && cost.label == null,
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+    final button = Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Tooltip(
-        message: '$name · $cost',
+        message: '$name · $summary',
         child: Semantics(
           identifier: 'build-${action.name}',
           child: OutlinedButton(
             key: ValueKey('build-${action.name}'),
             style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               minimumSize: const Size.fromHeight(52),
               alignment: Alignment.centerLeft,
               disabledForegroundColor: gameColor(
@@ -70,7 +120,9 @@ extension _MatchActionPanel on _MatchViewState {
             ),
             onPressed: enabled ? () => _toggleAction(action) : null,
             child: Opacity(
-              opacity: enabled ? 1 : .7,
+              // Dim only when nothing here can be used, such as off turn.
+              // A missing good or board target says so itself.
+              opacity: playable ? 1 : .7,
               child: Row(
                 children: [
                   switch (action) {
@@ -85,53 +137,74 @@ extension _MatchActionPanel on _MatchViewState {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          name,
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        // Measure every changing cost at this width and text scale.
-                        // Discounts and rebuilding must not move subsequent actions.
-                        Stack(
-                          children: [
-                            for (final label in {
-                              cost,
-                              if (action == _Move.road)
-                                _costLabel(MatchEngine.roadCost),
-                              if (action == _Move.recruit)
-                                _costLabel(MatchEngine.recruitCost),
-                              if (action == _Move.upgrade)
-                                'Town: ${_costLabel(MatchEngine.townCost)}\n'
-                                    'Capital: ${_costLabel(MatchEngine.capitalCost)}\n'
-                                    'Rebuild: ${_costLabel(MatchEngine.rebuildCost)}',
-                            })
-                              Visibility(
-                                visible: label == cost,
-                                maintainSize: true,
-                                maintainAnimation: true,
-                                maintainState: true,
-                                child: ResourceLabel(
-                                  label,
-                                  adaptive: true,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: gameColor(
-                                      context,
-                                      const Color(0xffabbfc2),
+                        // The name comes first. A note only takes what is left,
+                        // so it cannot wrap the name and change the height.
+                        LayoutBuilder(
+                          builder: (context, constraints) => Row(
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.max(
+                                    0,
+                                    constraints.maxWidth - 24,
+                                  ),
+                                ),
+                                child: Text(
+                                  name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(left: 8),
+                                  child: Text(
+                                    shownNote ?? '',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.right,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: muted,
                                     ),
                                   ),
                                 ),
                               ),
+                              if (choice == action)
+                                const Padding(
+                                  padding: EdgeInsets.only(left: 6),
+                                  child: Icon(
+                                    Icons.check_circle_outline,
+                                    size: 18,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Stack(
+                          children: [
+                            if (widest ?? lines case final reserved
+                                when reserved.isNotEmpty)
+                              Visibility(
+                                visible: false,
+                                maintainSize: true,
+                                maintainAnimation: true,
+                                maintainState: true,
+                                child: costLines(reserved, const {}),
+                              ),
+                            if (detail != null)
+                              Text(
+                                detail,
+                                style: TextStyle(fontSize: 12, color: muted),
+                              )
+                            else
+                              costLines(lines, stores, names: true),
                           ],
                         ),
                       ],
                     ),
-                  ),
-                  Visibility(
-                    visible: choice == action,
-                    maintainSize: true,
-                    maintainAnimation: true,
-                    maintainState: true,
-                    child: const Icon(Icons.check_circle_outline, size: 20),
                   ),
                 ],
               ),
@@ -140,6 +213,8 @@ extension _MatchActionPanel on _MatchViewState {
         ),
       ),
     );
+    _actionButtons[action] = (inputs, button);
+    return button;
   }
 
   Widget _backToBoardAction() => Padding(
@@ -174,75 +249,118 @@ extension _MatchActionPanel on _MatchViewState {
     final roadsBuilt = s.roads.values
         .where((seat) => seat == viewerSeat)
         .length;
+    final roadsLeft = MatchEngine.roadLimit - roadsBuilt;
+    final guards = s.guards.values
+        .where((guard) => guard.owner == viewerSeat)
+        .length;
+    final activation = MatchEngine.activationCost(s);
+    String guardNote(String other) => guards == 0 ? 'No Guards yet' : other;
+    final rebuilding = s.sites.entries.any(
+      (entry) =>
+          entry.value.owner == viewerSeat &&
+          entry.value.structure == Structure.village &&
+          s.reaverScars.contains(entry.key),
+    );
+    final rebuildNote = rebuilding
+        ? 'Rebuild: ${_costLabel(MatchEngine.rebuildCost)}'
+        : null;
+    List<List<_ActionCost>> single(Map<Resource, int> cost) => [
+      [(label: null, cost: cost)],
+    ];
     final buttons = <Widget>[
       _buildAction(
         _Move.road,
         Icons.route,
         'Road',
-        roadsBuilt >= MatchEngine.roadLimit
-            ? 'No roads left (${MatchEngine.roadLimit}/${MatchEngine.roadLimit} built)'
-            : '${_costLabel(MatchEngine.effectiveRoadCost(s, seat: viewerSeat))} · ${MatchEngine.roadLimit - roadsBuilt} roads left',
+        single(MatchEngine.effectiveRoadCost(s, seat: viewerSeat)),
         _boardTargets.roads.isNotEmpty,
+        widest: single(MatchEngine.roadCost),
+        note: roadsLeft > 0 ? '$roadsLeft left' : 'None left',
+        unavailable: roadsLeft > 0 ? 'No open spot' : 'None left',
       ),
       _buildAction(
         _Move.village,
         Icons.holiday_village,
         'Village',
-        _costLabel(MatchEngine.villageCost),
+        single(MatchEngine.villageCost),
         _boardTargets.villages.isNotEmpty,
+        unavailable: 'No open spot',
       ),
       _buildAction(
         _Move.upgrade,
         Icons.location_city,
         'Upgrade',
-        _upgradeCostLabel(),
+        [
+          [(label: 'Town', cost: MatchEngine.townCost)],
+          [(label: 'Capital', cost: MatchEngine.capitalCost)],
+        ],
         _boardTargets.upgrades.isNotEmpty,
+        // Rebuilding is rare, so its price uses the spare room by the name.
+        note: rebuildNote,
+        unavailable: rebuildNote ?? 'Nothing to upgrade',
       ),
-
       _buildAction(
         _Move.fortify,
         Icons.shield_outlined,
         'Fortify',
-        _costLabel(MatchEngine.fortCost),
+        single(MatchEngine.fortCost),
         s.sites.keys.any((v) => MatchEngine.legalFort(s, v)),
+        unavailable: 'No Town to fortify',
       ),
       _buildAction(
         _Move.recruit,
         Icons.person_add_alt,
         'Recruit Guard',
-        _costLabel(
+        single(
           s.players[viewerSeat].level(StrategyDeck.governance) >= 4
               ? {Resource.wool: 1}
               : MatchEngine.recruitCost,
         ),
         _boardTargets.recruits.isNotEmpty,
+        widest: single(MatchEngine.recruitCost),
+        unavailable: guards >= 3 ? 'All 3 recruited' : 'No open spot',
       ),
       _buildAction(
         _Move.activate,
         Icons.bolt,
         'Activate Guard',
-        MatchEngine.activationCost(s).isEmpty
-            ? 'Free'
-            : _costLabel(MatchEngine.activationCost(s)),
+        activation.isEmpty ? const [] : single(activation),
         s.guards.keys.any((v) => MatchEngine.legalActivate(s, v)),
+        widest: single(MatchEngine.activateCost),
+        detail: activation.isEmpty ? 'Free' : null,
+        unavailable: guardNote('None to activate'),
       ),
       _buildAction(
         _Move.promote,
         Icons.upgrade,
         'Upgrade Guard',
-        'Sentinel to Warden: ${_costLabel(MatchEngine.promotionCost(GuardRank.sentinel))}\nWarden to Champion: ${_costLabel(MatchEngine.promotionCost(GuardRank.warden))}',
+        [
+          [
+            (
+              label: 'Warden',
+              cost: MatchEngine.promotionCost(GuardRank.sentinel),
+            ),
+            (
+              label: 'Champion',
+              cost: MatchEngine.promotionCost(GuardRank.warden),
+            ),
+          ],
+        ],
         s.guards.keys.any((v) => MatchEngine.legalPromote(s, v)),
+        unavailable: guardNote('None to upgrade'),
       ),
       _buildAction(
         _Move.guardMove,
         Icons.open_with,
         'Move Guard',
-        'Free · once per turn',
+        const [],
         s.guards.keys.any(
           (v) =>
               s.guards[v]!.owner == s.active &&
               MatchEngine.legalGuardDestinations(s, v).isNotEmpty,
         ),
+        detail: 'Free · once per turn',
+        unavailable: guardNote('None can move'),
       ),
     ];
     // Unchanged buttons keep their widgets; when none changed, keep the grid
@@ -375,13 +493,21 @@ extension _MatchActionPanel on _MatchViewState {
       return 'Needs a Town';
     }
     final level = s.players[viewerSeat].level(track);
-    if (!MatchEngine.affordable(
-      s,
-      MatchEngine.developmentCost(s, track, level + 1),
-    )) {
-      return 'Need goods';
+    final stores = s.players[viewerSeat].stores;
+    final missing = [
+      for (final MapEntry(key: good, value: need)
+          in MatchEngine.developmentCost(s, track, level + 1).entries)
+        if ((stores[good] ?? 0) < need)
+          (need - (stores[good] ?? 0), good.displayName),
+    ];
+    if (missing.isNotEmpty) {
+      final (count, good) = missing.first;
+      return [
+        'Needs $count more $good',
+        for (final (count, good) in missing.skip(1)) '$count $good',
+      ].join(', ');
     }
-    return 'Town by ${terrainLabel(track.sourceLand)}';
+    return 'Needs a Town by ${terrainLabel(track.sourceLand)}';
   }
 
   Widget _developmentCard(StrategyDeck track) {
@@ -552,30 +678,24 @@ extension _MatchActionPanel on _MatchViewState {
             ],
           ),
           const SizedBox(height: 6),
-          Text(
-            switch (true) {
-              _ when previewing =>
-                'Tier $previewTier · ${track.tiers[previewTier - 1]}',
-              _ when complete => 'Complete',
-              _ => track.tiers[level],
-            },
-            style: TextStyle(
-              color: ink,
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            _developmentEffect(s, track, previewTier),
-            style: TextStyle(fontSize: 12, height: 1.3, color: ink),
-          ),
-          const SizedBox(height: 6),
           Wrap(
-            spacing: 12,
-            runSpacing: 4,
+            alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
             children: [
+              Text(
+                switch (true) {
+                  _ when previewing =>
+                    'Tier $previewTier · ${track.tiers[previewTier - 1]}',
+                  _ when complete => 'Complete',
+                  _ => track.tiers[level],
+                },
+                style: TextStyle(
+                  color: ink,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
               if (rolls.isNotEmpty)
                 Tooltip(
                   message: '$terrain hexes',
@@ -583,8 +703,10 @@ extension _MatchActionPanel on _MatchViewState {
                     key: ValueKey('develop-rolls-${track.name}'),
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (track.sourceLand.produces case final good?)
-                        ResourceIcon(good, size: 17),
+                      Text(
+                        'Pays on',
+                        style: TextStyle(fontSize: 12, color: muted),
+                      ),
                       const SizedBox(width: 4),
                       Icon(Icons.casino_outlined, size: 15, color: muted),
                       const SizedBox(width: 3),
@@ -600,31 +722,52 @@ extension _MatchActionPanel on _MatchViewState {
                     ],
                   ),
                 ),
-              if (!complete)
-                ResourceLabel(
-                  _costLabel(MatchEngine.developmentCost(s, track, level + 1)),
-                  key: ValueKey('develop-cost-${track.name}'),
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              if (!complete && !canDevelop && !widget.observing)
-                Row(
-                  key: ValueKey('develop-reason-${track.name}'),
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.lock_outline, size: 14, color: muted),
-                    const SizedBox(width: 3),
-                    Text(
-                      _developBlockReason(track),
-                      style: TextStyle(fontSize: 12, color: muted),
-                    ),
-                  ],
-                ),
             ],
           ),
+          const SizedBox(height: 3),
+          Text(
+            _developmentEffect(s, track, previewTier),
+            style: TextStyle(fontSize: 12, height: 1.3, color: ink),
+          ),
+          if (!complete) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                CostChips(
+                  MatchEngine.developmentCost(s, track, level + 1),
+                  key: ValueKey('develop-cost-${track.name}'),
+                  stores: s.players[viewerSeat].stores,
+                ),
+                if (!canDevelop && !widget.observing)
+                  Row(
+                    key: ValueKey('develop-reason-${track.name}'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_outline,
+                        size: 14,
+                        color: shortageColor(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          _developBlockReason(track),
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: shortageColor(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
           if (!complete && previewing) ...[
             const SizedBox(height: 4),
             Text(
@@ -632,33 +775,36 @@ extension _MatchActionPanel on _MatchViewState {
               style: TextStyle(fontSize: 12, color: muted),
             ),
           ],
-          const SizedBox(height: 6),
-          Semantics(
-            identifier: 'develop-${track.name}',
-            child: OutlinedButton(
-              key: ValueKey('develop-${track.name}'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: canDevelop ? surface : muted,
-                backgroundColor: canDevelop ? accent : null,
-                side: BorderSide(color: canDevelop ? accent : edge),
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                minimumSize: const Size.fromHeight(40),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
+          // A blocked track gives its reason above, not a dead button.
+          if (canDevelop) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              identifier: 'develop-${track.name}',
+              child: FilledButton(
+                key: ValueKey('develop-${track.name}'),
+                style: FilledButton.styleFrom(
+                  foregroundColor: surface,
+                  backgroundColor: accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size.fromHeight(44),
+                  visualDensity: VisualDensity.standard,
+                  shape: _controlShape,
+                ),
+                onPressed: _turnBlockReason == null
+                    ? () {
+                        _updateView(
+                          () => _realmPreviewTiers.remove(previewKey),
+                        );
+                        send(DevelopTown(track));
+                      }
+                    : null,
+                child: Text(
+                  'Develop ${track.tiers[level]}',
+                  textAlign: TextAlign.center,
                 ),
               ),
-              onPressed: canDevelop && _turnBlockReason == null
-                  ? () {
-                      _updateView(() => _realmPreviewTiers.remove(previewKey));
-                      send(DevelopTown(track));
-                    }
-                  : null,
-              child: Text(
-                complete ? 'Max level' : 'Develop ${track.name}',
-                textAlign: TextAlign.center,
-              ),
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -726,7 +872,12 @@ extension _MatchActionPanel on _MatchViewState {
                 _cancelActionSelection();
               },
               style: OutlinedButton.styleFrom(
-                minimumSize: Size(0, compact ? 42 : 48),
+                minimumSize: Size(0, compact ? 44 : 48),
+                visualDensity: compact ? VisualDensity.standard : null,
+                tapTargetSize: compact
+                    ? MaterialTapTargetSize.shrinkWrap
+                    : null,
+                shape: compact ? _controlShape : null,
                 padding: compact
                     ? const EdgeInsets.symmetric(horizontal: 6)
                     : null,
@@ -778,7 +929,10 @@ extension _MatchActionPanel on _MatchViewState {
         child: FilledButton.icon(
           key: ValueKey('turn-${s.phase.name}'),
           style: FilledButton.styleFrom(
-            minimumSize: Size(0, compact ? 42 : 48),
+            minimumSize: Size(0, compact ? 44 : 48),
+            visualDensity: compact ? VisualDensity.standard : null,
+            tapTargetSize: compact ? MaterialTapTargetSize.shrinkWrap : null,
+            shape: compact ? _controlShape : null,
             padding: compact
                 ? const EdgeInsets.symmetric(horizontal: 10)
                 : null,

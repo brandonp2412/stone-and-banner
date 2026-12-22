@@ -645,7 +645,6 @@ class _TradeTopPanel extends StatelessWidget {
     final bank = draft.bank;
     final gives = draft.gives(state);
     final wants = draft.wants(state);
-    final gold = gameColor(context, const Color(0xffe5c183));
     final mint = gameColor(context, const Color(0xff73d9c0));
     final muted = gameColor(context, const Color(0xffabbfc2));
     final title = switch (true) {
@@ -655,7 +654,12 @@ class _TradeTopPanel extends StatelessWidget {
     };
     final kindSelector = SegmentedButton<_TradeKind>(
       showSelectedIcon: false,
-      style: const ButtonStyle(visualDensity: VisualDensity.compact),
+      style: SegmentedButton.styleFrom(
+        visualDensity: VisualDensity.standard,
+        minimumSize: const Size(0, 44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: _controlShape,
+      ),
       segments: [
         ButtonSegment(
           value: _TradeKind.player,
@@ -676,45 +680,53 @@ class _TradeTopPanel extends StatelessWidget {
       selected: {draft.kind},
       onSelectionChanged: (selected) => onKindSelected(selected.first),
     );
-    Widget recipient() => DropdownButton<int>(
-      key: const ValueKey('offer-target-selector'),
-      value: draft.target,
-      isExpanded: true,
-      underline: const SizedBox.shrink(),
-      selectedItemBuilder: (_) => [
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: Text('To everyone'),
-        ),
-        for (var seat = 0; seat < state.players.length; seat++)
-          if (seat != state.active)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'To ${state.players[seat].id}',
-                overflow: TextOverflow.ellipsis,
+    final outline = gameColor(context, const Color(0xff40565b));
+    Widget recipient() => Container(
+      height: 44,
+      padding: const EdgeInsets.only(left: 12, right: 6),
+      decoration: ShapeDecoration(
+        shape: _controlShape.copyWith(side: BorderSide(color: outline)),
+      ),
+      child: DropdownButton<int>(
+        key: const ValueKey('offer-target-selector'),
+        value: draft.target,
+        isExpanded: true,
+        underline: const SizedBox.shrink(),
+        selectedItemBuilder: (_) => [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text('To everyone'),
+          ),
+          for (var seat = 0; seat < state.players.length; seat++)
+            if (seat != state.active)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'To ${state.players[seat].id}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-      ],
-      items: [
-        const DropdownMenuItem(
-          key: ValueKey('offer-target-everyone'),
-          value: -1,
-          child: Text('To everyone'),
-        ),
-        for (var seat = 0; seat < state.players.length; seat++)
-          if (seat != state.active)
-            DropdownMenuItem(
-              value: seat,
-              child: Text(
-                'To ${state.players[seat].id}',
-                overflow: TextOverflow.ellipsis,
+        ],
+        items: [
+          const DropdownMenuItem(
+            key: ValueKey('offer-target-everyone'),
+            value: -1,
+            child: Text('To everyone'),
+          ),
+          for (var seat = 0; seat < state.players.length; seat++)
+            if (seat != state.active)
+              DropdownMenuItem(
+                value: seat,
+                child: Text(
+                  'To ${state.players[seat].id}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-      ],
-      onChanged: (value) {
-        if (value != null) onChange(() => draft.target = value);
-      },
+        ],
+        onChanged: (value) {
+          if (value != null) onChange(() => draft.target = value);
+        },
+      ),
     );
     Widget anyControl() => Row(
       mainAxisSize: MainAxisSize.min,
@@ -823,21 +835,21 @@ class _TradeTopPanel extends StatelessWidget {
                           ),
                         ),
                       ResourceIcon(good, size: !bank && count > 0 ? 18 : 24),
-                      const SizedBox(width: 2),
-                      Flexible(
-                        child: Text(
-                          switch (true) {
-                            _ when selected && count > 0 => '+$count',
-                            _ when bank =>
-                              '${draft.receipt(state, good) * math.max(1, draft.bankTimes)}',
-                            _ => '+',
-                          },
-                          style: TextStyle(
-                            color: selected ? mint : muted,
-                            fontWeight: FontWeight.w800,
+                      if (bank || count > 0) const SizedBox(width: 2),
+                      if (bank || count > 0)
+                        Flexible(
+                          child: Text(
+                            switch (true) {
+                              _ when selected && count > 0 => '+$count',
+                              _ =>
+                                '${draft.receipt(state, good) * math.max(1, draft.bankTimes)}',
+                            },
+                            style: TextStyle(
+                              color: selected ? mint : muted,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -848,47 +860,45 @@ class _TradeTopPanel extends StatelessWidget {
       );
     }
 
-    Widget summary() => Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: gives.isEmpty ? 'Give' : 'Give ${tradeBundleText(gives)}',
-            style: TextStyle(color: gold),
+    final youGet = Text(
+      'You get',
+      style: TextStyle(color: mint, fontSize: 14, fontWeight: FontWeight.w700),
+    );
+
+    // The button states the deal, so there is no separate summary to compare.
+    Widget submit() {
+      final valid = draft.valid(state);
+      final action = switch (true) {
+        _ when bank => 'Exchange',
+        _ when draft.counter == null => valid ? 'Offer' : 'Send offer',
+        _ => valid ? 'Counter' : 'Send counter',
+      };
+      final wanted = draft.any
+          ? '${draft.anyCount} of anything'
+          : tradeBundleText(wants);
+      return Semantics(
+        identifier: 'trade-submit',
+        child: FilledButton(
+          key: const ValueKey('trade-submit'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: _controlShape,
           ),
-          const WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 5),
-              child: Icon(Icons.arrow_forward_rounded, size: 14),
+          onPressed: valid ? onSubmit : null,
+          child: DefaultTextStyle.merge(
+            textAlign: TextAlign.center,
+            child: ResourceLabel(
+              valid ? '$action ${tradeBundleText(gives)} for $wanted' : action,
+              key: const ValueKey('trade-offer-preview'),
             ),
           ),
-          TextSpan(
-            text: switch (true) {
-              _ when draft.any => 'Get ${draft.anyCount} of anything',
-              _ when wants.isEmpty => 'Get',
-              _ => 'Get ${tradeBundleText(wants)}',
-            },
-            style: TextStyle(color: mint),
-          ),
-        ],
-      ),
-      key: const ValueKey('trade-offer-preview'),
-      style: const TextStyle(fontSize: 12),
-      maxLines: 3,
-      overflow: TextOverflow.ellipsis,
-    );
-    Widget submit() => Semantics(
-      identifier: 'trade-submit',
-      child: FilledButton(
-        key: const ValueKey('trade-submit'),
-        onPressed: draft.valid(state) ? onSubmit : null,
-        child: Text(switch (true) {
-          _ when bank => 'Exchange',
-          _ when draft.counter == null => 'Send offer',
-          _ => 'Send counter',
-        }),
-      ),
-    );
+        ),
+      );
+    }
+
     return Material(
       key: const ValueKey('inline-trade-panel'),
       color: gameColor(context, const Color(0xff182a31)),
@@ -932,46 +942,53 @@ class _TradeTopPanel extends StatelessWidget {
                   ],
                 ),
                 if (!wide && draft.counter == null)
-                  Align(alignment: Alignment.centerLeft, child: kindSelector),
+                  Row(
+                    children: [
+                      Expanded(child: kindSelector),
+                      if (!bank) ...[
+                        const SizedBox(width: 8),
+                        Expanded(child: recipient()),
+                      ],
+                    ],
+                  ),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (!bank)
-                          Wrap(
-                            spacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              if (draft.counter == null)
-                                SizedBox(
-                                  width: wide ? 190 : 130,
-                                  child: recipient(),
-                                )
-                              else
-                                Text('To ${state.players[draft.target].id}'),
-                              anyControl(),
-                            ],
-                          ),
                         Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  bank
-                                      ? 'Receive · ${draft.rate(state, draft.give)}:${draft.receipt(state, draft.take)} rate'
-                                      : 'Request resources',
-                                  style: TextStyle(color: muted, fontSize: 12),
+                              if (bank) ...[
+                                Text(
+                                  'You get · ${draft.rate(state, draft.give)}:${draft.receipt(state, draft.take)} rate',
+                                  style: TextStyle(color: mint, fontSize: 13),
                                 ),
-                              ),
-                              if (bank)
                                 Text(
                                   '${draft.bankTimes} ${draft.bankTimes == 1 ? "exchange" : "exchanges"}',
                                   key: const ValueKey('bank-bundle-count'),
                                   style: TextStyle(color: muted, fontSize: 12),
                                 ),
+                              ] else ...[
+                                if (draft.counter != null)
+                                  Text('To ${state.players[draft.target].id}')
+                                else if (wide)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      SizedBox(width: 190, child: recipient()),
+                                      const SizedBox(width: 12),
+                                      youGet,
+                                    ],
+                                  ),
+                                if (!wide || draft.counter != null) youGet,
+                                anyControl(),
+                              ],
                             ],
                           ),
                         ),
@@ -999,19 +1016,7 @@ class _TradeTopPanel extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 6),
-                if (wide)
-                  Row(
-                    children: [
-                      Expanded(child: summary()),
-                      const SizedBox(width: 8),
-                      submit(),
-                    ],
-                  )
-                else ...[
-                  summary(),
-                  const SizedBox(height: 4),
-                  submit(),
-                ],
+                submit(),
                 if (!draft.valid(state))
                   Text(
                     'Tap your tray to give, then pick what you get',

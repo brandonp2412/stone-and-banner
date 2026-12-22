@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stone_and_banner/ui/cost_chips.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
@@ -98,14 +99,19 @@ void main() {
       final point = a + delta / delta.distance * 19;
       await tester.tapAt(tester.getTopLeft(map) + point);
       await tester.pumpAndSettle();
-      expect(
-        find.text(switch (structure) {
-          Structure.village => 'Upgrade village?',
-          Structure.town => 'Town',
-          Structure.capital => 'Reinforce capital?',
-        }),
-        findsOneWidget,
-      );
+      // The Build panel labels its Town price too, so leave those out.
+      final prompt = find
+          .text(switch (structure) {
+            Structure.village => 'Upgrade village?',
+            Structure.town => 'Town',
+            Structure.capital => 'Reinforce capital?',
+          })
+          .evaluate()
+          .where(
+            (element) =>
+                element.findAncestorWidgetOfExactType<CostChips>() == null,
+          );
+      expect(prompt, hasLength(1));
       expect(find.text('Extend your road?'), findsNothing);
       expect(tester.takeException(), isNull);
     });

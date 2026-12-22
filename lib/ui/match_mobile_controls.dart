@@ -1,5 +1,10 @@
 part of 'match_screen.dart';
 
+/// Match controls share one corner radius, as DESIGN.md sets out.
+const _controlShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(10)),
+);
+
 extension _MatchMobileControls on _MatchViewState {
   Widget _mobileActionsButton() {
     final count = _cardCount;
@@ -10,7 +15,7 @@ extension _MatchMobileControls on _MatchViewState {
     return SizedBox(
       key: _actionsHintTarget,
       width: 128,
-      height: 42,
+      height: 44,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -21,6 +26,7 @@ extension _MatchMobileControls on _MatchViewState {
                 key: const ValueKey('mobile-open-actions'),
                 style: OutlinedButton.styleFrom(
                   minimumSize: Size.zero,
+                  shape: _controlShape,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   textStyle: Theme.of(context).textTheme.labelLarge
                       ?.copyWith(fontSize: 13),
@@ -214,7 +220,7 @@ extension _MatchMobileControls on _MatchViewState {
                         _fastForwardButton()
                       else if (s.phase != MatchPhase.finished)
                         SizedBox(
-                          width: math.min(130, bounds.maxWidth * .26),
+                          width: math.min(128, bounds.maxWidth * .34),
                           child: _turnButtons(compact: true),
                         ),
                     ],

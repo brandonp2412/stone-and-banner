@@ -1,7 +1,8 @@
-import 'resource_label_finder.dart';
-
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stone_and_banner/engine/board.dart';
+import 'package:stone_and_banner/ui/cost_chips.dart';
 import 'package:stone_and_banner/engine/game.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
@@ -130,14 +131,15 @@ void main() {
       find.byKey(const ValueKey('match-tab-build')).hitTestable(),
     );
     await tester.pumpAndSettle();
-    expect(
-      resourceLabel('Town: 2 wheat · 3 ore', contains: true),
-      findsWidgets,
-    );
-    expect(
-      resourceLabel('Capital: 2 wheat · 2 ore', contains: true),
-      findsWidgets,
-    );
+    Finder price(String label, Map<Resource, int> cost) =>
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is CostChips &&
+              widget.label == label &&
+              mapEquals(widget.cost, cost),
+        );
+    expect(price('Town', MatchEngine.townCost), findsWidgets);
+    expect(price('Capital', MatchEngine.capitalCost), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 }

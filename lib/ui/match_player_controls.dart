@@ -323,8 +323,11 @@ extension _MatchPlayerControls on _MatchViewState {
       final twoRowBoard = BoardGeometry(
         Size(bounds.maxWidth, mapHeight - twoRowHeight),
       );
+      // Three tiles fit side by side. Two rows would strand the third.
+      final threeAcross = portrait && s.players.length == 3 && !singleColumn;
       final twoRows =
           portrait &&
+          !threeAcross &&
           s.players.length > 2 &&
           !singleColumn &&
           twoRowBoard.isPortrait &&
@@ -341,6 +344,7 @@ extension _MatchPlayerControls on _MatchViewState {
           (bounds.maxWidth - barPadding.horizontal) / s.players.length -
           tileMargin;
       final width = switch (true) {
+        _ when threeAcross => (bounds.maxWidth - 8) / 3 - 6,
         _ when twoRows => (bounds.maxWidth - 8) / columns - 6,
         _ => switch (true) {
           _ when portrait =>
@@ -433,7 +437,7 @@ extension _MatchPlayerControls on _MatchViewState {
                                   Expanded(
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      alignment: Alignment.topCenter,
+                                      alignment: Alignment.center,
                                       child: Icon(
                                         i == s.actingSeat && winner == null
                                             ? Icons.flag_rounded

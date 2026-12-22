@@ -93,7 +93,11 @@ extension _MatchResourceTray on _MatchViewState {
       final preview = Text(
         '${actual(good) + change}',
         key: ValueKey('resource-preview-${good.name}'),
-        style: countStyle(),
+        style: actual(good) == 0 && change == 0
+            ? countStyle().copyWith(
+                color: gameColor(context, const Color(0xff8fa9ac)),
+              )
+            : countStyle(),
       );
       if (horizontal && change == 0) return preview;
       if (horizontal) {
@@ -146,6 +150,12 @@ extension _MatchResourceTray on _MatchViewState {
         delta(r) > 0 ? const Color(0xff73d9c0) : const Color(0xffe5c183);
     Widget tile(Resource r) {
       final onTap = tapFor(r);
+      // Goods you have none of recede so the ones you hold stand out.
+      final empty = actual(r) == 0 && delta(r) == 0;
+      final icon = Opacity(
+        opacity: empty ? .4 : 1,
+        child: ResourceIcon(r, size: tight ? 20 : 27),
+      );
       return Tooltip(
         waitDuration: const Duration(milliseconds: 500),
         message: switch (true) {
@@ -183,15 +193,24 @@ extension _MatchResourceTray on _MatchViewState {
                   vertical: horizontal ? 4 : 0,
                 ),
                 decoration: BoxDecoration(
-                  color: gameColor(
-                    context,
-                    const Color(0xff20323a),
-                    light: const Color(0xffeee9df),
-                  ),
+                  color: empty
+                      ? gameColor(
+                          context,
+                          const Color(0xff16262d),
+                          light: const Color(0xfff6f3ed),
+                        )
+                      : gameColor(
+                          context,
+                          const Color(0xff20323a),
+                          light: const Color(0xffeee9df),
+                        ),
                   borderRadius: BorderRadius.circular(8),
                   border: Border(
                     top: BorderSide(
-                      color: gameColor(context, _goodColor(r)),
+                      color: gameColor(
+                        context,
+                        _goodColor(r),
+                      ).withValues(alpha: empty ? .4 : 1),
                       width: 3,
                     ),
                   ),
@@ -215,12 +234,9 @@ extension _MatchResourceTray on _MatchViewState {
                           ? MainAxisSize.min
                           : MainAxisSize.max,
                       children: [
-                        if (horizontal) ...[
-                          ResourceIcon(r, size: tight ? 20 : 27),
-                          const SizedBox(width: 8),
-                        ],
+                        if (horizontal) ...[icon, const SizedBox(width: 8)],
                         quantity(r),
-                        if (!horizontal) ResourceIcon(r, size: tight ? 20 : 27),
+                        if (!horizontal) icon,
                       ],
                     ),
                     if (horizontal && delta(r) != 0)

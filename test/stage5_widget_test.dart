@@ -15,6 +15,10 @@ import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
+import 'resource_label_finder.dart';
+
+import 'package:stone_and_banner/ui/resource_label.dart';
+
 MatchState drafted({MatchBalance balance = MatchBalance.baseline}) {
   var s = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 44, balance: balance);
   for (var i = 0; i < 6; i++) {
@@ -150,7 +154,7 @@ void main() {
     await tester.ensureVisible(sheep);
     await tester.tap(sheep);
     await tester.pumpAndSettle();
-    expect(find.text('Exchange'), findsOneWidget);
+    expect(resourceLabel('Exchange', contains: true), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('trade-submit')));
     await tester.pumpAndSettle();
     expect(updated.players[0].stores[Resource.wood], woodBefore - 4);
@@ -196,21 +200,20 @@ void main() {
     }
     expect(
       tester
-          .widget<FilledButton>(find.widgetWithText(FilledButton, 'Send offer'))
+          .widget<FilledButton>(find.byKey(const ValueKey('trade-submit')))
           .onPressed,
       isNull,
     );
     final preview = find.byKey(const ValueKey('trade-offer-preview'));
-    String previewText() =>
-        tester.widget<Text>(preview).textSpan!.toPlainText();
-    expect(previewText(), 'Give\uFFFCGet');
+    String previewText() => tester.widget<ResourceLabel>(preview).text;
+    expect(previewText(), 'Send offer');
     await captureLayout(tester, 'trade-empty-summary');
     await tester.tap(find.byKey(const ValueKey('resource-tile-wood')));
     await tester.pump();
-    expect(previewText(), 'Give 1 wood\uFFFCGet');
-    expect(previewText(), isNot(contains('…')));
+    expect(previewText(), 'Send offer');
     await tester.tap(find.byKey(const ValueKey('trade-get-wool')));
     await tester.pump();
+    expect(previewText(), 'Offer 1 wood for 1 sheep');
 
     expect(find.byKey(const ValueKey('inline-trade-panel')), findsOneWidget);
     expect(find.byType(Dialog), findsNothing);

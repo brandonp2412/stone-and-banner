@@ -82,7 +82,7 @@ Tonal surfaces, restrained outlines, game art. Animate gameplay changes, not dec
 Modest 8–12dp radii. Hex tiles and circular tier markers define the game geometry.
 
 ## Components
-Build: outlined icon and cost, gold selection. Realm: illustrated headers, inline tier benefits, separate purchase. Available upgrades use branch accent. Keep persistent resource counts, active tab indication and compact Material dialogs.
+Costs use `CostChips`: one chip per good, coral with have/need (1/3) when short. Build: outlined icon and cost chips, gold selection, and a short note when the board blocks an affordable action. Realm: illustrated headers, inline tier benefits. Available upgrades get a branch-accent button; blocked ones state the reason and show no button. Match action buttons are 44dp with 10dp corners. Goods the player has none of fade in the tray. Keep persistent resource counts, active tab indication and compact Material dialogs.
 
 ## Do's and Don'ts
 - Do reuse existing art and theme mappings.

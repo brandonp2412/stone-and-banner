@@ -210,7 +210,7 @@ Future<void> captureProfile(
     await click('create-player-offer');
     await page.waitId('trade-submit', timeout: 10000);
     await snap('02-trade.png', ready: 'trade-submit');
-    if (!(await page.textId('trade-submit')).contains('Send offer')) {
+    if (!(await page.textId('trade-submit')).contains('Offer ')) {
       throw StateError('Player composer did not open');
     }
     // Start each composer from an independent, appropriate replay. A redesign of one

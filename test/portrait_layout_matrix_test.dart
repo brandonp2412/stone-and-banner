@@ -85,12 +85,12 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('create-player-offer')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 360));
-        checkVisible(tester, find.text('Send offer'), size);
+        checkVisible(tester, find.byKey(const ValueKey('trade-submit')), size);
         expect(tester.takeException(), isNull);
         await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 360));
-        checkVisible(tester, find.text('Exchange'), size);
+        checkVisible(tester, find.byKey(const ValueKey('trade-submit')), size);
         expect(tester.takeException(), isNull);
       });
 

@@ -72,7 +72,9 @@ void main() {
       expect(target.hitTestable(), findsOneWidget);
       expect(
         tester.getBottomRight(target).dy,
-        lessThan(tester.getTopLeft(find.text('Send offer')).dy),
+        lessThan(
+          tester.getTopLeft(find.byKey(const ValueKey('trade-submit'))).dy,
+        ),
       );
     }
     expect(tester.takeException(), isNull);

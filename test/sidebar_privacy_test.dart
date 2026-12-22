@@ -99,12 +99,8 @@ void main() {
     expect(find.text('Town Developments'), findsNothing);
     expect(find.byKey(const ValueKey('realm-developments')), findsOneWidget);
     expect(
-      tester
-          .widget<OutlinedButton>(
-            find.widgetWithText(OutlinedButton, 'Develop innovation'),
-          )
-          .onPressed,
-      isNull,
+      find.byKey(const ValueKey('develop-innovation')),
+      findsNothing,
       reason: 'Viewing the realm cannot grant off-turn development actions',
     );
     expect(tester.takeException(), isNull);

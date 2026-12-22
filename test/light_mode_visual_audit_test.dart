@@ -19,6 +19,7 @@ import 'package:stone_and_banner/ui/lan_room_page.dart';
 import 'package:stone_and_banner/ui/p2p_room_page.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
+import 'resource_label_finder.dart';
 
 Future<void> auditSetup(WidgetTester tester, Size size) async {
   SharedPreferences.setMockInitialValues({
@@ -140,12 +141,12 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('create-player-offer')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 380));
-        expect(find.text('Send offer'), findsOneWidget);
+        expect(resourceLabel('Offer ', contains: true), findsOneWidget);
         await golden(tester, 'player_trade');
         await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 380));
-        expect(find.text('Exchange'), findsOneWidget);
+        expect(resourceLabel('Exchange', contains: true), findsOneWidget);
         await golden(tester, 'bank_trade');
       });
 

@@ -51,7 +51,7 @@ void main() {
       '1',
     );
     expect(
-      find.widgetWithText(FilledButton, 'Exchange').evaluate().single.widget,
+      find.byKey(const ValueKey('trade-submit')).evaluate().single.widget,
       isA<FilledButton>().having(
         (button) => button.onPressed,
         'enabled',
