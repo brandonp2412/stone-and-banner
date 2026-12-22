@@ -422,7 +422,8 @@ class _Seat extends StatelessWidget {
 }
 
 /// A Guard as it appears on the board: a seat-coloured disc showing its
-/// strength, grey while inactive.
+/// strength. Without a colour it is shown rested: a dark disc with a thin
+/// grey ring.
 class _GuardToken extends StatelessWidget {
   const _GuardToken({required this.strength, this.color, this.size = 26});
 
@@ -431,25 +432,40 @@ class _GuardToken extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      color: color ?? const Color(0xff879699),
-      shape: BoxShape.circle,
-      border: Border.all(color: const Color(0xff182a32), width: size / 9),
-    ),
-    child: Text(
-      '$strength',
-      style: TextStyle(
-        fontSize: size * .46,
-        height: 1,
-        fontWeight: FontWeight.w800,
-        color: const Color(0xff102028),
+  Widget build(BuildContext context) {
+    const ink = Color(0xff0f1c22);
+    final active = color != null;
+    final accent = color ?? const Color(0xff879699);
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: active ? accent : const Color(0xff1d2c33),
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: active ? ink : accent,
+          width: size * (active ? .067 : .09),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x59000000),
+            blurRadius: 3,
+            offset: Offset(0, 1),
+          ),
+        ],
       ),
-    ),
-  );
+      child: Text(
+        '$strength',
+        style: TextStyle(
+          fontSize: size * .5,
+          height: 1,
+          fontWeight: FontWeight.w800,
+          color: active ? ink : accent,
+        ),
+      ),
+    );
+  }
 }
 
 /// Art with a round value badge on its lower right.

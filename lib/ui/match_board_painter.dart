@@ -423,6 +423,52 @@ class _TerrainPainter extends CustomPainter {
 // Board painters repaint on every animation frame; keep the label layouts.
 final _boardLabels = LaidOutTextCache(capacity: 256);
 
+/// A Guard token: a small seat-coloured disc with its strength. A rested
+/// Guard keeps its owner's colour as a thin ring and numeral on a dark disc,
+/// so it stays attributable while clearly reading as inactive.
+void _paintGuard(Canvas canvas, Offset c, GuardPiece guard, Color seat) {
+  const radius = 9.0;
+  const ink = Color(0xff0f1c22);
+  canvas.drawCircle(
+    c + const Offset(0, 1),
+    radius + .5,
+    Paint()
+      ..color = const Color(0x73000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.6),
+  );
+  if (guard.active) {
+    canvas.drawCircle(c, radius, Paint()..color = seat);
+    canvas.drawCircle(
+      c,
+      radius - 1.6,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = .8
+        ..color = const Color(0x40ffffff),
+    );
+    canvas.drawCircle(
+      c,
+      radius,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2
+        ..color = ink,
+    );
+    _paintBoardLabel(canvas, '${guard.rank.strength}', c, 10.5, ink);
+  } else {
+    canvas.drawCircle(c, radius, Paint()..color = const Color(0xff1d2c33));
+    canvas.drawCircle(
+      c,
+      radius - .8,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..color = seat,
+    );
+    _paintBoardLabel(canvas, '${guard.rank.strength}', c, 10.5, seat);
+  }
+}
+
 void _paintBoardLabel(
   Canvas canvas,
   String value,
@@ -1057,34 +1103,11 @@ class _Painter extends CustomPainter {
       }
     }
     for (final entry in state.guards.entries) {
-      final guard = entry.value;
-      final c = g.vertex(state.topology.vertices[entry.key]);
-      canvas.drawCircle(
-        c,
-        10,
-        Paint()
-          // A rested guard keeps its owner's colour as the outer ring, so
-          // deactivated knights stay attributable while the grey fill marks
-          // them as inactive. The band is four pixels wide so the two ring
-          // schemes stay legible at phone-scale boards.
-          ..color = guard.active
-              ? const Color(0xff182a32)
-              : seatColors[guard.owner],
-      );
-      canvas.drawCircle(
-        c,
-        6,
-        Paint()
-          ..color = guard.active
-              ? seatColors[guard.owner]
-              : const Color(0xff879699),
-      );
-      _paintBoardLabel(
+      _paintGuard(
         canvas,
-        '${guard.rank.strength}',
-        c,
-        11,
-        const Color(0xff102028),
+        g.vertex(state.topology.vertices[entry.key]),
+        entry.value,
+        seatColors[entry.value.owner],
       );
     }
     // Targets get a soft glow rather than heavy rings, so the pieces and
