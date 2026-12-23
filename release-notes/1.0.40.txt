@@ -1,0 +1,4 @@
+- Wrapped upgrade costs line up beside their labels
+- Build-row padding holds on desktop and guard costs line up
+- Build and Realm show missing goods; board and trade controls tidied
+- Removed friends no longer appear in Recently played with
