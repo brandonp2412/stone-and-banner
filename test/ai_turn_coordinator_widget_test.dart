@@ -1,5 +1,6 @@
 import 'board_target_helpers.dart';
 import 'p2p_trade_turn_ui_test.dart' show botOffersHuman;
+import 'strategy_cards_test.dart' show holding;
 
 import 'dart:convert';
 
@@ -7,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stone_and_banner/engine/cards.dart';
 import 'package:stone_and_banner/engine/match.dart';
 import 'package:stone_and_banner/main.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
@@ -321,6 +323,83 @@ void main() {
     expect(after.active, 0);
     expect(after.phase, isNot(MatchPhase.roll));
     expect(after.events.skip(before).whereType<RollDice>(), hasLength(1));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 31));
+  });
+
+  testWidgets('fast-forward leaves the roll to a Loaded Dice holder', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await startAi(tester);
+    final dynamic app = tester.state(find.byType(StoneBannerApp));
+    app.ai.pause();
+    var state = MatchEngine.newGame(
+      ['Ada', 'Ben', 'Cora'],
+      4613,
+      cardDeckVersion: 5,
+    );
+    for (var i = 0; i < 6; i++) {
+      state = MatchEngine.apply(
+        state,
+        PlaceVillage(MatchEngine.legalVertices(state).first),
+      );
+      state = MatchEngine.apply(
+        state,
+        PlaceRoad(MatchEngine.legalEdges(state).first),
+      );
+    }
+    final loaded = StrategyCards.funDefinitions.firstWhere(
+      (card) => card.power == CardPower.setRoll,
+    );
+    state = holding(
+      state.copyWith(active: 0),
+      loaded,
+    ).copyWith(active: 2, phase: MatchPhase.actions);
+    final before = state.events.length;
+    app.setState(() {
+      app.match = state;
+      app.aiSeats = <int>{1, 2};
+    });
+    app.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('fast-forward-bots')));
+    for (var tick = 0; tick < 300; tick++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      if (app.match.active == 0) break;
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(app.match.active, 0);
+    expect(app.match.phase, MatchPhase.roll);
+    expect(app.match.events.skip(before).whereType<RollDice>(), isEmpty);
+
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    }
+
+    // Play it on a phone, then roll the chosen total.
+    await tester.tap(find.byKey(const ValueKey('mobile-open-actions')));
+    await settle();
+    await tester.tap(find.byKey(ValueKey('hand-card-${loaded.id}-0')));
+    await settle();
+    await tester.tap(find.byKey(const ValueKey('card-roll-9')));
+    await settle();
+    expect(app.match.riggedRoll, 9);
+    if (find.byKey(const ValueKey('turn-roll')).evaluate().isEmpty) {
+      await tester.tap(find.byKey(const ValueKey('match-back-to-map')));
+      await settle();
+    }
+    await tester.tap(find.byKey(const ValueKey('turn-roll')));
+    await settle();
+    expect(app.match.dice, 9);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 31));
   });

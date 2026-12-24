@@ -91,6 +91,100 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  test('a cut route keeps Crown Road while longest and regains it if lost', () {
+    final base = longRoad();
+    final topology = base.topology;
+    var route = pathOfLength(topology, 8);
+    int joint(int i) {
+      final a = topology.edges[route[i]], b = topology.edges[route[i + 1]];
+      return {a.a, a.b}.intersection({b.a, b.b}).single;
+    }
+
+    // Seat 1's Guard stands off the route, one step from the junction.
+    MatchState cutAt(int i) {
+      final at = joint(i);
+      final spur = topology.vertices[at].edges.firstWhere(
+        (e) => !route.contains(e),
+      );
+      final link = topology.edges[spur];
+      final from = link.a == at ? link.b : link.a;
+      return MatchEngine.apply(
+        base.copyWith(
+          active: 1,
+          crownRoadHolder: 0,
+          roads: {for (final edge in route) edge: 0, spur: 1},
+          guards: {from: const GuardPiece(1, GuardRank.sentinel, true, -1)},
+        ),
+        MoveGuard(from, at),
+      );
+    }
+
+    bool hasSpur(int i) => topology.vertices[joint(i)].edges.length > 2;
+    MatchState pushOff(MatchState s, int at) {
+      final edge = topology.edges[route.first];
+      final end = edge.a == joint(0) ? edge.b : edge.a;
+      return MatchEngine.apply(
+        s.copyWith(
+          active: 0,
+          guards: {
+            ...s.guards,
+            end: const GuardPiece(0, GuardRank.warden, true, -1),
+          },
+        ),
+        MoveGuard(end, at),
+      );
+    }
+
+    final near = [1, 2].firstWhere(hasSpur);
+    final kept = cutAt(near);
+    expect(MatchEngine.crownRoad(kept, 0), route.length - near - 1);
+    expect(kept.crownRoadHolder, 0);
+    expect(pushOff(kept, joint(near)).crownRoadHolder, 0);
+
+    // One road shorter, the same kind of cut leaves only four.
+    route = route.sublist(1);
+    const middle = 3;
+    final lost = cutAt(middle);
+    expect(MatchEngine.crownRoad(lost, 0), 4);
+    expect(lost.crownRoadHolder, isNull);
+    final regained = pushOff(lost, joint(middle));
+    expect(MatchEngine.crownRoad(regained, 0), route.length);
+    expect(regained.crownRoadHolder, 0);
+  });
+
+  testWidgets('a cut that keeps Crown Road does not say it broke', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
+    final base = longRoad();
+    final route = pathOfLength(base.topology, 7);
+    final a = base.topology.edges[route[0]];
+    final b = base.topology.edges[route[1]];
+    final blocker = {a.a, a.b}.intersection({b.a, b.b}).single;
+    final before = base.copyWith(
+      crownRoadHolder: 0,
+      roads: {for (final edge in route) edge: 0},
+    );
+    final after = before.copyWith(
+      guards: {blocker: const GuardPiece(1, GuardRank.sentinel, true, 0)},
+      events: [...before.events, MoveGuard(0, blocker)],
+    );
+    Widget app(MatchState state) => MaterialApp(
+      home: MatchView(state: state, onEvent: (_) {}),
+    );
+    await tester.pumpWidget(app(before));
+    await tester.pump();
+    await tester.pumpWidget(app(after));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('ROAD CUT'), findsOneWidget);
+    expect(find.text('A: 7 → 6 roads'), findsOneWidget);
+    expect(find.text('Still the longest. Crown Road is kept.'), findsOneWidget);
+    expect(find.text('💔 CROWN ROAD BROKEN'), findsNothing);
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final reducedMotion in [false, true]) {
     testWidgets('guard breaks Crown Road; reduced motion $reducedMotion', (
       tester,

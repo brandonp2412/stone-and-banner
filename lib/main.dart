@@ -373,7 +373,12 @@ class _StoneBannerAppState extends State<StoneBannerApp>
         oneHumanMatch &&
         next.phase == MatchPhase.roll &&
         next.tactical == null &&
-        !aiSeats.contains(nextOwner);
+        !aiSeats.contains(nextOwner) &&
+        // Loaded Dice can only be played before the roll, so leave its holder
+        // to roll for themselves.
+        !next.current.cards.any(
+          (card) => card.definition.power == CardPower.setRoll,
+        );
     // Auto-skip publishes once at the human handoff, not once per bot.
     // Keep setup and manual fast-forward's existing boundary behavior.
     // The reducer, saves and AI still consume every legal event.

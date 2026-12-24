@@ -30,7 +30,7 @@ extension _MatchBoardEffects on _MatchViewState {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    '💔 CROWN ROAD BROKEN',
+                    _roadAwardLost ? '💔 CROWN ROAD BROKEN' : 'ROAD CUT',
                     style: TextStyle(
                       color: gameColor(context, const Color(0xffff8c83)),
                       fontSize: 19,
@@ -41,7 +41,12 @@ extension _MatchBoardEffects on _MatchViewState {
                     '${s.players[_brokenRoadOwner!].id}: $_roadBeforeBreak → $_roadAfterBreak roads'
                     '${_roadAwardLost ? ' · −2 Renown' : ''}',
                   ),
-                  const Text('One guard. Your grand road, in pieces.'),
+                  // A shorter road can still be the longest one.
+                  Text(
+                    _roadAwardLost
+                        ? 'One guard. Your grand road, in pieces.'
+                        : 'Still the longest. Crown Road is kept.',
+                  ),
                 ],
               ),
             ),

@@ -410,6 +410,10 @@ class _CardTopPanel extends StatelessWidget {
     // does and whether it has a target.
     final String? hint = switch (true) {
       _ when !draft.canAct => 'Play on your turn',
+      _
+          when draft.card.power == CardPower.setRoll &&
+              state.phase != MatchPhase.roll =>
+        'Play it next turn, before you roll',
       _ when draft.options.isEmpty => null,
       _ when draft.needsMap => 'Pick a glowing spot',
       _ when draft.choosesGive && draft.give == null =>
