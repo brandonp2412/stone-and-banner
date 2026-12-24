@@ -96,3 +96,39 @@ now fades directly and the card scales away. Across six repetitions, the
 median trial's peak raster time fell from 23.42 ms to 11.36 ms. Gaps over 25 ms
 fell from four to zero. The viewport tests cover portrait and landscape
 layout during the animation and verify that the card has no opacity ancestor.
+
+## Idle display stutter — 2026-12-24
+
+The remaining occasional stutter was the display, not the app. The S25 drops
+its panel to 24 Hz after a couple of seconds of a still board. When the dice
+start, it takes about 270 ms to return to 120 Hz, which covers the fastest part
+of the throw. Flutter's build and raster times stay normal throughout. Touching
+the screen speeds the panel up, so it mostly affects rolls that nobody tapped
+for: bots, and other players online.
+
+The pinned state is `test/fixtures/idle_bot_roll.json`: seed 85, 22 events in,
+a bot due to roll 4 + 4 after its usual 2.4 s pause.
+
+`DisplayRate` asks Android for the peak rate while the dice fly and releases it
+when they land. Five trials each, alternating in one run:
+
+| Dice flight (550 ms) | Original | Fixed |
+| --- | ---: | ---: |
+| Median worst frame gap | 66.7 ms | 8.6 ms |
+| Median frames drawn | 45 | 66 |
+| Rolls with gaps over 20 ms | 4 of 5 | 0 of 5 |
+
+The one original roll that did not stutter was the first after launch, before
+the display had idled.
+
+Rerun the perf test on a device, in about a minute plus the build:
+
+```sh
+python3 tool/profile_dice_roll.py 10.66.66.3:5555
+```
+
+It fails if fixed rolls stutter, and reports the run as inconclusive if the
+original behaviour does not. `test/display_rate_test.dart` replays the same roll
+in CI and checks the timing of the requests; only a device can measure frames.
+`tool/profile_dice_match.dart` plays a match against bots and prints a replay of
+any roll that stutters.

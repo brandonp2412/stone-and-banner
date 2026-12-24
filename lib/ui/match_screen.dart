@@ -42,6 +42,7 @@ import 'emote_icon.dart';
 import 'match_end_modal.dart';
 import 'board_event_effects.dart';
 import 'dice_roll.dart';
+import 'display_rate.dart';
 import 'bot_turn_transition.dart';
 import 'invasion_meter.dart';
 
@@ -231,7 +232,14 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     _mobilePage = null;
   });
   final _boardHoverPosition = ValueNotifier<Offset?>(null);
-  final _diceRoll = ValueNotifier<RollDice?>(null);
+  // An idle display would show the start of the throw at a crawl.
+  late final _diceRoll = ValueNotifier<RollDice?>(null)
+    ..addListener(
+      () => DisplayRate.setHeld(
+        this,
+        _rollingDice != null && !MediaQuery.disableAnimationsOf(context),
+      ),
+    );
   RollDice? get _rollingDice => _diceRoll.value;
   set _rollingDice(RollDice? value) => _diceRoll.value = value;
   bool _skipBotDice = false;
@@ -919,6 +927,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if (s.phase != MatchPhase.finished) P2pTransport.trackActiveMatch(false);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleMainActionKey);
     _boardHoverPosition.dispose();
+    DisplayRate.setHeld(this, false);
     _diceRoll.dispose();
     _turnSeconds.dispose();
     _discardClock.dispose();

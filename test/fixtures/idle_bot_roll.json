@@ -1,0 +1,137 @@
+{
+  "format": "stone-and-banner-replay-v1",
+  "invasionInvitesFromEvent": 0,
+  "raidPledgeFixFromEvent": 0,
+  "raidTieCardsFromEvent": 0,
+  "knightIsolationFromEvent": 0,
+  "cardDeckVersion": 4,
+  "raidInterval": 6,
+  "turnOrder": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "seed": 85,
+  "boardSeed": 85,
+  "balance": {
+    "reworkedRealmRewards": 1,
+    "realmRebalance": 1,
+    "capstoneBasicBonus": 1,
+    "catchupRate": 3,
+    "reliefRolls": 3,
+    "stoneworksTier": 2,
+    "innovationTier2Paper": 1,
+    "marketRate": 3,
+    "guildRate": 2,
+    "bazaarGoods": 2,
+    "raidBonusAfterFirst": 1,
+    "guardianHonourCap": 2,
+    "raidAidCap": 2,
+    "discardConsecutiveSevenProtection": 1,
+    "baseHandCapacity": 8,
+    "renownTarget": 17
+  },
+  "names": [
+    "Ada",
+    "Ben",
+    "Cora",
+    "Dee"
+  ],
+  "events": [
+    {
+      "type": "village",
+      "vertex": 44
+    },
+    {
+      "type": "road",
+      "edge": 57
+    },
+    {
+      "type": "village",
+      "vertex": 26
+    },
+    {
+      "type": "road",
+      "edge": 32
+    },
+    {
+      "type": "village",
+      "vertex": 34
+    },
+    {
+      "type": "road",
+      "edge": 42
+    },
+    {
+      "type": "village",
+      "vertex": 1
+    },
+    {
+      "type": "road",
+      "edge": 10
+    },
+    {
+      "type": "village",
+      "vertex": 32
+    },
+    {
+      "type": "road",
+      "edge": 39
+    },
+    {
+      "type": "village",
+      "vertex": 18
+    },
+    {
+      "type": "road",
+      "edge": 21
+    },
+    {
+      "type": "village",
+      "vertex": 7
+    },
+    {
+      "type": "road",
+      "edge": 15
+    },
+    {
+      "type": "village",
+      "vertex": 11
+    },
+    {
+      "type": "road",
+      "edge": 11
+    },
+    {
+      "type": "roll",
+      "chooseDiscards": true,
+      "first": 2,
+      "second": 5
+    },
+    {
+      "type": "bandit",
+      "tile": 4,
+      "victim": null
+    },
+    {
+      "type": "end",
+      "expiresOffers": true
+    },
+    {
+      "type": "roll",
+      "chooseDiscards": true,
+      "first": 4,
+      "second": 3
+    },
+    {
+      "type": "bandit",
+      "tile": 14,
+      "victim": null
+    },
+    {
+      "type": "end",
+      "expiresOffers": true
+    }
+  ]
+}

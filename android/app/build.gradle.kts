@@ -28,6 +28,9 @@ android {
 
     defaultConfig {
         applicationId = "nz.stone_and_banner"
+        // Benchmarks install beside the real app instead of over its saves:
+        // flutter build apk --profile --android-project-arg=benchmarkId=true
+        if (project.hasProperty("benchmarkId")) applicationIdSuffix = ".benchmark"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

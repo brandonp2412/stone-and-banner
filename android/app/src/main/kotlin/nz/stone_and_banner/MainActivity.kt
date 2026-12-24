@@ -62,6 +62,20 @@ class MainActivity : FlutterActivity() {
         UpdateJob.schedule(this)
     }
 
+    /** Asks for the fastest rate at this resolution, or lets the system choose. */
+    @Suppress("DEPRECATION") // Activity.getDisplay needs API 30.
+    private fun holdPeakRefreshRate(hold: Boolean) {
+        val display = windowManager.defaultDisplay
+        val current = display.mode
+        val peak = display.supportedModes.filter {
+            it.physicalWidth == current.physicalWidth &&
+                it.physicalHeight == current.physicalHeight
+        }.maxOf { it.refreshRate }
+        window.attributes = window.attributes.apply {
+            preferredRefreshRate = if (hold) peak else 0f
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         invitationChannel = MethodChannel(
@@ -91,6 +105,15 @@ class MainActivity : FlutterActivity() {
                     }
                 } catch (error: Exception) {
                     result.error("APP_UPDATES", error.message, null)
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stone_and_banner/display")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "holdPeakRate") {
+                    result.notImplemented()
+                } else {
+                    holdPeakRefreshRate(call.arguments == true)
+                    result.success(null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "stone_and_banner/lan")
