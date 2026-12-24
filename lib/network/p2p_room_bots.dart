@@ -162,12 +162,18 @@ extension _P2pRoomBots on P2pRoom {
   }
 
   void _pauseForDestruction(MatchState before, MatchState after) {
-    if (CardDestruction.between(before, after) == null) return;
-    _destructionPause.start(() {
-      if (_disposed) return;
-      _notifyRoomChanged();
-      _syncAi();
-    });
+    final loss = CardDestruction.between(before, after);
+    if (loss == null) return;
+    _destructionPause.start(
+      () {
+        if (_disposed) return;
+        _notifyRoomChanged();
+        _syncAi();
+      },
+      duration: CardDestruction.durationFor(
+        personal: !botSeats.contains(loss.owner),
+      ),
+    );
   }
 
   void _syncAi() {

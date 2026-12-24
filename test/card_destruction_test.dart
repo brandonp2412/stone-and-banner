@@ -70,6 +70,9 @@ void main() {
           power == CardPower.sabotageRoad ? null : structure,
         );
         expect(loss.annexed, power == CardPower.annex);
+        expect(loss.attacker, 0);
+        expect(loss.standsIn(after), isTrue);
+        expect(loss.standsIn(before), isFalse);
         expect(CardDestruction.between(after, after), isNull);
         final remoteBefore = RoomProtocol.readView(
           RoomProtocol.view(before, 1),
@@ -145,7 +148,7 @@ void main() {
         expect(room.skippingBots, isTrue);
         for (
           var i = 0;
-          i < 250 && room.authoritativeStateForTest!.events.length == committed;
+          i < 500 && room.authoritativeStateForTest!.events.length == committed;
           i++
         ) {
           await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -191,9 +194,64 @@ void main() {
       find.byKey(const ValueKey('card-destruction-effect')),
       findsOneWidget,
     );
-    await tester.pump(CardDestruction.duration);
+    expect(find.byKey(const ValueKey('own-loss-banner')), findsOneWidget);
+    expect(find.text('Your capital was destroyed'), findsOneWidget);
+    expect(find.byKey(const ValueKey('loss-marks')), findsNothing);
+    await tester.pump(CardDestruction.personalDuration);
     expect(find.byKey(const ValueKey('card-destruction-effect')), findsNothing);
+    expect(find.byKey(const ValueKey('own-loss-banner')), findsNothing);
+    // The mark outlives the bots' turns and goes once the loser ends theirs.
+    expect(find.byKey(const ValueKey('loss-marks')), findsOneWidget);
+    final mine = after.copyWith(active: 1, turnSerial: after.turnSerial + 1);
+    await tester.pumpWidget(frame(mine));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('loss-marks')), findsOneWidget);
+    await tester.pumpWidget(
+      frame(mine.copyWith(active: 2, turnSerial: mine.turnSerial + 1)),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('loss-marks')), findsNothing);
+    await tester.pumpAndSettle();
   });
+  for (final (viewer, reduced) in [(0, false), (1, true)]) {
+    testWidgets('capture seen by seat $viewer, reduced motion $reduced', (
+      tester,
+    ) async {
+      await portraitSetup(tester);
+      await tester.runAsync(loadTabletopArt);
+      final (before, play) = attack(CardPower.annex, Structure.town);
+      Widget frame(MatchState s) => MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(393, 852),
+            disableAnimations: reduced,
+          ),
+          child: Scaffold(
+            body: MatchView(state: s, visibleSeat: viewer, onEvent: (_) {}),
+          ),
+        ),
+      );
+      await tester.pumpWidget(frame(before));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(frame(MatchEngine.apply(before, play)));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(
+        find.byKey(const ValueKey('card-destruction-effect')),
+        reduced ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text('Your town was captured'),
+        viewer == 1 ? findsOneWidget : findsNothing,
+      );
+      await tester.pump(CardDestruction.personalDuration);
+      expect(find.byKey(const ValueKey('own-loss-banner')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('loss-marks')),
+        viewer == 1 ? findsOneWidget : findsNothing,
+      );
+      await tester.pumpAndSettle();
+    });
+  }
   for (final auto in [true, false]) {
     testWidgets(
       'offline ${auto ? 'auto' : 'manual'} skip publishes loss and resumes',
@@ -262,6 +320,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
         expect((app.match as MatchState).events.length, count);
         await tester.pump(CardDestruction.duration);
+        // The human's own loss holds the computers for longer.
+        expect((app.match as MatchState).events.length, count);
+        await tester.pump(CardDestruction.personalDuration);
         for (
           var i = 0;
           i < 20 && (app.match as MatchState).events.length == count;

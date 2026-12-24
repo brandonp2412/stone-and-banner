@@ -350,7 +350,20 @@ extension _MatchBoardView on _MatchViewState {
                 ),
               );
               final effects = <Widget>[
-                if (_destruction case final loss?)
+                if (_lossMarks.any(_showsLossMark))
+                  IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        key: const ValueKey('loss-marks'),
+                        painter: _LossMarkPainter(s, [
+                          ..._lossMarks.where(_showsLossMark),
+                        ]),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ),
+                if (_destruction case final loss?
+                    when !MediaQuery.disableAnimationsOf(context))
                   IgnorePointer(
                     child: RepaintBoundary(
                       child: CustomPaint(
@@ -359,11 +372,14 @@ extension _MatchBoardView on _MatchViewState {
                           s,
                           loss,
                           _destructionMotion,
+                          personal: loss.owner == viewerSeat,
                         ),
                         child: const SizedBox.expand(),
                       ),
                     ),
                   ),
+                if (_destruction case final loss? when loss.owner == viewerSeat)
+                  _lossBanner(loss, geometry),
                 if (!widget.fastForwardingBots && _destruction == null)
                   BoardEventEffects(
                     key: const ValueKey('board-event-effects'),

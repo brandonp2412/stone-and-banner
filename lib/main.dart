@@ -442,11 +442,16 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   void _presentDestruction(CardDestruction destruction) {
     _skipDisplayState = null;
     _cardDestruction = destruction;
-    _destructionPause.start(() {
-      if (!mounted) return;
-      setState(() => _cardDestruction = null);
-      _syncAi();
-    });
+    _destructionPause.start(
+      () {
+        if (!mounted) return;
+        setState(() => _cardDestruction = null);
+        _syncAi();
+      },
+      duration: CardDestruction.durationFor(
+        personal: !aiSeats.contains(destruction.owner),
+      ),
+    );
   }
 
   @override

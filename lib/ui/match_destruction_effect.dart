@@ -1,39 +1,263 @@
 part of 'match_screen.dart';
 
-/// Recreates the lost piece at its original board position and tears it apart.
+const _lossRed = Color(0xffff4b3e);
+
+Offset _lossCenter(BoardGeometry g, MatchState state, CardDestruction loss) {
+  if (loss.site != null) return g.vertex(state.topology.vertices[loss.target]);
+  final edge = state.topology.edges[loss.target];
+  return (g.vertex(state.topology.vertices[edge.a]) +
+          g.vertex(state.topology.vertices[edge.b])) /
+      2;
+}
+
+extension _LossBanner on _MatchViewState {
+  // The mark takes over once the animation has finished with that spot.
+  bool _showsLossMark(CardDestruction loss) =>
+      loss.owner == viewerSeat && loss != _destruction;
+
+  Widget _lossBanner(CardDestruction loss, BoardGeometry geometry) {
+    final piece = loss.site?.structure.name ?? 'road';
+    final attacker = switch (loss.attacker) {
+      final seat? => s.players[seat].id,
+      null => 'A rival',
+    };
+    final title = 'Your $piece was ${loss.annexed ? 'captured' : 'destroyed'}';
+    final detail = loss.annexed
+        ? '$attacker now owns it'
+        : '$attacker attacked you';
+    final upperHalf =
+        _lossCenter(geometry, s, loss).dy < geometry.size.height / 2;
+    final still = MediaQuery.disableAnimationsOf(context);
+    return IgnorePointer(
+      child: Align(
+        // Opposite half of the board, so it never covers the lost piece.
+        alignment: Alignment(0, upperHalf ? .72 : -.6),
+        child: FadeTransition(
+          opacity: _destructionMotion.drive(
+            TweenSequence<double>([
+              TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 5),
+              TweenSequenceItem(tween: ConstantTween(1), weight: 86),
+              TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 9),
+            ]),
+          ),
+          child: ScaleTransition(
+            scale: still
+                ? const AlwaysStoppedAnimation(1)
+                : _destructionMotion.drive(
+                    Tween(begin: 1.5, end: 1.0).chain(
+                      CurveTween(
+                        curve: const Interval(0, .1, curve: Curves.easeOutBack),
+                      ),
+                    ),
+                  ),
+            child: RepaintBoundary(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      key: const ValueKey('own-loss-banner'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xff5c120e),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _lossRed, width: 2),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x99000000), blurRadius: 18),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (loss.attacker case final seat?) ...[
+                                Container(
+                                  width: 12,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: seatColors[seat],
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 7),
+                              ],
+                              Text(
+                                detail,
+                                style: const TextStyle(
+                                  color: Color(0xffffe4ce),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Marks where the viewer lost a piece until they have finished a turn.
+class _LossMarkPainter extends CustomPainter {
+  const _LossMarkPainter(this.state, this.losses);
+
+  final MatchState state;
+  final List<CardDestruction> losses;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final g = BoardGeometry(size);
+    for (final loss in losses) {
+      final center = _lossCenter(g, state, loss);
+      final radius = (g.radius * .42).clamp(18.0, 44.0);
+      if (!loss.annexed) {
+        final scorch = Rect.fromCircle(center: center, radius: radius);
+        canvas.drawCircle(
+          center,
+          radius,
+          Paint()
+            ..shader = const RadialGradient(
+              colors: [Color(0xcc16110f), Color(0x9916110f), Color(0x0016110f)],
+              stops: [0, .5, 1],
+            ).createShader(scorch),
+        );
+      }
+      for (final (color, width) in [
+        (const Color(0xcc1b0503), 6.0),
+        (_lossRed, 3.0),
+      ]) {
+        final paint = Paint()
+          ..color = color
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..strokeCap = StrokeCap.round;
+        canvas.drawCircle(center, radius, paint);
+        if (!loss.annexed) {
+          final arm = radius * .34;
+          canvas.drawLine(
+            center - Offset(arm, arm),
+            center + Offset(arm, arm),
+            paint,
+          );
+          canvas.drawLine(
+            center + Offset(arm, -arm),
+            center + Offset(-arm, arm),
+            paint,
+          );
+        }
+      }
+      if (loss.annexed) {
+        _paintCaptureFlag(
+          canvas,
+          center + Offset(radius * .72, -radius * .3),
+          radius * .9,
+          seatColors[state.sites[loss.target]!.owner],
+        );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LossMarkPainter oldDelegate) =>
+      oldDelegate.state.topology != state.topology ||
+      !listEquals(oldDelegate.losses, losses);
+}
+
+void _paintCaptureFlag(Canvas canvas, Offset foot, double height, Color color) {
+  final top = foot - Offset(0, height);
+  final cloth = Path()
+    ..moveTo(top.dx, top.dy)
+    ..lineTo(top.dx + height * .62, top.dy + height * .2)
+    ..lineTo(top.dx, top.dy + height * .44)
+    ..close();
+  canvas.drawLine(
+    foot,
+    top,
+    Paint()
+      ..color = const Color(0xff1b0f0a)
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round,
+  );
+  canvas.drawPath(cloth, Paint()..color = color);
+  canvas.drawPath(
+    cloth,
+    Paint()
+      ..color = const Color(0xff1b0f0a)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeJoin = StrokeJoin.round,
+  );
+}
+
+/// Recreates the lost piece at its original board position, then tears it apart
+/// or hands it to its captor. The viewer's own losses are spotlit first.
 class _DestructionPainter extends CustomPainter {
-  _DestructionPainter(this.state, this.loss, this.motion)
-    : super(repaint: motion);
+  _DestructionPainter(
+    this.state,
+    this.loss,
+    this.motion, {
+    required this.personal,
+  }) : super(repaint: motion);
 
   final MatchState state;
   final CardDestruction loss;
   final Animation<double> motion;
+  final bool personal;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = motion.value;
-    if (t >= 1) return;
+    if (motion.value >= 1) return;
     final g = BoardGeometry(size);
+    // Own losses hold on the intact piece first, and on the aftermath last.
+    final t = personal
+        ? ((motion.value - .22) / .52).clamp(0.0, 1.0)
+        : motion.value;
+    if (personal) _paintSpotlight(canvas, size, g);
     final site = loss.site;
     final edge = site == null ? state.topology.edges[loss.target] : null;
     final a = edge == null ? null : g.vertex(state.topology.vertices[edge.a]);
     final b = edge == null ? null : g.vertex(state.topology.vertices[edge.b]);
-    final center = site == null
-        ? (a! + b!) / 2
-        : g.vertex(state.topology.vertices[loss.target]);
+    final center = _lossCenter(g, state, loss);
     final scale = switch (site?.structure) {
       Structure.capital => 1.5,
       Structure.town => 1.25,
       _ => 1.0,
     };
-    final radius = (g.radius * .9).clamp(38.0, 90.0) * scale;
+    final radius =
+        (g.radius * .9).clamp(38.0, 90.0) * scale * (personal ? 1.35 : 1);
     final blast = ((t - .15) / .85).clamp(0.0, 1.0);
     final fade = 1 - blast;
     final ownerColor = seatColors[loss.owner];
     final shake = math.sin(t * 95) * 3 * (1 - blast);
     final collapse = Curves.easeInCubic.transform((t / .58).clamp(0.0, 1.0));
 
-    if (site != null) {
+    if (loss.annexed) {
+      _paintCapture(canvas, g, center, radius, t);
+    } else if (site != null) {
       final bounds = _siteSpriteBounds(g, center, site);
       final sprite = _tabletopArt['${site.structure.name}${site.owner}'];
       canvas.save();
@@ -81,7 +305,7 @@ class _DestructionPainter extends CustomPainter {
       }
     }
 
-    if (blast > 0) {
+    if (blast > 0 && !loss.annexed) {
       final expansion = Curves.easeOutCubic.transform(blast);
       final glow = Rect.fromCircle(
         center: center,
@@ -157,6 +381,8 @@ class _DestructionPainter extends CustomPainter {
       }
     }
 
+    // The viewer's own loss has a full banner instead of this small label.
+    if (personal) return;
     final name = site?.structure.name.toUpperCase() ?? 'ROAD';
     final message = loss.annexed ? '$name CAPTURED' : '$name DESTROYED';
     TextSpan span(Color ink) => TextSpan(
@@ -193,9 +419,98 @@ class _DestructionPainter extends CustomPainter {
     text.paint(canvas, clamped);
   }
 
+  /// Dims the rest of the board and closes a ring on the piece under attack.
+  void _paintSpotlight(Canvas canvas, Size size, BoardGeometry g) {
+    final m = motion.value;
+    final center = _lossCenter(g, state, loss);
+    final hold = math.min(m / .08, (1 - m) / .12).clamp(0.0, 1.0);
+    final hole = (g.radius * 1.5).clamp(60.0, 150.0);
+    final dark = const Color(0xff120302).withValues(alpha: .66 * hold);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [dark.withValues(alpha: 0), dark.withValues(alpha: 0), dark],
+          stops: const [0, .6, 1],
+        ).createShader(Rect.fromCircle(center: center, radius: hole)),
+    );
+    final close = Curves.easeOutCubic.transform((m / .2).clamp(0.0, 1.0));
+    final pulse = m < .22 ? 0.0 : math.sin((m - .22) * 40) * 2;
+    canvas.drawCircle(
+      center,
+      ui.lerpDouble(size.longestSide * .6, hole * .62, close)! + pulse,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = _lossRed.withValues(alpha: hold),
+    );
+  }
+
+  /// The board already shows the captor's building. Peel the old one off it
+  /// and plant the captor's flag.
+  void _paintCapture(
+    Canvas canvas,
+    BoardGeometry g,
+    Offset center,
+    double radius,
+    double t,
+  ) {
+    final site = loss.site!;
+    final captor = seatColors[loss.attacker ?? site.owner];
+    final bounds = _siteSpriteBounds(g, center, site);
+    final sweep = Curves.easeInOut.transform((t / .5).clamp(0.0, 1.0));
+    if (sweep < 1) {
+      final line = bounds.bottom - bounds.height * sweep;
+      final sprite = _tabletopArt['${site.structure.name}${site.owner}'];
+      canvas.save();
+      canvas.clipRect(
+        Rect.fromLTRB(bounds.left, bounds.top, bounds.right, line),
+      );
+      if (sprite != null) {
+        _paintTabletop(canvas, sprite, bounds);
+      } else {
+        canvas.drawRect(bounds, Paint()..color = seatColors[site.owner]);
+      }
+      canvas.restore();
+      if (sweep > 0) {
+        canvas.drawLine(
+          Offset(bounds.left - 6, line),
+          Offset(bounds.right + 6, line),
+          Paint()
+            ..color = captor
+            ..strokeWidth = 4
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+    final wave = ((t - .45) / .55).clamp(0.0, 1.0);
+    if (wave > 0 && wave < 1) {
+      canvas.drawCircle(
+        center,
+        radius * (.3 + Curves.easeOutCubic.transform(wave)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 7 * (1 - wave) + 1
+          ..color = captor.withValues(alpha: 1 - wave),
+      );
+    }
+    final plant = ((t - .4) / .2).clamp(0.0, 1.0);
+    if (plant > 0) {
+      final drop = 1 - Curves.bounceOut.transform(plant);
+      _paintCaptureFlag(
+        canvas,
+        Offset(bounds.right - 2, bounds.center.dy - drop * bounds.height),
+        bounds.height * .9,
+        captor,
+      );
+    }
+  }
+
   static final _bannerText = LaidOutTextCache(capacity: 16);
 
   @override
   bool shouldRepaint(covariant _DestructionPainter oldDelegate) =>
-      oldDelegate.loss != loss || oldDelegate.state != state;
+      oldDelegate.loss != loss ||
+      oldDelegate.state != state ||
+      oldDelegate.personal != personal;
 }

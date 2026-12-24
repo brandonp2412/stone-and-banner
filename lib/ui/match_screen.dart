@@ -248,17 +248,23 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   late final AnimationController _boardEntrance;
   late final Animation<double> _boardEntranceScale;
   late final Animation<double> _roadReveal;
-  late final _destructionMotion =
+  late final AnimationController _destructionMotion =
       AnimationController(
         vsync: this,
         duration: CardDestruction.duration,
+        // Reduced motion still shows the loss banner for its full time.
+        animationBehavior: AnimationBehavior.preserve,
         value: 1,
       )..addStatusListener((status) {
+        DisplayRate.setHeld(_destructionMotion, status.isAnimating);
         if (status == AnimationStatus.completed && mounted) {
           setState(() => _destruction = null);
         }
       });
   CardDestruction? _destruction;
+
+  /// Losses each player has not yet had a whole turn to notice.
+  final _lossMarks = <CardDestruction>[];
   int? _animatedRoad;
   int? _animatedRoadStart;
   Timer? _turnClock;
@@ -923,6 +929,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    DisplayRate.setHeld(_destructionMotion, false);
     _destructionMotion.dispose();
     if (s.phase != MatchPhase.finished) P2pTransport.trackActiveMatch(false);
     FocusManager.instance.removeEarlyKeyEventHandler(_handleMainActionKey);
@@ -1095,9 +1102,28 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
             explicitDestruction != oldWidget.cardDestruction
         ? explicitDestruction
         : CardDestruction.between(oldWidget.state, s);
-    if (destruction != null && !MediaQuery.disableAnimationsOf(context)) {
+    if (s.seed != oldWidget.state.seed) {
+      _lossMarks.clear();
+    } else {
+      final endedTurn = s.turnSerial != oldWidget.state.turnSerial
+          ? oldWidget.state.active
+          : null;
+      _lossMarks.removeWhere(
+        (loss) =>
+            loss.owner == endedTurn ||
+            loss.eventCount > s.events.length ||
+            !loss.standsIn(s),
+      );
+    }
+    if (destruction != null) _lossMarks.add(destruction);
+    final personalLoss = destruction?.owner == viewerSeat;
+    if (destruction != null &&
+        (personalLoss || !MediaQuery.disableAnimationsOf(context))) {
       _destruction = destruction;
       _mobilePage = null;
+      _destructionMotion.duration = CardDestruction.durationFor(
+        personal: personalLoss,
+      );
       _destructionMotion.forward(from: 0);
     }
     final newEvents = s.seed == oldWidget.state.seed

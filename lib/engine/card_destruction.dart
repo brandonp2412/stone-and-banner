@@ -11,13 +11,31 @@ class CardDestruction {
     required this.owner,
     this.site,
     this.annexed = false,
+    this.attacker,
   });
 
   final int seed, eventCount, target, owner;
   final Site? site;
   final bool annexed;
 
+  /// Null when a late snapshot spans several turns and hides who did it.
+  final int? attacker;
+
   static const duration = Duration(milliseconds: 1700);
+
+  /// Losing your own piece gets a longer presentation than watching a rival's.
+  static const personalDuration = Duration(milliseconds: 3400);
+
+  static Duration durationFor({required bool personal}) =>
+      personal ? personalDuration : duration;
+
+  /// Whether the lost piece is still missing, or still in the captor's hands.
+  bool standsIn(MatchState state) => switch (site) {
+    null => !state.roads.containsKey(target),
+    _ when annexed =>
+      state.sites[target] != null && state.sites[target]!.owner != owner,
+    _ => !state.sites.containsKey(target),
+  };
 
   static CardDestruction? between(MatchState before, MatchState after) {
     if (before.seed != after.seed ||
@@ -33,6 +51,10 @@ class CardDestruction {
     )) {
       return null;
     }
+    // Only the active player can play a card, so within one turn they did it.
+    final attacker = before.turnSerial == after.turnSerial
+        ? before.active
+        : null;
     for (final road in before.roads.entries) {
       if (!after.roads.containsKey(road.key)) {
         return CardDestruction(
@@ -40,6 +62,7 @@ class CardDestruction {
           eventCount: after.events.length,
           target: road.key,
           owner: road.value,
+          attacker: attacker,
         );
       }
     }
@@ -54,6 +77,7 @@ class CardDestruction {
           owner: site.owner,
           site: site,
           annexed: next != null,
+          attacker: next?.owner ?? attacker,
         );
       }
     }
@@ -66,16 +90,16 @@ class DestructionPause {
   Timer? _timer;
   bool get active => _timer?.isActive ?? false;
 
-  void start(void Function() resume) {
+  void start(
+    void Function() resume, {
+    Duration duration = CardDestruction.duration,
+  }) {
     cancel();
     // Allow a frame for the board to publish before the animation starts.
-    _timer = Timer(
-      CardDestruction.duration + const Duration(milliseconds: 150),
-      () {
-        _timer = null;
-        resume();
-      },
-    );
+    _timer = Timer(duration + const Duration(milliseconds: 150), () {
+      _timer = null;
+      resume();
+    });
   }
 
   void cancel() {
