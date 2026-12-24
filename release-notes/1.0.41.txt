@@ -1,0 +1,5 @@
+- Losing a building or road is much harder to miss: the board dims, a banner names the attacker, and the spot stays marked until you finish your next turn
+- Captured buildings now change hands instead of collapsing
+- Dice no longer stutter on phones that slow their screen down when idle
+- Fast-forward stops before your roll if you hold Loaded Dice
+- If your road is cut but still the longest, the game says you kept Crown Road
