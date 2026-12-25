@@ -334,16 +334,7 @@ class _LanRoomPageState extends State<LanRoomPage> {
                 _ => null,
               },
             ),
-          if (client.error != null)
-            MaterialBanner(
-              content: Text(client.error!),
-              actions: [
-                TextButton(
-                  onPressed: () => setState(() => client.error = null),
-                  child: const Text('Dismiss'),
-                ),
-              ],
-            ),
+          if (state != null && client.error != null) _errorBanner(),
           if (state == null && MediaQuery.sizeOf(context).width < 900)
             SafeArea(
               bottom: false,
@@ -385,10 +376,24 @@ class _LanRoomPageState extends State<LanRoomPage> {
                 ],
               ),
             ),
+          // Before the match, show errors under the page so they cannot push
+          // the lobby down.
+          if (state == null && client.error != null)
+            SafeArea(top: false, child: _errorBanner()),
         ],
       ),
     );
   }
+
+  Widget _errorBanner() => MaterialBanner(
+    content: Text(client.error!),
+    actions: [
+      TextButton(
+        onPressed: () => setState(() => client.error = null),
+        child: const Text('Dismiss'),
+      ),
+    ],
+  );
 
   Widget _setup() => Center(
     child: ConstrainedBox(
@@ -478,26 +483,39 @@ class _LanRoomPageState extends State<LanRoomPage> {
                 ),
               ],
             ),
-            if (_searching) const LinearProgressIndicator(),
-            for (final room in _nearby)
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.wifi),
-                  title: Text('Room ${room.code}'),
-                  subtitle: Text(
-                    '${room.players} of ${room.capacity} players · ${room.address}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () {
-                    address.text = room.invite;
-                    _createOrJoin();
-                  },
-                ),
+            // Reserve the progress bar and first result, so the fields below
+            // stay put while the search runs.
+            SizedBox(
+              height: 4,
+              child: _searching ? const LinearProgressIndicator() : null,
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 80),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final room in _nearby)
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.wifi),
+                        title: Text('Room ${room.code}'),
+                        subtitle: Text(
+                          '${room.players} of ${room.capacity} players · ${room.address}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          address.text = room.invite;
+                          _createOrJoin();
+                        },
+                      ),
+                    ),
+                  if (_nearby.isEmpty && !_searching)
+                    const Text(
+                      'No games found automatically? Paste the invite from your host.',
+                    ),
+                ],
               ),
-            if (_nearby.isEmpty && !_searching)
-              const Text(
-                'No games found automatically? Paste the invite from your host.',
-              ),
+            ),
             const SizedBox(height: 14),
             TextField(
               controller: address,
@@ -642,15 +660,13 @@ class _LanRoomPageState extends State<LanRoomPage> {
               ],
             ),
           ],
-          if (client.botCount > 0) ...[
-            const SizedBox(height: 8),
-            BotDifficultyPicker(
-              difficulty: client.botDifficulty,
-              onChanged: client.seat == 0 && client.connected && !client.started
-                  ? client.setBotDifficulty
-                  : null,
-            ),
-          ],
+          const SizedBox(height: 8),
+          BotDifficultyPicker(
+            difficulty: client.botDifficulty,
+            onChanged: client.seat == 0 && client.connected && !client.started
+                ? client.setBotDifficulty
+                : null,
+          ),
           for (var i = 0; i < client.capacity; i++)
             ListTile(
               key: ValueKey('lobby-player-$i'),
@@ -678,18 +694,26 @@ class _LanRoomPageState extends State<LanRoomPage> {
                   _ => null,
                 },
               ),
-              title: Text(switch (true) {
-                _ when i < client.players.length => client.players[i],
-                _ =>
-                  i < client.players.length + client.botCount
-                      ? 'Computer ${i + 1}'
-                      : 'Waiting for player…',
-              }),
+              title: Text(
+                switch (true) {
+                  _ when i < client.players.length => client.players[i],
+                  _ =>
+                    i < client.players.length + client.botCount
+                        ? 'Computer ${i + 1}'
+                        : 'Waiting for player…',
+                },
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              // Every seat has a subtitle, so rows keep their height as
+              // players join.
               subtitle: switch (true) {
                 _
-                    when i >= client.players.length ||
-                        client.botSeats.contains(i) =>
-                  null,
+                    when client.botSeats.contains(i) ||
+                        (i >= client.players.length &&
+                            i < client.players.length + client.botCount) =>
+                  const Text('Computer player'),
+                _ when i >= client.players.length => const Text('Open seat'),
                 _ => Text(switch (true) {
                   _ when i == client.seat => 'You',
                   _ =>

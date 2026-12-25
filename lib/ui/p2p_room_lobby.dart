@@ -83,6 +83,39 @@ extension _P2pRoomLobby on _P2pRoomPageState {
     ),
   );
 
+  /// Holds its place while the invitation is prepared, so nothing below it
+  /// moves when the link arrives.
+  Widget _copyInviteButton() {
+    final link = room.roomLink;
+    if (link == null) {
+      return FilledButton.icon(
+        onPressed: null,
+        icon: const Icon(Icons.copy),
+        label: Text(
+          room.signallingPreparing
+              ? 'Preparing invitation…'
+              : 'Invitation unavailable',
+        ),
+      );
+    }
+    return Semantics(
+      identifier: 'p2p-copy-invite',
+      child: FilledButton.icon(
+        key: ValueKey('p2p-copy-invite'),
+        onPressed: () async {
+          await Clipboard.setData(ClipboardData(text: link));
+          if (mounted) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(GameNotice.snackBar(context, 'Invitation copied'));
+          }
+        },
+        icon: const Icon(Icons.copy),
+        label: const Text('Copy room invitation'),
+      ),
+    );
+  }
+
   List<Widget> _lobbyControls() => [
     const MenuSection('Connection', icon: Icons.link),
     Semantics(
@@ -123,69 +156,20 @@ extension _P2pRoomLobby on _P2pRoomPageState {
           ),
         ],
       ),
-      if (room.botCount > 0) ...[
-        const SizedBox(height: 8),
-        BotDifficultyPicker(
-          difficulty: room.botDifficulty,
-          onChanged: room.started ? null : room.setBotDifficulty,
-        ),
-      ],
       const SizedBox(height: 8),
-      if (room.signallingPreparing) const Text('Preparing invitation…'),
-      if (room.roomLink case final String link) ...[
-        Semantics(
-          identifier: 'p2p-copy-invite',
-          child: FilledButton.icon(
-            key: ValueKey('p2p-copy-invite'),
-            onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: link));
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  GameNotice.snackBar(context, 'Invitation copied'),
-                );
-              }
-            },
-            icon: const Icon(Icons.copy),
-            label: const Text('Copy room invitation'),
-          ),
-        ),
-      ],
-    ] else if (room.oneLinkGuest && !room.connected) ...[
-      TextField(
-        controller: name,
-        decoration: const InputDecoration(
-          labelText: 'Player name',
-          border: OutlineInputBorder(),
-        ),
+      BotDifficultyPicker(
+        difficulty: room.botDifficulty,
+        onChanged: room.started ? null : room.setBotDifficulty,
       ),
       const SizedBox(height: 8),
-      OutlinedButton(
-        onPressed: () => room.retryName(name.text),
-        child: const Text('Retry with this name'),
-      ),
+      _copyInviteButton(),
     ] else if (room.answerLink case final String link) ...[
       _copy('response link', link),
       const SizedBox(height: 8),
       const Text('Send the response link to the host.'),
-      if (!room.connected) ...[
-        const SizedBox(height: 8),
-        TextField(
-          controller: name,
-          decoration: const InputDecoration(
-            labelText: 'Player name (must be unique)',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton(
-          onPressed: () => room.retryName(name.text),
-          child: const Text('Retry joining with this name'),
-        ),
-      ],
     ],
     const SizedBox(height: 8),
-    if (!room.isHost && room.botCount > 0)
-      BotDifficultyPicker(difficulty: room.botDifficulty),
+    if (!room.isHost) BotDifficultyPicker(difficulty: room.botDifficulty),
   ];
 
   List<Widget> _lobbyPlayers() => [
@@ -241,19 +225,25 @@ extension _P2pRoomLobby on _P2pRoomPageState {
             _ when room.botSeats.contains(i) => 'lobby-bot-$i',
             _ => i < room.players.length ? 'lobby-human-$i' : 'lobby-vacant-$i',
           },
-          child: Text(switch (true) {
-            _ when i < room.players.length =>
-              room.botSeats.contains(i)
-                  ? '${room.players[i]} · Bot'
-                  : room.players[i],
-            _ =>
-              room.botSeats.contains(i)
-                  ? 'Bot opponent (reserved)'
-                  : 'Waiting for player…',
-          }),
+          child: Text(
+            switch (true) {
+              _ when i < room.players.length =>
+                room.botSeats.contains(i)
+                    ? '${room.players[i]} · Bot'
+                    : room.players[i],
+              _ =>
+                room.botSeats.contains(i)
+                    ? 'Bot opponent (reserved)'
+                    : 'Waiting for player…',
+            },
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         ),
+        // Every seat has a subtitle, so rows keep their height as players join.
         subtitle: switch (true) {
-          _ when room.botSeats.contains(i) || i >= room.players.length => null,
+          _ when room.botSeats.contains(i) => const Text('Computer player'),
+          _ when i >= room.players.length => const Text('Open seat'),
           _ => Semantics(
             identifier:
                 i < room.connectedPlayers.length && room.connectedPlayers[i]
@@ -294,8 +284,11 @@ extension _P2pRoomLobby on _P2pRoomPageState {
       ),
   ];
 
+  /// Transient content goes last, so it can come and go without moving
+  /// anything else.
   List<Widget> _lobbyAdvanced() => [
     const SizedBox(height: 8),
+    _copyDiagnosticsButton(),
     if (room.isHost) ...[
       if (room.signallingError case final String error)
         Text(error, style: Theme.of(context).textTheme.bodySmall),
@@ -306,7 +299,27 @@ extension _P2pRoomLobby on _P2pRoomPageState {
           tilePadding: EdgeInsets.zero,
           children: [_manualPairing()],
         ),
+    ] else if (!room.connected &&
+        (room.oneLinkGuest || room.answerLink != null)) ...[
+      const SizedBox(height: 16),
+      TextField(
+        controller: name,
+        decoration: InputDecoration(
+          labelText: room.oneLinkGuest
+              ? 'Player name'
+              : 'Player name (must be unique)',
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 8),
+      OutlinedButton(
+        onPressed: () => room.retryName(name.text),
+        child: Text(
+          room.oneLinkGuest
+              ? 'Retry with this name'
+              : 'Retry joining with this name',
+        ),
+      ),
     ],
-    _copyDiagnosticsButton(),
   ];
 }

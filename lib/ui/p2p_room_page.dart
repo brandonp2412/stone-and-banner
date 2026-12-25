@@ -688,6 +688,40 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     );
   }
 
+  bool get _hasStatus => parseError != null || room.message != null;
+
+  Widget _statusBanner() => MaterialBanner(
+    content: Semantics(
+      identifier: 'p2p-status-banner',
+      child: Text(
+        parseError ?? room.message ?? 'Reconnecting to your multiplayer room…',
+      ),
+    ),
+    actions: [
+      if (room.roomId != null && room.canReconnectGuest)
+        TextButton(
+          onPressed: room.reconnectGuest,
+          child: const Text('Reconnect'),
+        ),
+      Semantics(
+        identifier: 'p2p-error-diagnostics',
+        child: TextButton.icon(
+          key: ValueKey('p2p-error-diagnostics'),
+          onPressed: _copyingDiagnostics ? null : _copyDiagnostics,
+          icon: const Icon(Icons.copy),
+          label: const Text('Copy diagnostics'),
+        ),
+      ),
+      TextButton(
+        onPressed: () => setState(() {
+          parseError = null;
+          room.message = null;
+        }),
+        child: const Text('Dismiss'),
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final game = room.game;
@@ -740,43 +774,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
         },
         body: Column(
           children: [
-            if (!(game != null && room.paused) &&
-                (parseError != null ||
-                    room.message != null ||
-                    (game == null && room.seat != null && !room.connected)))
-              MaterialBanner(
-                content: Semantics(
-                  identifier: 'p2p-status-banner',
-                  child: Text(
-                    parseError ??
-                        room.message ??
-                        'Reconnecting to your multiplayer room…',
-                  ),
-                ),
-                actions: [
-                  if (room.roomId != null && room.canReconnectGuest)
-                    TextButton(
-                      onPressed: room.reconnectGuest,
-                      child: const Text('Reconnect'),
-                    ),
-                  Semantics(
-                    identifier: 'p2p-error-diagnostics',
-                    child: TextButton.icon(
-                      key: ValueKey('p2p-error-diagnostics'),
-                      onPressed: _copyingDiagnostics ? null : _copyDiagnostics,
-                      icon: const Icon(Icons.copy),
-                      label: const Text('Copy diagnostics'),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() {
-                      parseError = null;
-                      room.message = null;
-                    }),
-                    child: const Text('Dismiss'),
-                  ),
-                ],
-              ),
+            if (game != null && !room.paused && _hasStatus) _statusBanner(),
             Expanded(
               child: switch (true) {
                 _ when game == null =>
@@ -931,6 +929,11 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                 ),
               },
             ),
+            // Before the match, show status under the page so it cannot push
+            // the lobby down.
+            if (game == null &&
+                (_hasStatus || (room.seat != null && !room.connected)))
+              SafeArea(top: false, child: _statusBanner()),
           ],
         ),
       ),

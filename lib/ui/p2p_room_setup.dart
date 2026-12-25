@@ -404,19 +404,6 @@ extension _P2pRoomSetup on _P2pRoomPageState {
       if (incoming?['type'] == 'offer' || incoming?['type'] == 'room') ...[
         if (incoming?['type'] == 'offer')
           const Text('Invitation received. Join to generate a response link.'),
-        if (room.joiningOneLink && room.joinStatus != null) ...[
-          const SizedBox(height: 8),
-          Text(room.joinStatus!),
-        ],
-        // A failed automatic or manual join must never be silent: the name
-        // field stays editable so the player can retry with a fix.
-        if (parseError case final String error) ...[
-          const SizedBox(height: 8),
-          Text(
-            error,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
-          ),
-        ],
         const SizedBox(height: 8),
         Semantics(
           identifier: 'p2p-join',
@@ -435,6 +422,20 @@ extension _P2pRoomSetup on _P2pRoomPageState {
             }),
           ),
         ),
+        // Below the button, so changing status never moves it.
+        if (room.joiningOneLink && room.joinStatus != null) ...[
+          const SizedBox(height: 8),
+          Text(room.joinStatus!),
+        ],
+        // A failed automatic or manual join must never be silent: the name
+        // field stays editable so the player can retry with a fix.
+        if (parseError case final String error) ...[
+          const SizedBox(height: 8),
+          Text(
+            error,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
       ],
     ],
   );
