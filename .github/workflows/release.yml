@@ -30,6 +30,10 @@ jobs:
       tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@a0102e0972be65f351c307e2d64b9314a57c8073 # v1
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
       - name: Bump, commit and tag
         id: tag
         env:
@@ -41,7 +45,7 @@ jobs:
           fi
           test "$GITHUB_REF" = refs/heads/main
           version="$(scripts/next_version.sh)"
-          python3 scripts/release_notes.py "release-notes/$version.txt"
+          bundle exec fastlane notes version:"$version"
           build="$(sed -n 's/^version: [^+]*+//p' pubspec.yaml)"
           sed -i "s/^version: .*/version: $version+$((build + 1))/" pubspec.yaml
           git config user.email "action@github.com"
@@ -290,7 +294,6 @@ jobs:
           RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
         run: |
           if ! gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
-            python3 scripts/release_notes.py "release-notes/${RELEASE_TAG#v}.txt"
             gh release create "$RELEASE_TAG" --verify-tag --title "Stone & Banner ${RELEASE_TAG#v}" --notes-file "release-notes/${RELEASE_TAG#v}.txt" --draft
           fi
           gh release upload "$RELEASE_TAG" dist/* --clobber
