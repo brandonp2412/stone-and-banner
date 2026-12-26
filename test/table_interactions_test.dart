@@ -93,6 +93,49 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('tapping as a turn change closes the emote wheel never leaves', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 850);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var leaveRequests = 0;
+    final state = tableWithSupplies();
+    Widget app(MatchState current) => MaterialApp(
+      home: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (_, _) => leaveRequests++,
+        child: MatchView(
+          state: current,
+          online: true,
+          viewingSeat: 0,
+          onEvent: (_) {},
+          onEmote: (_) {},
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(state));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('match-react')));
+    await tester.pumpAndSettle();
+    final wave = find.byKey(const ValueKey('emote-👋'));
+    expect(wave, findsOneWidget);
+
+    // The turn change closes the wheel, but its barrier is still on screen
+    // until the next frame.
+    await tester.pumpWidget(
+      app(state.copyWith(active: (state.active + 1) % state.players.length)),
+    );
+    await tester.tapAt(const Offset(5, 500));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(leaveRequests, 0);
+    expect(wave, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Fortify has a concise tooltip on long press', (tester) async {
     SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
     tester.view.devicePixelRatio = 1;

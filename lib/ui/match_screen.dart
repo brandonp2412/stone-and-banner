@@ -954,6 +954,13 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     super.dispose();
   }
 
+  /// Runs [action] once the current frame has fully finished. Navigator only
+  /// absorbs taps after closing a route between frames. Closing one inside a
+  /// post-frame callback leaves its barrier live for another frame, and a tap
+  /// on it then asks to leave the match.
+  void _afterFrame(VoidCallback action) => WidgetsBinding.instance
+      .addPostFrameCallback((_) => scheduleMicrotask(action));
+
   @override
   void didUpdateWidget(covariant MatchView oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -983,7 +990,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
               offer.id == _incomingDialogOfferId && _canReplyToIncoming(offer),
         )) {
       final offerId = _incomingDialogOfferId;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      _afterFrame(() {
         if (!mounted || _incomingDialogOfferId != offerId) return;
         final dialogContext = _incomingDialogContext;
         if (dialogContext == null || !dialogContext.mounted) return;
@@ -1030,7 +1037,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
     if (oldWidget.state.active != s.active ||
         (oldWidget.state.pendingDiscards.containsKey(viewerSeat) &&
             !s.pendingDiscards.containsKey(viewerSeat))) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      _afterFrame(() {
         if (mounted && !(ModalRoute.of(context)?.isCurrent ?? true)) {
           Navigator.of(context)
               .popUntil((route) => route == ModalRoute.of(context));
