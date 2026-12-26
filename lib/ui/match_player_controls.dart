@@ -172,20 +172,9 @@ extension _MatchPlayerControls on _MatchViewState {
     ),
   );
 
-  Widget _emoteAnchorTarget(double width) => CompositedTransformTarget(
+  Widget _emoteAnchorTarget() => CompositedTransformTarget(
     link: _emoteAnchor,
-    child: SizedBox(width: width, height: _emoteControlWidth),
-  );
-
-  Widget _emoteStrip() => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      for (final emoji in gameEmotes)
-        SizedBox(
-          width: _emoteControlWidth,
-          child: _emoteControl(emoji, () => _sendEmote(emoji)),
-        ),
-    ],
+    child: const SizedBox.square(dimension: _emoteControlWidth),
   );
 
   Widget _emoteButton() => Semantics(
@@ -275,7 +264,6 @@ extension _MatchPlayerControls on _MatchViewState {
     double availableHeight, {
     required List<double>? desktopWidths,
     required bool raidInPlayerBar,
-    required double reactionWidth,
   }) => LayoutBuilder(
     builder: (context, bounds) {
       final winner = MatchEngine.winner(s);
@@ -336,7 +324,7 @@ extension _MatchPlayerControls on _MatchViewState {
       final barPadding = EdgeInsets.fromLTRB(
         8,
         3,
-        portrait ? 0 : reactionWidth,
+        portrait ? 0 : _emoteControlWidth,
         3,
       );
       const tileMargin = 6.0;
@@ -588,12 +576,12 @@ extension _MatchPlayerControls on _MatchViewState {
         // the left-pinned HUD overlap the first player.
         final leadingGap = math.max(
           6.0,
-          (bounds.maxWidth - 8 - reactionWidth - tilesWidth) / 2 -
+          (bounds.maxWidth - 8 - _emoteControlWidth - tilesWidth) / 2 -
               _raidHudMaxWidth -
               2 * _desktopRaidMargin,
         );
         return Padding(
-          padding: EdgeInsets.fromLTRB(8, 3, reactionWidth, 3),
+          padding: EdgeInsets.fromLTRB(8, 3, _emoteControlWidth, 3),
           child: Row(
             children: [
               SizedBox(

@@ -70,19 +70,22 @@ void main() {
     expect(find.byKey(const ValueKey('emote-👋')), findsNothing);
     tester.view.physicalSize = const Size(1920, 900);
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('match-react')), findsNothing);
-    expect(find.byKey(const ValueKey('emote-👋')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('emote-👋')));
+    // Wide desktops use the same single button and menu as mobile.
+    final react = find.byKey(const ValueKey('match-react'));
+    expect(react.hitTestable(), findsOneWidget);
+    expect(wave, findsNothing);
+    await tester.tap(react);
+    await tester.pumpAndSettle();
+    await tester.tap(wave);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('realm-map')), findsOneWidget);
     expect(reactions, ['👋', '👋']);
     await tester.pumpWidget(app(state.copyWith(phase: MatchPhase.finished)));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('match-react')), findsNothing);
-    expect(wave.hitTestable(), findsOneWidget);
+    expect(react.hitTestable(), findsOneWidget);
+    expect(wave, findsNothing);
     tester.view.physicalSize = const Size(960, 900);
     await tester.pumpAndSettle();
-    final react = find.byKey(const ValueKey('match-react'));
     await tester.tap(react);
     await tester.pumpAndSettle();
     await tester.tap(wave);

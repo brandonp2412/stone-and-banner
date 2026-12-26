@@ -1524,11 +1524,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
         8 + playerWidth + _raidHudMaxWidth + 2 * _desktopRaidMargin + 6;
     final availableWidth =
         viewportWidth - MediaQuery.paddingOf(context).horizontal;
-    final stripWidth = _emoteControlWidth * gameEmotes.length;
-    final inlineEmotes = !mobile && availableWidth >= tableWidth + stripWidth;
-    final reactionWidth = inlineEmotes ? stripWidth : _emoteControlWidth;
     final raidInPlayerBar =
-        !mobile && availableWidth >= tableWidth + reactionWidth;
+        !mobile && availableWidth >= tableWidth + _emoteControlWidth;
     return PopScope(
       canPop: !_resourceComposerOpen && (!mobile || _mobilePage == null),
       onPopInvokedWithResult: (didPop, _) {
@@ -1560,10 +1557,8 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                               bounds.maxHeight,
                               desktopWidths: desktopWidths,
                               raidInPlayerBar: raidInPlayerBar,
-                              reactionWidth: reactionWidth,
                             ),
-                            if (!mobile && showEmote)
-                              _emoteAnchorTarget(reactionWidth),
+                            if (!mobile && showEmote) _emoteAnchorTarget(),
                           ],
                         ),
                       Expanded(
@@ -1864,7 +1859,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                 // The React control must never cover the mobile tabs.
                 top: MediaQuery.paddingOf(context).top + 2,
                 right: 1,
-                child: _emoteAnchorTarget(reactionWidth),
+                child: _emoteAnchorTarget(),
               ),
             if (_choosingCardTarget && !_resourceComposerOpen && !mobile)
               Positioned(
@@ -1916,7 +1911,7 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                   child: CompositedTransformFollower(
                     link: _emoteAnchor,
                     showWhenUnlinked: false,
-                    child: inlineEmotes ? _emoteStrip() : _emoteButton(),
+                    child: _emoteButton(),
                   ),
                 ),
               ),

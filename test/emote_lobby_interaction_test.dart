@@ -64,6 +64,7 @@ void main() {
     const Size(393, 852),
     const Size(844, 390),
     const Size(1440, 900),
+    const Size(1920, 1080),
   ]) {
     testWidgets('two-column reaction picker at ${size.width}x${size.height}', (
       tester,
@@ -148,9 +149,7 @@ void main() {
       await tester.runAsync(loadTabletopArt);
       await tester.pumpWidget(match(state));
       await tester.pump(const Duration(milliseconds: 1200));
-      final react = find.byKey(
-        ValueKey(size.width == 1920 ? 'emote-👋' : 'match-react'),
-      );
+      final react = find.byKey(const ValueKey('match-react'));
       expect(react.hitTestable(), findsOneWidget);
       final initial = tester.getRect(react);
       if (Platform.environment['STONE_CAPTURE'] == '1') {
@@ -175,13 +174,11 @@ void main() {
       await tester.tap(react);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      if (size.width != 1920) {
-        final wave = find.byKey(const ValueKey('emote-👋'));
-        await tester.ensureVisible(wave);
-        await tester.tap(wave);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-      }
+      final wave = find.byKey(const ValueKey('emote-👋'));
+      await tester.ensureVisible(wave);
+      await tester.tap(wave);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(sent, ['👋']);
       await tester.tap(find.byKey(const ValueKey('match-finale-review')));
       await tester.pumpAndSettle();

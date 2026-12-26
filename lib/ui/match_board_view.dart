@@ -577,11 +577,7 @@ extension _MatchBoardView on _MatchViewState {
               MediaQuery.sizeOf(context).width &&
           MediaQuery.sizeOf(context).width < 600)
         if (!widget.archivedReplay)
-          Positioned(
-            top: 8,
-            right: 1,
-            child: _emoteAnchorTarget(_emoteControlWidth),
-          ),
+          Positioned(top: 8, right: 1, child: _emoteAnchorTarget()),
       if (s.dice != null)
         Positioned(
           top: 52,
