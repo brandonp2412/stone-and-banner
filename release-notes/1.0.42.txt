@@ -1,0 +1,3 @@
+- Single button on desktop for emotes
+- Prevent emote tapping asking if you want to leave
+- Reduce CLS in multiplayer host screen
