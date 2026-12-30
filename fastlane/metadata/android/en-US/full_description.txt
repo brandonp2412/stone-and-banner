@@ -1,0 +1,22 @@
+Stone & Banner is a turn-based strategy board game for 3 to 6 players. Claim junctions on a hex map, gather wood, brick, wheat, wool and ore, trade with your rivals and grow your realm. The first ruler to reach 17 Renown wins.
+
+PLAY YOUR WAY
+• Offline against bots
+• Pass and play on one device, with a privacy screen between turns
+• With friends on the same local network
+• Online with friends over a direct peer-to-peer connection, with no account
+
+BUILD, TRADE AND DEFEND
+• Lay Roads, found Villages and grow them into Towns and Capitals
+• Trade with other players or the bank
+• Develop your realm through Innovation, Commerce and Governance
+• Play cards, recruit Guards and keep the Bandit off your land
+• Race for the Crown Road, the longest route on the board
+
+MADE FOR EVERY SCREEN
+• Phones in portrait or landscape, tablets and desktops
+• Light and dark themes
+• Matches save automatically, so you can carry on where you left off
+
+FREE AND OPEN SOURCE
+No ads, no in-app purchases, no tracking and no sign-in. Source code: https://github.com/brandonp2412/stone-and-banner

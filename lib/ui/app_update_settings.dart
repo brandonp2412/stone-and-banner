@@ -96,6 +96,9 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
   static final _sourceUrl = Uri.parse(
     'https://github.com/brandonp2412/stone-and-banner',
   );
+  static final _privacyUrl = _sourceUrl.replace(
+    path: '${_sourceUrl.path}/blob/main/PRIVACY.md',
+  );
   static final _releasesUrl = _sourceUrl.replace(
     path: '${_sourceUrl.path}/releases',
   );
@@ -171,6 +174,14 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
           title: const Text('Source code'),
           trailing: const Icon(Icons.open_in_new, size: 20),
           onTap: () => _openLink(_sourceUrl),
+        ),
+        ListTile(
+          key: const ValueKey<String>('settings-privacy-policy'),
+          dense: widget.compact,
+          contentPadding: padding,
+          title: const Text('Privacy policy'),
+          trailing: const Icon(Icons.open_in_new, size: 20),
+          onTap: () => _openLink(_privacyUrl),
         ),
       ],
     );

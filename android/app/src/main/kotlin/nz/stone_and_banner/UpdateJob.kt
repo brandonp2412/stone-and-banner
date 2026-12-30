@@ -165,7 +165,8 @@ class UpdateJob : JobService() {
         @Volatile var multiplayerActive = false
 
         private fun preferences(context: Context) = context.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
-        private fun supported(context: Context) = Build.VERSION.SDK_INT >= 31 &&
+        private fun supported(context: Context) = !BuildConfig.PLAY_STORE &&
+            Build.VERSION.SDK_INT >= 31 &&
             context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName != "com.android.vending"
 
         private fun enabled(context: Context) = supported(context) &&

@@ -9,6 +9,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// A Google Play build leaves out the GitHub self-updater, which Play forbids:
+// flutter build appbundle --android-project-arg=playStoreBuild=true
+val playStoreBuild = providers.gradleProperty("playStoreBuild").orNull == "true"
 val expectedSigner = "011ee1a6e4e5ecd675f67fbf3d78ad82614a7a7a3f24ed71cc9c417154a0f0fd"
 val signingProperties = Properties()
 val projectSigningFile = rootProject.file("key.properties")
@@ -41,6 +44,15 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("boolean", "PLAY_STORE", playStoreBuild.toString())
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    if (playStoreBuild) {
+        sourceSets.getByName("release").manifest.srcFile("src/play/AndroidManifest.xml")
     }
 
     signingConfigs {
