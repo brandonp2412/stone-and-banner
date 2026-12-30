@@ -7,8 +7,8 @@ const endpoint = process.env.SIGNAL_TEST_ENDPOINT ?? 'ws://127.0.0.1:8799/signal
 const freshKey = () => randomBytes(16).toString('hex');
 const clients = [];
 
-function connect(role, key) {
-  const socket = new WebSocket(endpoint + key + '?role=' + role);
+function connect(role, key, session) {
+  const socket = new WebSocket(endpoint + key + '?role=' + role + (session ? '&session=' + session : ''));
   clients.push(socket);
   const queue = [];
   const listeners = [];
@@ -100,6 +100,38 @@ try {
   returnHost.send({op:'host_ready'});
   assert.equal((await returnHost.receive('join')).peer,earlyPeer);
   console.log('PASS guest before host, host disconnect, same-link reconnect');
+
+  // A suspended phone never closes its socket. The same host must be able to
+  // replace it, while anyone else holding the room key must not.
+  const staleKey = freshKey(), session = freshKey();
+  const staleHost = connect('host', staleKey, session);
+  await staleHost.ready;
+  await staleHost.receive('ready');
+  staleHost.send({op:'host_ready'});
+  const strandedGuest = connect('guest', staleKey);
+  await strandedGuest.ready;
+  const strandedPeer = (await strandedGuest.receive('ready')).peer;
+  await staleHost.receive('join');
+  for (const wrong of [undefined, freshKey()]) {
+    const intruder = connect('host', staleKey, wrong);
+    await intruder.ready;
+    assert.equal((await intruder.receive('error')).code, 'host_busy');
+  }
+  const resumedHost = connect('host', staleKey, session);
+  await resumedHost.ready;
+  await resumedHost.receive('ready');
+  resumedHost.send({op:'host_ready'});
+  assert.equal((await resumedHost.receive('join')).peer, strandedPeer);
+  resumedHost.send({op:'offer',peer:strandedPeer,room:'99CFFF00',sdp:'resumed offer'});
+  assert.equal((await strandedGuest.receive('offer')).sdp, 'resumed offer');
+  strandedGuest.send({op:'answer',sdp:'resumed answer'});
+  assert.equal((await resumedHost.receive('answer')).sdp, 'resumed answer');
+  await assert.rejects(strandedGuest.receive('waiting', 1000),
+    undefined, 'the replaced socket must not report the host offline');
+  const resumedStatus = await (await fetch(endpoint.replace(/^ws/, 'http') + 'status/' + staleKey)).json();
+  assert.equal(resumedStatus.hostSocketCount, 1);
+  assert.equal(resumedStatus.state, 'host_ready');
+  console.log('PASS suspended host replaces its own dead socket; others cannot');
 
   // Previously installed clients don't send host_ready. Preserve their
   // ability to host on the new Worker without forcing app updates.

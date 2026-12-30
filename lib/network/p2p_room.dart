@@ -230,6 +230,13 @@ class P2pRoom extends ChangeNotifier {
   final Map<String, Future<void>> _acceptingAnswers = {};
   P2pSignalling? _signalling;
   String? _signallingKey;
+
+  /// Not saved in checkpoints: two tabs restoring one match would otherwise
+  /// keep replacing each other's signalling socket.
+  late final String _hostSession = _randomId(16);
+
+  /// Offers already generated, resent if the socket died before delivery.
+  final Map<String, String> _signalledOffers = {};
   Timer? _signallingRetry;
   int _signallingFailures = 0;
   String? roomLink, signallingError, joinStatus;

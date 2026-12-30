@@ -30,6 +30,7 @@ extension _P2pRoomSignalling on P2pRoom {
       final client = await P2pSignalling.connect(
         key,
         host: true,
+        hostSession: _hostSession,
         onDiagnostic: _recordSignalling,
         onMessage: (message) {
           if (_disposed) return;
@@ -44,6 +45,7 @@ extension _P2pRoomSignalling on P2pRoom {
             if (!_peerSeats.containsKey(peer)) {
               _rtc.close(peer);
               _invited.remove(peer);
+              _signalledOffers.remove(peer);
               _answered.remove(peer);
               _notifyRoomChanged();
             }
@@ -93,9 +95,23 @@ extension _P2pRoomSignalling on P2pRoom {
     final room = _room;
     final signalling = _signalling;
     if (_disposed || room == null || signalling == null) return;
+    if (_invited.contains(peer)) {
+      // The guest is asking again after a host reconnect, so the first offer
+      // may be lost. One still being generated uses the new socket when done.
+      final sdp = _signalledOffers[peer];
+      if (sdp != null) {
+        signalling.send({
+          'op': 'offer',
+          'peer': peer,
+          'room': room.id,
+          'sdp': sdp,
+        });
+      }
+      return;
+    }
     // Full/started rooms still negotiate a bounded number of channels so
     // a returning guest can authenticate with their original seat token.
-    if (_invited.contains(peer) || pendingInvites >= 5) {
+    if (pendingInvites >= 5) {
       signalling.send({'op': 'reject', 'peer': peer});
       return;
     }
@@ -107,8 +123,9 @@ extension _P2pRoomSignalling on P2pRoom {
         _rtc.close(peer);
         return;
       }
+      _signalledOffers[peer] = sdp;
       _recordDiagnostic('host signalled offer generated');
-      signalling.send({
+      _signalling?.send({
         'op': 'offer',
         'peer': peer,
         'room': room.id,
@@ -117,7 +134,8 @@ extension _P2pRoomSignalling on P2pRoom {
     } on Object catch (error) {
       _rtc.close(peer);
       _invited.remove(peer);
-      signalling.send({'op': 'reject', 'peer': peer});
+      _signalledOffers.remove(peer);
+      _signalling?.send({'op': 'reject', 'peer': peer});
       _recordDiagnostic('signalled offer failed: ${error.runtimeType}');
       if (!_disposed) _notifyRoomChanged();
     }

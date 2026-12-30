@@ -424,7 +424,7 @@ export class SignalRoom {
     }
     if (request.method === 'GET' &&
         new URL(request.url).pathname.includes('/signal/status/')) {
-      const hosts = this.state.getWebSockets('host');
+      const hosts = this._hosts();
       const guestCount = this.state.getWebSockets('guest').length;
       const hostReady = hosts.some(h => h.deserializeAttachment()?.ready === true);
       return new Response(JSON.stringify({
@@ -435,8 +435,22 @@ export class SignalRoom {
         serverTimeUtc: new Date().toISOString(),
       }), {headers: {'Content-Type': 'application/json', 'Cache-Control': 'no-store'}});
     }
-    const role = new URL(request.url).searchParams.get('role');
-    const activeHosts = this.state.getWebSockets('host');
+    const params = new URL(request.url).searchParams;
+    const role = params.get('role');
+    const session = /^[a-f0-9]{32}$/.test(params.get('session') ?? '')
+      ? params.get('session') : null;
+    if (role === 'host' && session) {
+      // A suspended phone leaves a dead socket that still looks open here. The
+      // same host may replace it. Guests know the room key but never the
+      // session, so they cannot take the room over.
+      for (const old of this._hosts()) {
+        const state = old.deserializeAttachment();
+        if (state.session !== session) continue;
+        old.serializeAttachment({...state, role: 'replaced', ready: false});
+        try { old.close(1000, 'Replaced by the same host'); } catch (_) { /* already closed */ }
+      }
+    }
+    const activeHosts = this._hosts();
     const guestCount = this.state.getWebSockets('guest').length;
     // Upgrade first: browsers hide 404/409 WebSocket bodies.
     const rejection = role === 'host' && activeHosts.length
@@ -450,7 +464,7 @@ export class SignalRoom {
     this.state.acceptWebSocket(server, [rejection ? 'rejected' : role]);
     server.serializeAttachment({
       role: rejection ? 'rejected' : role, peer,
-      ...(role === 'host' && !rejection ? {ready: false} : {}),
+      ...(role === 'host' && !rejection ? {ready: false, session} : {}),
     });
     if (role === 'host' && !rejection) {
       // Older Android/web builds do not send host_ready. Give modern clients
@@ -483,7 +497,13 @@ export class SignalRoom {
     return new Response(null, {status: 101, webSocket: client});
   }
 
-  _host() { return this.state.getWebSockets('host')[0]; }
+  // Replaced sockets keep their 'host' tag until they finish closing.
+  _hosts() {
+    return this.state.getWebSockets('host')
+      .filter(ws => ws.deserializeAttachment()?.role === 'host');
+  }
+
+  _host() { return this._hosts()[0]; }
 
   _announceHost(host) {
     for (const guest of this.state.getWebSockets('guest')) {

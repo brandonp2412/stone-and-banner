@@ -236,12 +236,15 @@ class P2pSignalling {
     }
   }
 
+  /// [hostSession] is a host-only secret that lets a reconnecting host replace
+  /// its own dead socket. Never share it with guests.
   static Future<P2pSignalling> connect(
     String roomKey, {
     required bool host,
     required void Function(Map<String, dynamic>) onMessage,
     required void Function(String) onError,
     required SignallingTrace onDiagnostic,
+    String? hostSession,
     String? serverEndpoint,
   }) async {
     if (!RegExp(r'^[a-f0-9]{32}$').hasMatch(roomKey)) {
@@ -263,7 +266,10 @@ class P2pSignalling {
       WebSocketChannel channel;
       try {
         channel = WebSocketChannel.connect(
-          Uri.parse('${serverEndpoint ?? endpoint}$roomKey?role=$role'),
+          Uri.parse(
+            '${serverEndpoint ?? endpoint}$roomKey?role=$role'
+            '${host && hostSession != null ? '&session=$hostSession' : ''}',
+          ),
         );
       } on Object catch (error) {
         lastFailure = error;
