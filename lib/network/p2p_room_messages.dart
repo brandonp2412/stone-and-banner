@@ -402,6 +402,8 @@ extension _P2pRoomMessages on P2pRoom {
         view = nextView;
         game = nextGame;
         hostCanUndo = (msg['canUndo'] as bool?) ?? false;
+        _hostSkippingBots = msg['skippingBots'] == true;
+        autoSkipBots = msg['autoSkipBots'] == true;
         _guestAwaitingSnapshot = false;
         _guestFirstSnapshot = false;
         _guestTurnRemainingMs = msg['turnRemainingMs'] as int?;
@@ -458,6 +460,8 @@ extension _P2pRoomMessages on P2pRoom {
         'generation': _room!.generation,
         'turnRemainingMs': _hostTurnRemainingMs,
         'canUndo': _room!.canUndoFor(seat),
+        'skippingBots': _broadcastSkipping || skippingBots,
+        'autoSkipBots': autoSkipBots,
         if (_undoBroadcast) 'undo': true,
         'view': RoomProtocol.view(state, seat),
       });
@@ -485,6 +489,10 @@ extension _P2pRoomMessages on P2pRoom {
   }
 
   void _broadcast() {
+    // The move that hands the turn back to a human ends the skip. Mark that
+    // snapshot as skipped too: a guest can receive a whole skipped bot turn
+    // between two frames and would otherwise animate its roll.
+    final skipping = skippingBots;
     final before = _lastEmoteState;
     final after = _room!.state;
     _lastEmoteState = after;
@@ -501,10 +509,12 @@ extension _P2pRoomMessages on P2pRoom {
     _saveCheckpoint();
     _refreshHost();
     _schedule();
+    _broadcastSkipping = skipping;
     for (final peer in _peerSeats.keys) {
       _sendLobby(peer);
       _stateFor(peer, _peerSeats[peer]!);
     }
+    _broadcastSkipping = false;
     _notifyRoomChanged();
   }
 }

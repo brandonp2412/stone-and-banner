@@ -802,12 +802,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                           ? _setAutoSkipBots
                           : null,
                       fastForwardingBots:
-                          room.isHost &&
-                          room.skippingBots &&
-                          !room.presentingDestruction,
+                          room.skippingBots && !room.presentingDestruction,
                       onFastForward:
-                          room.canFastForwardBots &&
-                              !(room.isHost && room.autoSkipBots)
+                          room.canFastForwardBots && !room.autoSkipBots
                           ? room.fastForwardBots
                           : null,
                       tradeReplyAllowed: canReplyToTrade,

@@ -171,12 +171,26 @@ class P2pRoom extends ChangeNotifier {
   final _destructionPause = DestructionPause();
   bool get presentingDestruction => _destructionPause.active;
   bool autoSkipBots = false;
-  bool get skippingBots =>
-      _fastForwardingBots ||
-      (autoSkipBots && botsActing && botSeats.contains(game?.actingSeat));
+
+  /// Whether the host is skipping the bots right now, as its last snapshot
+  /// said. A guest must present skipped bot turns the way the host does:
+  /// without it, every bot roll arrives as an ordinary animated roll.
+  bool _hostSkippingBots = false;
+  bool _broadcastSkipping = false;
+  bool get skippingBots => isHost
+      ? _fastForwardingBots ||
+            (autoSkipBots && botsActing && botSeats.contains(game?.actingSeat))
+      : _hostSkippingBots;
   void setAutoSkipBots(bool value) {
+    // A guest follows the host's setting, which arrives with each snapshot.
+    if (!isHost && started) return;
     autoSkipBots = value;
     _syncAi();
+    if (isHost && _room?.state != null) {
+      for (final peer in _peerSeats.keys) {
+        _stateFor(peer, _peerSeats[peer]!);
+      }
+    }
     notifyListeners();
   }
 
