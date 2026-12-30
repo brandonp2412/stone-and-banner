@@ -1,0 +1,2 @@
+- Hosting from an iPhone no longer gets stuck on "reconnecting" after you leave the game to send an invite
+- Friends who open the invite while the host is reconnecting can now join instead of being turned away
