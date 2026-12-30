@@ -274,6 +274,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     final friends = widget.friends;
     if (friends != null && friendsAvailable) {
       friends.onNotice = _friendNotice;
+      friends.leaveRoom = _leaveForInvitation;
       unawaited(
         friends.initialize().then((_) {
           if (mounted) room.setFriendIdentity(friends.id);
@@ -502,6 +503,16 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     },
   };
 
+  /// A friend's invitation was accepted from a notice while this room is open.
+  Future<bool> _leaveForInvitation() async {
+    if (room.roomId == null || room.hostClosed) {
+      _exitRoom();
+      return true;
+    }
+    await _requestLeave();
+    return _leaveApproved;
+  }
+
   Future<void> _requestLeave() async {
     if (_leavePromptOpen || _leaveApproved) return;
     if (room.roomId == null || room.hostClosed) {
@@ -583,6 +594,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     if (widget.friends case final friends?) {
       if (_flushingKey != null) friends.stopFlushing();
       if (friends.onNotice == _friendNotice) friends.onNotice = null;
+      if (friends.leaveRoom == _leaveForInvitation) friends.leaveRoom = null;
     }
     if (_browserBackProtected) P2pTransport.setRoomBackHandler(null);
     if (_serviceStarted) {

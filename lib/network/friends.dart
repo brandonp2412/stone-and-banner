@@ -179,9 +179,31 @@ class FriendsController extends ChangeNotifier {
     if (value || _closed) return;
     Timer.run(() {
       if (_closed || _roomActive) return;
+      // The player left the room to accept this invitation.
+      final accepted = _joinAfterLeaving;
+      _joinAfterLeaving = null;
+      if (accepted != null && !accepted.expired) {
+        join(accepted);
+        return;
+      }
       final waiting = inbox;
       if (waiting.isNotEmpty) onInvite?.call(waiting.last);
     });
+  }
+
+  /// Set by the open room page: asks to leave the room, and completes with
+  /// whether the player left.
+  Future<bool> Function()? leaveRoom;
+  FriendInvite? _joinAfterLeaving;
+
+  /// Joins [invite], first leaving the open room if there is one.
+  Future<void> joinLeavingRoom(FriendInvite invite) async {
+    if (invite.expired) return;
+    if (!roomActive) return join(invite);
+    final leave = leaveRoom;
+    if (leave == null) return;
+    _joinAfterLeaving = invite;
+    if (!await leave()) _joinAfterLeaving = null;
   }
 
   void Function(FriendInvite)? onInvite;

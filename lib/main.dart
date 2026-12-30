@@ -515,11 +515,37 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     );
   }
 
+  /// Join pressed on the brief notice shown for an invitation that came while
+  /// a room or another invitation was open.
+  Future<void> _joinFromNotice(FriendInvite invite) async {
+    messengerKey.currentState?.hideCurrentSnackBar();
+    if (!mounted || invite.expired) return;
+    if (_inviteDialogOpen) {
+      // The earlier invitation stays under Invitations on the Friends page.
+      _navigatorKey.currentState?.pop();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    await _friends.joinLeavingRoom(invite);
+  }
+
   Future<void> _showFriendInvite(FriendInvite invite) async {
     if (!mounted || invite.expired) return;
     if (_friends.roomActive || _inviteDialogOpen) {
       messengerKey.currentState?.showSnackBar(
-        GameNotice.snackBar(this.context, '${invite.name} invited you'),
+        GameNotice.snackBar(
+          this.context,
+          '${invite.name} invited you',
+          duration: const Duration(seconds: 10),
+          action: Semantics(
+            identifier: 'friend-invite-notice-join',
+            child: TextButton(
+              key: const ValueKey('friend-invite-notice-join'),
+              onPressed: () => unawaited(_joinFromNotice(invite)),
+              child: const Text('Join'),
+            ),
+          ),
+        ),
       );
       return;
     }
