@@ -1,0 +1,2 @@
+- The notice for a friend's invitation that arrives during a game now has a Join button
+- Added a privacy policy link in Settings
