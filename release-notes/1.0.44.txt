@@ -1,0 +1,2 @@
+- Joining a game hosted with bot turns skipped no longer replays every bot's dice roll
+- Animations stay smooth for guests while the host skips bot turns, and the fast-forward button no longer flashes up for them
