@@ -1,0 +1,44 @@
+name: Build Windows Store package
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit or branch to package
+        required: false
+        type: string
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  build-msix:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Build MSIX
+        run: dart run msix:create
+      - name: Verify package
+        shell: pwsh
+        run: |
+          $packages = @(Get-ChildItem build/windows/x64/runner/Release -Recurse -File -Filter '*.msix')
+          if ($packages.Count -ne 1) { throw "Expected one MSIX, found $($packages.Count)" }
+          Write-Host "MSIX: $($packages[0].Name) ($($packages[0].Length) bytes)"
+      - name: Upload MSIX
+        uses: actions/upload-artifact@v4
+        with:
+          name: stone-and-banner-store-msix
+          path: build/windows/x64/runner/Release/*.msix
+          if-no-files-found: error

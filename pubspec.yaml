@@ -18,6 +18,10 @@ dependencies:
   share_plus: ^13.3.1
   material_ui: any
 dev_dependencies:
+  msix:
+    git:
+      url: https://github.com/insertjokehere/msix.git
+      ref: msvc_redist
   dart_code_linter: 4.4.5
   analyzer: ^14.7.0
   args: ^2.7.0
@@ -52,3 +56,16 @@ flutter:
         - asset: assets/fonts/NotoSans-Regular.ttf
         - asset: assets/fonts/NotoSans-Bold.ttf
           weight: 700
+
+msix_config:
+  msstore_appId: 9NJ28TPH6DC2
+  display_name: Stone & Banner
+  publisher_display_name: Brandon Dick
+  identity_name: FrisbeeSoftware.StoneBanner
+  msix_version: 1.0.45.0
+  logo_path: web/icons/Icon-512.png
+  trim_logo: false
+  publisher: CN=BB0811CB-EED5-441C-BE1B-D31F391F76DE
+  capabilities: internetClient, internetClientServer, privateNetworkClientServer
+  windows_build_args: --dart-define=STONE_SIGNAL_ENABLED=true
+  store: true

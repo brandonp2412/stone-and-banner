@@ -48,6 +48,7 @@ jobs:
           bundle exec fastlane notes version:"$version"
           build="$(sed -n 's/^version: [^+]*+//p' pubspec.yaml)"
           sed -i "s/^version: .*/version: $version+$((build + 1))/" pubspec.yaml
+          sed -i "s/^  msix_version: .*/  msix_version: $version.0/" pubspec.yaml
           git config user.email "action@github.com"
           git config user.name "GitHub Action"
           git commit -am "Release $version [skip ci]"
