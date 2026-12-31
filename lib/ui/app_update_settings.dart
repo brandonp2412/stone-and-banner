@@ -96,9 +96,7 @@ class _AppUpdateSettingsState extends State<AppUpdateSettings>
   static final _sourceUrl = Uri.parse(
     'https://github.com/brandonp2412/stone-and-banner',
   );
-  static final _privacyUrl = _sourceUrl.replace(
-    path: '${_sourceUrl.path}/blob/main/PRIVACY.md',
-  );
+  static final _privacyUrl = Uri.parse('https://sb.dickhq.nz/privacy.html');
   static final _releasesUrl = _sourceUrl.replace(
     path: '${_sourceUrl.path}/releases',
   );
