@@ -1,7 +1,7 @@
 name: stone_and_banner
 description: "Turn-based strategy game of villages, trading, guards, raids and multiplayer."
 publish_to: none
-version: 1.0.46+4107
+version: 1.0.47+4108
 environment:
   sdk: ^3.13.4
 dependencies:
@@ -62,7 +62,7 @@ msix_config:
   display_name: Stone & Banner
   publisher_display_name: Brandon Dick
   identity_name: FrisbeeSoftware.StoneBanner
-  msix_version: 1.0.46.0
+  msix_version: 1.0.47.0
   logo_path: web/icons/Icon-512.png
   trim_logo: false
   publisher: CN=BB0811CB-EED5-441C-BE1B-D31F391F76DE
