@@ -25,6 +25,13 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
+      # Older tags predate the Store scripts; take them from main.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: store-tools
+          sparse-checkout: scripts
+          persist-credentials: false
       - name: Install Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -61,7 +68,7 @@ jobs:
         shell: pwsh
         env:
           PRODUCT_ID: ${{ secrets.PRODUCT_ID }}
-        run: ./scripts/finalize-msstore-rollout.ps1 -ProductId $env:PRODUCT_ID
+        run: ./store-tools/scripts/finalize-msstore-rollout.ps1 -ProductId $env:PRODUCT_ID
 
       - name: Publish to Microsoft Store
         shell: pwsh
@@ -85,7 +92,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "Microsoft Store publish failed with exit code $LASTEXITCODE."
           }
-          ./scripts/publish-store-notes.ps1 -ProductId $env:PRODUCT_ID -NotesFile $notes
+          ./store-tools/scripts/publish-store-notes.ps1 -ProductId $env:PRODUCT_ID -NotesFile $notes
           & msstore submission status $env:PRODUCT_ID
           if ($LASTEXITCODE -ne 0) {
             throw "Microsoft Store submission status verification failed with exit code $LASTEXITCODE."
