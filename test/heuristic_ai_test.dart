@@ -302,4 +302,36 @@ void main() {
       expect(MatchEngine.snapshot(again), MatchEngine.snapshot(state));
     }
   });
+
+  test('hard bots behind the raid leader leave the defence to the leader', () {
+    const ai = HeuristicAi();
+    var leader = 0, behind = 0;
+    for (final seed in [1, 2, 3, 4, 5, 6]) {
+      var state = MatchEngine.newGame(['Ada', 'Ben', 'Cora', 'Dov'], seed);
+      for (var i = 0; i < 6000 && state.phase != MatchPhase.finished; i++) {
+        final event = ai.choose(state)!;
+        final actor = state.actingSeat;
+        final odds = MatchEngine.raidOdds(state);
+        final defends =
+            event is RecruitGuard ||
+            event is ActivateGuard ||
+            event is PromoteGuard ||
+            event is FortifyTown ||
+            (event is RespondTactical && event.choice == TacticalChoice.aid);
+        if (defends && odds.containsKey(actor)) {
+          final top = odds.values.reduce((a, b) => a > b ? a : b);
+          if (odds[actor] == top) {
+            leader++;
+          } else {
+            behind++;
+          }
+        }
+        final view = AiActionAdapter.observe(state, actor);
+        state = AiActionAdapter.applySelected(state, view, event);
+      }
+    }
+    // Before raid-aware bots, players behind made about half of all defence.
+    expect(leader, greaterThan(0));
+    expect(behind / (leader + behind), lessThan(0.25));
+  });
 }

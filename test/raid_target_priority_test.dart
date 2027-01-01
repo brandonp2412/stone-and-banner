@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -14,7 +15,11 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 import 'match_end_modal_test.dart' show setup;
 
-MatchState raid({bool villagesOnlyLeader = false, bool tied = false}) {
+MatchState raid({
+  bool villagesOnlyLeader = false,
+  bool tied = false,
+  bool legacy = false,
+}) {
   final base = tableWithSupplies();
   final sites = {
     for (final entry in base.sites.entries)
@@ -48,6 +53,8 @@ MatchState raid({bool villagesOnlyLeader = false, bool tied = false}) {
         ),
     ],
     crownRoadHolder: villagesOnlyLeader ? other : null,
+    // Older recorded raids always hit the top-scoring owner.
+    weightedRaidsFromEvent: legacy ? 1 << 30 : 0,
   );
 }
 
@@ -60,8 +67,8 @@ MatchState resolve(MatchState state) =>
     MatchEngine.apply(state, const ResolveInvasion());
 
 void main() {
-  test('full current Renown outranks junction number', () {
-    final before = raid();
+  test('older raids: full current Renown outranks junction number', () {
+    final before = raid(legacy: true);
     final targets = eligible(before);
     final leader = before.sites[targets.last]!.owner;
     expect(
@@ -76,30 +83,27 @@ void main() {
     expect(after.lastInvasion, MatchEngine.invasionForecast(before));
   });
 
-  test(
-    'tied leaders retain the lowest eligible junction regardless of map order',
-    () {
-      final before = raid(tied: true);
-      final targets = eligible(before);
-      expect(
-        MatchEngine.score(before, before.sites[targets.first]!.owner),
-        MatchEngine.score(before, before.sites[targets.last]!.owner),
-      );
-      final after = resolve(before);
-      expect(after.sites[targets.first]!.structure, Structure.village);
-      expect(after.sites[targets.last]!.structure, Structure.town);
-      final reordered = before.copyWith(
-        sites: Map.fromEntries(before.sites.entries.toList().reversed),
-      );
-      expect(
-        MatchEngine.snapshot(resolve(reordered)),
-        MatchEngine.snapshot(after),
-      );
-    },
-  );
+  test('older raids: tied leaders keep the lowest junction regardless of map order', () {
+    final before = raid(tied: true, legacy: true);
+    final targets = eligible(before);
+    expect(
+      MatchEngine.score(before, before.sites[targets.first]!.owner),
+      MatchEngine.score(before, before.sites[targets.last]!.owner),
+    );
+    final after = resolve(before);
+    expect(after.sites[targets.first]!.structure, Structure.village);
+    expect(after.sites[targets.last]!.structure, Structure.town);
+    final reordered = before.copyWith(
+      sites: Map.fromEntries(before.sites.entries.toList().reversed),
+    );
+    expect(
+      MatchEngine.snapshot(resolve(reordered)),
+      MatchEngine.snapshot(after),
+    );
+  });
 
   test('village-only leader is skipped for next highest eligible player', () {
-    final before = raid(villagesOnlyLeader: true);
+    final before = raid(villagesOnlyLeader: true, legacy: true);
     final targets = eligible(before);
     final leader = before.crownRoadHolder!;
     expect(
@@ -118,7 +122,7 @@ void main() {
   });
 
   test('a fort protects the leading building and successful defence prevents damage', () {
-    final before = raid();
+    final before = raid(legacy: true);
     final targets = eligible(before);
     final protected = before.copyWith(fortified: {targets.last});
     final after = resolve(protected);
@@ -152,34 +156,30 @@ void main() {
             !state.lastInvasion.startsWith('Invasion')) {
           continue;
         }
-        final targets = eligible(before)
-          ..sort((a, b) {
-            final byScore = MatchEngine.score(
-              before,
-              before.sites[b]!.owner,
-            ).compareTo(MatchEngine.score(before, before.sites[a]!.owner));
-            return byScore != 0 ? byScore : a.compareTo(b);
-          });
-        if (targets.isEmpty) continue;
+        final odds = MatchEngine.raidOdds(before);
+        if (odds.isEmpty) continue;
         attacks++;
-        final target = targets.first;
+        final hit = [
+          for (final v in eligible(before))
+            if (state.sites[v]!.structure != before.sites[v]!.structure ||
+                (before.fortified.contains(v) && !state.fortified.contains(v)))
+              v,
+        ];
+        // One building falls, owned by a player the forecast gave odds to,
+        // and it is that owner's lowest eligible junction.
+        expect(hit, hasLength(1));
+        final owner = before.sites[hit.single]!.owner;
+        expect(odds.keys, contains(owner));
         expect(
-          state.sites[target]!.structure != before.sites[target]!.structure ||
-              (before.fortified.contains(target) &&
-                  !state.fortified.contains(target)),
-          isTrue,
+          hit.single,
+          eligible(before).firstWhere((v) => before.sites[v]!.owner == owner),
         );
-        expect(state.lastInvasion, MatchEngine.invasionForecast(before));
-        expect(
-          state.sites.entries
-              .where((e) => e.key != target)
-              .every(
-                (e) =>
-                    e.value.owner == before.sites[e.key]!.owner &&
-                    e.value.structure == before.sites[e.key]!.structure,
-              ),
-          isTrue,
-        );
+        expect(state.lastInvasion, contains(before.players[owner].id));
+        if (odds.length > 1) {
+          expect(MatchEngine.invasionForecast(before), contains('likelier'));
+        } else {
+          expect(state.lastInvasion, MatchEngine.invasionForecast(before));
+        }
       }
       expect(MatchEngine.snapshot(state), MatchEngine.snapshot(played));
       expect(
@@ -193,6 +193,45 @@ void main() {
     debugPrint(
       'Checked $attacks failed-defence raids across 3 simulated matches.',
     );
+  });
+
+  test('failed defence hits the leader most often but not always', () {
+    final before = raid();
+    final targets = eligible(before);
+    final leader = before.sites[targets.last]!.owner;
+    final odds = MatchEngine.raidOdds(before);
+    expect(
+      odds.keys,
+      unorderedEquals(targets.map((v) => before.sites[v]!.owner)),
+    );
+    expect(odds[leader], greaterThan(0.5));
+    expect(odds[leader], lessThan(1));
+    var leaderHits = 0;
+    const draws = 400;
+    for (var roll = 1; roll <= draws; roll++) {
+      final after = resolve(before.copyWith(rollCount: roll));
+      final fallen = targets
+          .where((v) => after.sites[v]!.structure == Structure.village)
+          .toList();
+      expect(fallen, hasLength(1));
+      if (before.sites[fallen.single]!.owner == leader) leaderHits++;
+      expect(after.lastInvasion, isNot(contains('likelier')));
+    }
+    // Draws track the forecast odds within a generous margin.
+    expect(leaderHits / draws, closeTo(odds[leader]!, 0.08));
+    expect(leaderHits, lessThan(draws));
+    expect(MatchEngine.invasionForecast(before), contains('likelier'));
+  });
+
+  test('replays recorded before drawn raids keep the old target rule', () {
+    final played = BalanceSimulation.run(seed: 17, maxRounds: 30).state;
+    final header =
+        jsonDecode(MatchEngine.exportReplay(played)) as Map<String, dynamic>
+          ..remove('weightedRaidsFromEvent');
+    final old = MatchEngine.importReplay(jsonEncode(header));
+    expect(old.weightedRaidsFromEvent, played.events.length);
+    final fresh = MatchEngine.importReplay(MatchEngine.exportReplay(played));
+    expect(fresh.weightedRaidsFromEvent, 0);
   });
 
   for (final size in [const Size(1280, 720), const Size(393, 844)]) {

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'advanced.dart';
 import 'balance.dart';
@@ -54,6 +55,7 @@ class MatchEngine {
     int raidPledgeFixFromEvent = 0,
     int raidTieCardsFromEvent = 0,
     int knightIsolationFromEvent = 0,
+    int weightedRaidsFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -81,6 +83,7 @@ class MatchEngine {
       raidPledgeFixFromEvent: raidPledgeFixFromEvent,
       raidTieCardsFromEvent: raidTieCardsFromEvent,
       knightIsolationFromEvent: knightIsolationFromEvent,
+      weightedRaidsFromEvent: weightedRaidsFromEvent,
       board: board,
       topology: BoardTopology(board),
       players: [for (final n in names) PlayerState(id: n)],
@@ -112,6 +115,7 @@ class MatchEngine {
     int raidPledgeFixFromEvent = 0,
     int raidTieCardsFromEvent = 0,
     int knightIsolationFromEvent = 0,
+    int weightedRaidsFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -125,6 +129,7 @@ class MatchEngine {
       raidPledgeFixFromEvent: raidPledgeFixFromEvent,
       raidTieCardsFromEvent: raidTieCardsFromEvent,
       knightIsolationFromEvent: knightIsolationFromEvent,
+      weightedRaidsFromEvent: weightedRaidsFromEvent,
       cardDeckVersion: cardDeckVersion,
       raidInterval: raidInterval,
       turnOrder: turnOrder,
@@ -486,6 +491,27 @@ class MatchEngine {
       _ when towns == 0 => 0,
       _ => towns + (s.invasions > 0 ? s.balance.raidBonusAfterFirst : 0),
     };
+  }
+
+  /// Each Town or Capital owner's share of the fleet's attention if the
+  /// defence fails: Renown squared, so the leader is the likeliest target but
+  /// never a certain one. Only public scores are used.
+  static Map<int, int> raidWeights(MatchState s) {
+    final owners = {
+      for (final site in s.sites.values)
+        if (site.structure != Structure.village) site.owner,
+    }.toList()..sort();
+    return {
+      for (final owner in owners)
+        owner: math.max(1, score(s, owner)) * math.max(1, score(s, owner)),
+    };
+  }
+
+  /// [raidWeights] as chances from 0 to 1. Empty when nothing can be raided.
+  static Map<int, double> raidOdds(MatchState s) {
+    final weights = raidWeights(s);
+    final total = weights.values.fold<int>(0, (a, b) => a + b);
+    return {for (final e in weights.entries) e.key: e.value / total};
   }
 
   /// Uses the same immutable resolution as the recorded event. Aid may still
@@ -1620,6 +1646,38 @@ class MatchEngine {
               ).compareTo(score(s, s.sites[a]!.owner));
               return owners != 0 ? owners : a.compareTo(b);
             });
+      if (targets.isNotEmpty && s.events.length >= s.weightedRaidsFromEvent) {
+        // Draw the raided owner by Renown weight. A forecast cannot know the
+        // draw, so with rival owners it reports the odds, not a building.
+        final weights = raidWeights(s);
+        if (preview && weights.length > 1) {
+          final odds = raidOdds(s).entries.toList()
+            ..sort((a, b) => b.value.compareTo(a.value));
+          report =
+              'Invasion $threat–$strength. The fleet will raid one Town or '
+              'Capital, likelier for higher Renown: '
+              '${odds.map((e) => '${s.players[e.key].id} ${(e.value * 100).round()}%').join(', ')}.';
+          return result.copyWith(lastInvasion: report);
+        }
+        final total = weights.values.fold<int>(0, (a, b) => a + b);
+        var roll =
+            _random(
+              s.seed ^
+                  0x3c6ef372 ^
+                  ((s.invasions + 1) * 0x27d4eb2f) ^
+                  (s.rollCount * 0x165667b1),
+            ) %
+            total;
+        var chosen = weights.keys.first;
+        for (final entry in weights.entries) {
+          if (roll < entry.value) {
+            chosen = entry.key;
+            break;
+          }
+          roll -= entry.value;
+        }
+        targets.removeWhere((v) => s.sites[v]!.owner != chosen);
+      }
       if (targets.isNotEmpty) {
         final vertex = targets.first, site = s.sites[vertex]!;
         if (s.fortified.contains(vertex)) {

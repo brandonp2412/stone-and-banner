@@ -70,7 +70,12 @@ class HeuristicAi {
     this.track = StrategyDeck.commerce,
     this.difficulty = BotDifficulty.hard,
     this.trades = true,
+    this.raidAware = true,
   });
+
+  /// Whether Hard weighs its own raid odds before spending on defence.
+  /// False keeps the older always-defend policy, for benchmarks.
+  final bool raidAware;
 
   final BotDifficulty difficulty;
 
@@ -385,10 +390,41 @@ class HeuristicAi {
       }, (event) => event.tile * 4 + (event.victim ?? 0));
 
   MatchEvent _tactical(MatchState state) {
-    final view = AiActionAdapter.observe(state, state.tactical!.responder);
-    return AiCardStrategy.tactical(view) ??
+    final seat = state.tactical!.responder;
+    final view = AiActionAdapter.observe(state, seat);
+    final choice =
+        AiCardStrategy.tactical(view) ??
         AiActionAdapter.advancedDecision(view) ??
         view.legalActions.whereType<RespondTactical>().first;
+    // Hard lets an unlikely raid land on someone else rather than pay aid.
+    if (choice is RespondTactical &&
+        choice.choice == TacticalChoice.aid &&
+        _weighsRaids &&
+        !_raidWorthStopping(state, seat)) {
+      return view.legalActions.whereType<RespondTactical>().firstWhere(
+        (e) => e.choice == TacticalChoice.pass,
+        orElse: () => choice,
+      );
+    }
+    return choice;
+  }
+
+  bool get _weighsRaids => raidAware && difficulty == BotDifficulty.hard;
+
+  /// A failed defence draws its target by Renown, so only the likeliest
+  /// targets, or a bot one Guardian's Honour from victory, gain from paying.
+  bool _raidWorthStopping(MatchState state, int seat) {
+    final odds = MatchEngine.raidOdds(state);
+    final own = odds[seat] ?? 0;
+    if (own == 0) return false;
+    final player = state.players[seat];
+    final cap = state.balance.guardianHonourCap;
+    if (MatchEngine.score(state, seat) + 1 >= state.balance.renownTarget &&
+        (cap == 0 || player.guardianHonour < cap)) {
+      return true;
+    }
+    final top = odds.values.reduce(math.max);
+    return own >= top - 0.05 || own >= 0.4;
   }
 
   MatchEvent? choose(MatchState state) {
@@ -652,7 +688,9 @@ class HeuristicAi {
           site.owner != state.active && site.structure != Structure.village,
     );
     // A player with no towns at risk can profit from an undefended invasion.
-    final defend = ownsTown || !rivalTowns;
+    final defend = _weighsRaids
+        ? _raidWorthStopping(state, state.active)
+        : ownsTown || !rivalTowns;
     // Earlier defence is worthwhile if it does not delay a scoring build.
     // Near the raid, protect the board even when construction is possible.
     final urgent = roundsUntilRaid <= 2;

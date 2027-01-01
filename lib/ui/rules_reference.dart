@@ -325,9 +325,11 @@ final List<RuleSection> rulesReference = [
       (
         title: 'What happens if the defence fails',
         text:
-            'The fleet targets the highest-scoring player with a Town '
-            'or Capital. Ties are settled by the lowest eligible junction '
-            'number. A fort there is destroyed in place of the building. '
+            'The fleet picks one player with a Town or Capital at random, '
+            'weighted by Renown squared: the leader is the likeliest '
+            'target, never a certain one. It strikes that player’s '
+            'lowest-numbered Town or Capital junction. The forecast shows '
+            'each player’s odds. A fort there is destroyed in place of the building. '
             'Otherwise a Capital becomes a Town or a Town becomes a '
             'Village, and the owner loses up to two goods from their '
             'most plentiful stacks unless they have Governance tier 3. '

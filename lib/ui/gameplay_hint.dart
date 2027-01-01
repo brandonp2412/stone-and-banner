@@ -35,7 +35,7 @@ const gameplayHints = <String, GameplayHint>{
   'invasion': GameplayHint(
     'invasion',
     'Defend against the invasion',
-    'Active Guards and Fortifications contribute to shared defence. Review the defence forecast before resolving the invasion. A failed defence can damage a leading Town or Capital.',
+    'Active Guards and Fortifications contribute to shared defence. Review the defence forecast before resolving the invasion. A failed defence damages one Town or Capital, most likely the leader’s.',
   ),
   'actions': GameplayHint(
     'actions',

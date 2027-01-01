@@ -141,6 +141,7 @@ class MatchState {
     this.raidPledgeFixFromEvent = 0,
     this.raidTieCardsFromEvent = 0,
     this.knightIsolationFromEvent = 0,
+    this.weightedRaidsFromEvent = 0,
     Map<int, int> pendingDiscards = const {},
     this.parallelDiscards = false,
     List<MatchEvent> events = const [],
@@ -201,6 +202,9 @@ class MatchState {
 
   /// Earlier replays may include construction beyond hostile guards or structures.
   final int knightIsolationFromEvent;
+
+  /// Older recorded raids always hit the top-scoring Town or Capital owner.
+  final int weightedRaidsFromEvent;
   final int? firstCapitalOwner;
   final String lastInvasion;
   final Map<Resource, int> bank;
@@ -283,6 +287,7 @@ class MatchState {
     int? raidPledgeFixFromEvent,
     int? raidTieCardsFromEvent,
     int? knightIsolationFromEvent,
+    int? weightedRaidsFromEvent,
     Map<int, int>? pendingDiscards,
     bool? parallelDiscards,
     List<MatchEvent>? events,
@@ -339,6 +344,8 @@ class MatchState {
     raidTieCardsFromEvent: raidTieCardsFromEvent ?? this.raidTieCardsFromEvent,
     knightIsolationFromEvent:
         knightIsolationFromEvent ?? this.knightIsolationFromEvent,
+    weightedRaidsFromEvent:
+        weightedRaidsFromEvent ?? this.weightedRaidsFromEvent,
     pendingDiscards: pendingDiscards ?? this.pendingDiscards,
     parallelDiscards: parallelDiscards ?? this.parallelDiscards,
     events: events ?? this.events,
