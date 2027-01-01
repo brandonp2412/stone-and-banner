@@ -429,7 +429,7 @@ extension _MatchPlayerControls on _MatchViewState {
                                       child: Icon(
                                         i == s.actingSeat && winner == null
                                             ? Icons.flag_rounded
-                                            : Icons.shield_outlined,
+                                            : Icons.shield_rounded,
                                         size: portrait ? 16 : 20,
                                         color: gameColor(
                                           context,
