@@ -1,0 +1,3 @@
+- Hard bots only spend on Guards and aid when they are likely to be raided, so a leader has to defend for themselves
+- When a defence fails, the raid target is drawn at random weighted by Renown: first place is likeliest, never certain
+- The invasion forecast shows each player's odds of being raided
