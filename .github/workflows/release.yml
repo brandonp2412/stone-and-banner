@@ -300,6 +300,14 @@ jobs:
           gh release upload "$RELEASE_TAG" dist/* --clobber
           gh release edit "$RELEASE_TAG" --draft=false --prerelease=false --latest
 
+  deploy-windows-store:
+    name: Submit to the Microsoft Store
+    needs: [resolve, release]
+    uses: ./.github/workflows/deploy-windows-store.yml
+    with:
+      ref: ${{ needs.resolve.outputs.tag }}
+    secrets: inherit
+
   deploy-web:
     name: Deploy website to Cloudflare Pages
     needs: release
