@@ -63,6 +63,24 @@ class P2pRoomPage extends StatefulWidget {
 
   final VoidCallback? onExitToHome;
 
+  /// The host's last player count, read before the first frame so the
+  /// Total players choice opens on it instead of animating from 3.
+  static int? _lastHostSeats;
+  static const hostSeatsKey = 'multiplayer_host_seats';
+
+  static int? _validSeats(Object? value) =>
+      value is int && value >= 3 && value <= 6 ? value : null;
+
+  /// Loads the saved player count; called at startup before `runApp`.
+  static Future<void> restoreHostSeats() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _lastHostSeats = _validSeats(prefs.get(hostSeatsKey));
+    } on Object {
+      // Fall back to 3 players when preferences are unavailable.
+    }
+  }
+
   @override
   State<P2pRoomPage> createState() => _P2pRoomPageState();
 }
@@ -77,7 +95,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   final inviteField = TextEditingController();
   Map<String, dynamic>? incoming;
   String? parseError;
-  int seats = 3;
+  int seats = P2pRoomPage._lastHostSeats ?? 3;
   bool applying = false;
   bool? responseDelivered;
   bool forwardingResponse = false;
@@ -98,7 +116,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
   bool _serviceStarted = false;
   bool _hasSavedName = false;
   bool _hostSeatsEdited = false;
-  static const _hostSeatsKey = 'multiplayer_host_seats';
+  static const _hostSeatsKey = P2pRoomPage.hostSeatsKey;
   static const _service = MethodChannel('stone_and_banner/multiplayer');
 
   void _syncBackgroundService() {
@@ -154,12 +172,9 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
     if (!mounted || room.roomId != null) return;
     room.setAutoSkipBots(prefs.getBool('onlineAutoSkipBots') ?? false);
     setState(() => _savedHost = prefs.getString(_hostCheckpointKey));
-    final savedSeats = prefs.get(_hostSeatsKey);
-    if (!_hostSeatsEdited &&
-        savedSeats is int &&
-        savedSeats >= 3 &&
-        savedSeats <= 6 &&
-        savedSeats != seats) {
+    final savedSeats = P2pRoomPage._validSeats(prefs.get(_hostSeatsKey));
+    if (savedSeats != null) P2pRoomPage._lastHostSeats = savedSeats;
+    if (!_hostSeatsEdited && savedSeats != null && savedSeats != seats) {
       setState(() => seats = savedSeats);
     }
     final saved = prefs.getString(playerNameKey);
@@ -171,6 +186,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
 
   Future<void> _selectHostSeats(int count) async {
     _hostSeatsEdited = true;
+    P2pRoomPage._lastHostSeats = count;
     setState(() => seats = count);
     try {
       final prefs = await SharedPreferences.getInstance();

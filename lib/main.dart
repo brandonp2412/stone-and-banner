@@ -63,6 +63,7 @@ Future<void> main() async {
   }
   registerResourceIconLicenses();
   await restoreResourceIconStyle();
+  await P2pRoomPage.restoreHostSeats();
   await loadResourceIconPack(resourceIconStyle.value);
   var initialInvites = const <String>[];
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

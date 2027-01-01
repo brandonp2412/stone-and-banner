@@ -31,6 +31,23 @@ void main() {
   });
 
   testWidgets(
+    'multiplayer opens on the saved player count in its first frame',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'multiplayer_host_seats': 4});
+      await P2pRoomPage.restoreHostSeats();
+      await tester.pumpWidget(const MaterialApp(home: P2pRoomPage()));
+      bool selected(int count) => tester
+          .widget<ChoiceChip>(find.byKey(ValueKey('p2p-seats-$count')))
+          .selected;
+      // No settling: the very first frame must already show 4, not 3.
+      expect(selected(4), isTrue);
+      expect(selected(3), isFalse);
+      await tester.pumpAndSettle();
+      expect(selected(4), isTrue);
+    },
+  );
+
+  testWidgets(
     'disconnect confirmation replaces overlay and never covers results',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
