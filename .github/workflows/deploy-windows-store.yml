@@ -50,7 +50,11 @@ jobs:
           MSSTORE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
           MSSTORE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
           MSSTORE_SELLER_ID: ${{ secrets.SELLER_ID }}
-        run: msstore reconfigure --tenantId $env:MSSTORE_TENANT_ID --clientId $env:MSSTORE_CLIENT_ID --clientSecret $env:MSSTORE_CLIENT_SECRET --sellerId $env:MSSTORE_SELLER_ID
+        # MSIX submissions go through the Dev Center API, which does not use
+        # the seller ID; msstore still wants one.
+        run: |
+          $seller = if ($env:MSSTORE_SELLER_ID) { $env:MSSTORE_SELLER_ID } else { '0' }
+          msstore reconfigure --tenantId $env:MSSTORE_TENANT_ID --clientId $env:MSSTORE_CLIENT_ID --clientSecret $env:MSSTORE_CLIENT_SECRET --sellerId $seller
 
       - name: Prepare Microsoft Store for submission
         timeout-minutes: 45
