@@ -418,7 +418,7 @@ extension _MatchPlayerControls on _MatchViewState {
                         Row(
                           children: [
                             SizedBox(
-                              width: portrait ? 20 : 29,
+                              width: portrait ? 24 : 32,
                               height: 40,
                               child: Column(
                                 children: [
@@ -426,15 +426,13 @@ extension _MatchPlayerControls on _MatchViewState {
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.center,
-                                      child: Icon(
-                                        i == s.actingSeat && winner == null
+                                      child: _SeatBadge(
+                                        icon:
+                                            i == s.actingSeat && winner == null
                                             ? Icons.flag_rounded
                                             : Icons.shield_rounded,
-                                        size: portrait ? 16 : 20,
-                                        color: gameColor(
-                                          context,
-                                          seatColors[i],
-                                        ),
+                                        color: seatColors[i],
+                                        size: portrait ? 22 : 26,
                                       ),
                                     ),
                                   ),
@@ -938,4 +936,45 @@ extension _MatchPlayerControls on _MatchViewState {
       ),
     ),
   );
+}
+
+/// A player's marker in the same colour as their pieces on the board, so the
+/// player row matches the map. On the light theme a dark rim keeps the bright
+/// piece colours clear against the cream panels.
+class _SeatBadge extends StatelessWidget {
+  const _SeatBadge({
+    required this.icon,
+    required this.color,
+    required this.size,
+  });
+
+  final IconData icon;
+  final Color color;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    const rim = Color(0xcc211f1a);
+    return Icon(
+      icon,
+      size: size,
+      color: color,
+      shadows: light
+          ? [
+              for (final (dx, dy) in const [
+                (1.2, 0.0),
+                (-1.2, 0.0),
+                (0.0, 1.2),
+                (0.0, -1.2),
+                (.85, .85),
+                (-.85, .85),
+                (.85, -.85),
+                (-.85, -.85),
+              ])
+                Shadow(color: rim, offset: Offset(dx, dy)),
+            ]
+          : null,
+    );
+  }
 }
