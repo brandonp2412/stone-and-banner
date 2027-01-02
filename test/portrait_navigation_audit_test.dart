@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/main.dart' show StoneBannerApp;
 
-import 'portrait_visual_audit_test.dart' show portraitSetup, golden;
+import 'portrait_helpers.dart' show portraitSetup, golden;
 
 Future<void> home(WidgetTester tester) async {
   await portraitSetup(tester);

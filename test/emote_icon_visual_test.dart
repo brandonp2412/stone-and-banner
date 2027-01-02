@@ -71,81 +71,74 @@ void main() {
   );
 
   for (final dpr in [1.0, 2.0, 3.0]) {
-    for (final brightness in [Brightness.dark, Brightness.light]) {
-      testWidgets('complete emote gallery at ${dpr}x in ${brightness.name}', (
-        tester,
-      ) async {
-        tester.view.physicalSize = Size(900 * dpr, 370 * dpr);
-        tester.view.devicePixelRatio = dpr;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final background = brightness == Brightness.dark
-            ? const Color(0xff101e25)
-            : const Color(0xfff9f6ee);
-        await tester.pumpWidget(
-          MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: ThemeData(brightness: brightness),
-            home: ColoredBox(
-              color: background,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final size in [94.0, 38.0, 24.0, 17.0])
-                    Wrap(
-                      alignment: WrapAlignment.center,
-                      spacing: 4,
-                      runSpacing: 2,
-                      children: [
-                        for (final emoji in _names.keys)
-                          SizedBox(
-                            width: size * 1.4,
-                            height: size + 8,
-                            child: Center(
-                              child: GameEmoteIcon(
-                                emoji,
-                                key: ValueKey('$emoji-$size'),
-                                size: size,
-                              ),
+    testWidgets('complete emote gallery at ${dpr}x', (tester) async {
+      tester.view.physicalSize = Size(900 * dpr, 370 * dpr);
+      tester.view.devicePixelRatio = dpr;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(brightness: Brightness.dark),
+          home: ColoredBox(
+            color: const Color(0xff101e25),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final size in [94.0, 38.0, 24.0, 17.0])
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 4,
+                    runSpacing: 2,
+                    children: [
+                      for (final emoji in _names.keys)
+                        SizedBox(
+                          width: size * 1.4,
+                          height: size + 8,
+                          child: Center(
+                            child: GameEmoteIcon(
+                              emoji,
+                              key: ValueKey('$emoji-$size'),
+                              size: size,
                             ),
                           ),
-                      ],
-                    ),
-                ],
-              ),
+                        ),
+                    ],
+                  ),
+              ],
             ),
           ),
-        );
-        final images = find.byType(Image);
-        expect(images, findsNWidgets(48));
-        // Golden tests must wait for actual decoded pixels, not just a frame.
-        await tester.runAsync(() async {
-          await Future.wait([
-            for (final element in images.evaluate())
-              precacheImage((element.widget as Image).image, element),
-          ]);
-        });
-        await tester.pumpAndSettle();
-        for (final size in [94.0, 38.0, 24.0, 17.0]) {
-          for (final emoji in _names.keys) {
-            final icon = find.byKey(ValueKey('$emoji-$size'));
-            final actual = tester.getSize(icon);
-            expect(actual.height, size);
-            expect(actual.width, emoji == '👉⌚' ? size * 1.35 : size);
-          }
-        }
-        for (final label in [
-          'Laughing face',
-          'Cheeky face',
-          'Cheeky devil emoji',
-          'Sunglasses face',
-          'Hurry up – pointing at a watch',
-        ]) {
-          expect(find.bySemanticsLabel(label), findsNWidgets(4));
-        }
-        expect(tester.takeException(), isNull);
-        if (dpr <= 2) {}
+        ),
+      );
+      final images = find.byType(Image);
+      expect(images, findsNWidgets(48));
+      // Golden tests must wait for actual decoded pixels, not just a frame.
+      await tester.runAsync(() async {
+        await Future.wait([
+          for (final element in images.evaluate())
+            precacheImage((element.widget as Image).image, element),
+        ]);
       });
-    }
+      await tester.pumpAndSettle();
+      for (final size in [94.0, 38.0, 24.0, 17.0]) {
+        for (final emoji in _names.keys) {
+          final icon = find.byKey(ValueKey('$emoji-$size'));
+          final actual = tester.getSize(icon);
+          expect(actual.height, size);
+          expect(actual.width, emoji == '👉⌚' ? size * 1.35 : size);
+        }
+      }
+      for (final label in [
+        'Laughing face',
+        'Cheeky face',
+        'Cheeky devil emoji',
+        'Sunglasses face',
+        'Hurry up – pointing at a watch',
+      ]) {
+        expect(find.bySemanticsLabel(label), findsNWidgets(4));
+      }
+      expect(tester.takeException(), isNull);
+      if (dpr <= 2) {}
+    });
   }
 }

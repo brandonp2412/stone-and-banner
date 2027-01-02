@@ -11,7 +11,7 @@ import 'package:stone_and_banner/network/p2p_room.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/ui/resource_icon.dart';
 
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 import 'strategy_cards_test.dart' as fixtures;
 
 (MatchState, PlayStrategyCard) attack(

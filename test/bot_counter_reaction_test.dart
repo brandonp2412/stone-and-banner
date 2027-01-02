@@ -7,7 +7,7 @@ import 'package:stone_and_banner/engine/bot_emotes.dart';
 import 'package:stone_and_banner/ui/emote_icon.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 import 'stage5_reactions_test.dart' show draft, grant, equip;
 
 MatchState banditAttack() {

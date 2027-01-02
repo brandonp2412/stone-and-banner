@@ -10,7 +10,7 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'board_target_helpers.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 import 'new_gameplay_widget_test.dart' show capture;
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 
 void main() {
   final base = MatchEngine.newGame([

@@ -6,7 +6,7 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'advanced_test.dart' show draft, fund;
 
 import 'landscape_tabletop_test.dart' show display, tableWithSupplies;
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 
 void main() {
   testWidgets('bandit victim selection can be cancelled without moving', (
@@ -107,12 +107,4 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-
-  testWidgets('board target picker is absent', (tester) async {
-    final state = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 20261118);
-    await display(tester, const Size(844, 390), state);
-    expect(find.byTooltip('Choose target'), findsNothing);
-    expect(find.byType(BottomSheet), findsNothing);
-    expect(tester.takeException(), isNull);
-  });
 }

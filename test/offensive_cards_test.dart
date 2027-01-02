@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 
 import 'package:stone_and_banner/engine/cards.dart';
 import 'package:stone_and_banner/engine/game.dart';

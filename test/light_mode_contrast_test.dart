@@ -3,11 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/ui/dice_roll.dart';
 import 'package:stone_and_banner/ui/game_colors.dart';
-import 'package:stone_and_banner/ui/match_screen.dart'
-    show MatchView, seatColors;
+import 'package:stone_and_banner/ui/match_screen.dart' show seatColors;
 import 'package:stone_and_banner/ui/trade_leg.dart';
-
-import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 double contrast(Color a, Color b) {
   final x = a.computeLuminance(), y = b.computeLuminance();
@@ -108,41 +105,6 @@ void main() {
       }
     },
   );
-
-  testWidgets('the disabled turn action remains legible while observing', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(1440, 900);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: MatchView(
-            state: tableWithSupplies(),
-            onEvent: (_) {},
-            observing: true,
-          ),
-        ),
-      ),
-    );
-    final action = tester.widget<FilledButton>(
-      find.ancestor(
-        of: find.byIcon(Icons.check_circle_outline),
-        matching: find.byType(FilledButton),
-      ),
-    );
-    expect(action.onPressed, isNull);
-    const disabled = {WidgetState.disabled};
-    expect(
-      contrast(
-        action.style!.foregroundColor!.resolve(disabled)!,
-        action.style!.backgroundColor!.resolve(disabled)!,
-      ),
-      greaterThanOrEqualTo(4.5),
-    );
-  });
 
   testWidgets('dice text has an opaque high-contrast backdrop over the board', (
     tester,

@@ -5,7 +5,7 @@ import 'package:stone_and_banner/engine/board.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 
 void main() {
   testWidgets('tray chooses player trade below the actual bank rate', (

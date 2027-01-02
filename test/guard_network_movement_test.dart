@@ -9,7 +9,7 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 
 import 'action_helpers.dart';
 import 'board_target_helpers.dart';
-import 'portrait_visual_audit_test.dart' show portraitSetup, golden;
+import 'portrait_helpers.dart' show portraitSetup, golden;
 
 void main() {
   final initial = MatchEngine.newGame([

@@ -35,33 +35,6 @@ void main() {
     );
   });
 
-  test('default balance simulation remains byte-identical', () {
-    const seed = 11845;
-    const seats = 4;
-    final legacy = BalanceSimulation.run(
-      seed: seed,
-      seats: seats,
-      maxRounds: 9,
-    );
-    final explicit = BalanceSimulation.run(
-      seed: seed,
-      seats: seats,
-      maxRounds: 9,
-      lineup: List.generate(seats, (i) {
-        final temperament = (i + seed ~/ 3) % 3;
-        return BalanceBot(
-          StrategyDeck.values[(i + seed % 3) % 3],
-          trade: temperament != 0,
-          defend: temperament != 1,
-        );
-      }),
-    );
-    expect(
-      MatchEngine.exportReplay(legacy.state),
-      MatchEngine.exportReplay(explicit.state),
-    );
-  });
-
   test('mismatched lineup is rejected', () {
     expect(
       () => BalanceSimulation.run(

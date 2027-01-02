@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 
 import 'board_target_helpers.dart';
-import 'portrait_visual_audit_test.dart' show portraitSetup;
+import 'portrait_helpers.dart' show portraitSetup;
 
 void main() {
   final initial = MatchEngine.newGame([

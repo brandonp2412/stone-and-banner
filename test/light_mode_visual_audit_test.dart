@@ -73,6 +73,7 @@ void main() {
     const Size(1440, 900),
   ]) {
     group('light mode at $size', () {
+      final portrait = size == const Size(393, 852);
       testWidgets('home and setup snapshots', (tester) async {
         await auditSetup(tester, size);
         await tester.runAsync(loadTabletopArt);
@@ -90,6 +91,13 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('setup-bots')));
         await tester.pumpAndSettle();
         await golden(tester, 'setup_ai');
+        if (portrait) {
+          final back = find.byKey(const ValueKey('page-back'));
+          expect(tester.getCenter(back).dx, lessThan(48));
+          await tester.tap(back);
+          await tester.pumpAndSettle();
+          expect(find.byKey(const ValueKey('stone-home-page')), findsOneWidget);
+        }
       });
 
       testWidgets('board and action categories snapshots', (tester) async {
@@ -142,6 +150,12 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 380));
         expect(resourceLabel('Offer ', contains: true), findsOneWidget);
+        if (portrait) {
+          expect(
+            tester.getCenter(find.byKey(const ValueKey('trade-close'))).dx,
+            lessThan(56),
+          );
+        }
         await golden(tester, 'player_trade');
         await tester.tap(find.byKey(const ValueKey('trade-kind-bank')));
         await tester.pump();

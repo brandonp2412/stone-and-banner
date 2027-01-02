@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:stone_and_banner/ui/match_screen.dart';
 import 'package:stone_and_banner/engine/match.dart';
 
-import 'portrait_visual_audit_test.dart' show portraitSetup, renderMatch;
+import 'portrait_helpers.dart' show portraitSetup, renderMatch;
 
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 import 'resource_label_finder.dart';

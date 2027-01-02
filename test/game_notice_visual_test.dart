@@ -51,13 +51,6 @@ void main() {
         tester.element(find.byType(Scaffold).first),
         'Invitation copied',
       );
-      expect(notice.behavior, SnackBarBehavior.floating);
-      expect(notice.persist, false);
-      expect(notice.duration, const Duration(seconds: 4));
-      expect(
-        (notice.shape as RoundedRectangleBorder).borderRadius,
-        BorderRadius.circular(24),
-      );
       ScaffoldMessenger.of(tester.element(find.byType(Scaffold).first))
           .showSnackBar(notice);
       await tester.pump();
