@@ -20,9 +20,25 @@ jobs:
   checks:
     uses: ./.github/workflows/checks.yml
 
+  signing-preflight:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check the release signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: ./scripts/check-signing-secrets.sh
+
   resolve:
     name: Bump and tag
-    needs: checks
+    needs: [checks, signing-preflight]
     runs-on: ubuntu-latest
     permissions:
       contents: write
