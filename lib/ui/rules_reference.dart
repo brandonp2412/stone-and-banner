@@ -291,8 +291,12 @@ final List<RuleSection> rulesReference = [
             'It passes buildings and other Guards, even where a rival has cut '
             'the Road off for building, but cannot stop on them. It can '
             'displace a weaker rival Guard, which retreats to the nearest empty '
-            'junction along its own Roads and becomes inactive. If it has nowhere to retreat, '
-            'it is removed. A Guard can move or promote once per turn.',
+            'junction along its own Roads, passing its own buildings and '
+            'Guards, and becomes inactive. It avoids junctions on the '
+            "pusher's Roads unless there is nowhere else. When several "
+            "junctions are equally near, the pushed Guard's owner picks "
+            'one. If it has nowhere to retreat, it is removed. A Guard can '
+            'move or promote once per turn.',
       ),
     ],
   ),
@@ -346,8 +350,12 @@ final List<RuleSection> rulesReference = [
         title: 'Intercepting theft',
         text:
             'If the Bandit targets you, an active Guard on a corner of '
-            'the chosen tile can intercept. The Guard becomes inactive '
-            'and you keep your goods. The Bandit still moves.',
+            'the chosen tile can intercept, and you keep your goods. The '
+            'Bandit still moves. A Guard stops as many thefts as its rank: '
+            'a Warden 2 and a Champion 3. All but the last happen by '
+            'themselves and keep it active. On the last one you choose '
+            'whether to intercept, which makes the Guard inactive. '
+            'Activating it again restores its blocks.',
       ),
       (
         title: 'Countering a Strategy Card',

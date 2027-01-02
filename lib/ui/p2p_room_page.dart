@@ -842,6 +842,7 @@ class _P2pRoomPageState extends State<P2pRoomPage> with WidgetsBindingObserver {
                       networkEmote: room.emote,
                       networkEmoteSeat: room.emoteSeat,
                       networkEmoteSerial: room.emoteSerial,
+                      networkEmoteLog: room.recentEmotes,
                       onLeaveRoom: _requestLeave,
                     ),
                     if (game.phase != MatchPhase.finished &&

@@ -8,6 +8,18 @@ import 'invasion_meter.dart';
 import 'labels.dart';
 import 'resource_label.dart';
 
+/// Names a retreat junction by the hexes beside it, e.g. "Beside 6 wheat".
+String retreatLabel(MatchState state, int vertex) {
+  final hexes = [
+    for (final t in state.topology.vertices[vertex].tiles)
+      if (state.board.tiles[t].land.produces case final good?)
+        '${state.board.tiles[t].productionNumber} ${good.displayName}',
+  ];
+  return hexes.isEmpty
+      ? 'Junction ${vertex + 1}'
+      : 'Beside ${hexes.join(', ')}';
+}
+
 /// Only the public map and this responder’s choices remain visible.
 class TacticalPanel extends StatelessWidget {
   const TacticalPanel({
@@ -28,6 +40,7 @@ class TacticalPanel extends StatelessWidget {
       TacticalKind.bandit => 'Bandit interception',
       TacticalKind.governance => 'Governance challenge',
       TacticalKind.invasion => 'Invasion emergency aid',
+      TacticalKind.retreat => 'Guard pushed back',
     };
     final detail = switch (w.kind) {
       TacticalKind.bandit =>
@@ -39,6 +52,10 @@ class TacticalPanel extends StatelessWidget {
       TacticalKind.invasion when state.balance.raidAidCap > 0 =>
         'The table can pledge up to ${state.balance.raidAidCap} defence per raid. '
             'Wheat adds 1 and ore adds up to 2.',
+      TacticalKind.retreat =>
+        '${state.players[w.actor].id} pushed your Guard off its junction. '
+            'Tap a highlighted junction on the map, or pick one below. '
+            'The Guard retreats there inactive.',
       TacticalKind.invasion =>
         'One wheat gives +1 defence; one ore gives +2. '
             'Both go to the bank. The aid lasts for this invasion only.',
@@ -82,6 +99,25 @@ class TacticalPanel extends StatelessWidget {
                 icon: const Icon(Icons.shield_outlined),
                 label: const Text('Intercept with Guard'),
               ),
+            if (w.kind == TacticalKind.retreat && w.guardMove != null)
+              for (final v in MatchEngine.retreatChoices(
+                state,
+                w.guardMove!.from,
+                w.guardMove!.to,
+              ))
+                FilledButton.icon(
+                  key: ValueKey('tactical-retreat-$v'),
+                  onPressed: () => onEvent(
+                    RespondTactical(
+                      w.id,
+                      responder,
+                      TacticalChoice.retreat,
+                      vertex: v,
+                    ),
+                  ),
+                  icon: const Icon(Icons.u_turn_left),
+                  label: Text(retreatLabel(state, v)),
+                ),
             if (w.kind == TacticalKind.governance)
               for (final i in MatchEngine.counterCards(
                 state,
@@ -122,22 +158,24 @@ class TacticalPanel extends StatelessWidget {
                       showNames: true,
                     ),
                   ),
-            OutlinedButton(
-              key: ValueKey('tactical-pass'),
-              onPressed: () => onEvent(
-                RespondTactical(w.id, responder, TacticalChoice.pass),
+            if (w.kind != TacticalKind.retreat)
+              OutlinedButton(
+                key: ValueKey('tactical-pass'),
+                onPressed: () => onEvent(
+                  RespondTactical(w.id, responder, TacticalChoice.pass),
+                ),
+                child: const Text('Pass'),
               ),
-              child: const Text('Pass'),
-            ),
           ],
         ),
         const SizedBox(height: 12),
-        Text(
-          state.reactionsUsed.contains(responder)
-              ? 'You have already responded this round.'
-              : 'You can respond once this round.',
-          style: const TextStyle(fontSize: 12),
-        ),
+        if (w.kind != TacticalKind.retreat)
+          Text(
+            state.reactionsUsed.contains(responder)
+                ? 'You have already responded this round.'
+                : 'You can respond once this round.',
+            style: const TextStyle(fontSize: 12),
+          ),
         if (!online)
           TextButton(
             onPressed: () => onEvent(TimeoutTactical(w.id, responder)),

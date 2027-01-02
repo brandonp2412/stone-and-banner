@@ -56,6 +56,7 @@ class MatchEngine {
     int raidTieCardsFromEvent = 0,
     int knightIsolationFromEvent = 0,
     int weightedRaidsFromEvent = 0,
+    int guardRulesFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -84,6 +85,7 @@ class MatchEngine {
       raidTieCardsFromEvent: raidTieCardsFromEvent,
       knightIsolationFromEvent: knightIsolationFromEvent,
       weightedRaidsFromEvent: weightedRaidsFromEvent,
+      guardRulesFromEvent: guardRulesFromEvent,
       board: board,
       topology: BoardTopology(board),
       players: [for (final n in names) PlayerState(id: n)],
@@ -116,6 +118,7 @@ class MatchEngine {
     int raidTieCardsFromEvent = 0,
     int knightIsolationFromEvent = 0,
     int weightedRaidsFromEvent = 0,
+    int guardRulesFromEvent = 0,
     int cardDeckVersion = 1,
     int raidInterval = 6,
     List<int>? turnOrder,
@@ -130,6 +133,7 @@ class MatchEngine {
       raidTieCardsFromEvent: raidTieCardsFromEvent,
       knightIsolationFromEvent: knightIsolationFromEvent,
       weightedRaidsFromEvent: weightedRaidsFromEvent,
+      guardRulesFromEvent: guardRulesFromEvent,
       cardDeckVersion: cardDeckVersion,
       raidInterval: raidInterval,
       turnOrder: turnOrder,
@@ -476,6 +480,115 @@ class MatchEngine {
       }
     }
     return destinations..sort();
+  }
+
+  /// Where a Guard pushed off [to] by the Guard moving from [from] may
+  /// retreat, best first: the nearest empty junctions along its own Roads,
+  /// passing its owner's buildings and Guards. Junctions on the pusher's
+  /// Roads are used only when there is nowhere else, since a Guard there cuts
+  /// that route again. Empty when the Guard has nowhere to go.
+  static List<int> retreatChoices(MatchState s, int from, int to) {
+    final moving = s.guards[from];
+    final pushed = s.guards[to];
+    if (moving == null || pushed == null) return const [];
+    bool onPusherRoad(int v) =>
+        s.topology.vertices[v].edges.any((e) => s.roads[e] == moving.owner);
+    final visited = <int>{to, from};
+    var frontier = [to];
+    List<int>? fallback;
+    while (frontier.isNotEmpty) {
+      final next = <int>[], clear = <int>[], contested = <int>[];
+      for (final vertex in frontier) {
+        for (final id in s.topology.vertices[vertex].edges) {
+          if (s.roads[id] != pushed.owner) continue;
+          final edge = s.topology.edges[id];
+          final other = edge.a == vertex ? edge.b : edge.a;
+          if (!visited.add(other)) continue;
+          final site = s.sites[other];
+          final guard = s.guards[other];
+          if (site != null || guard != null) {
+            if ((site == null || site.owner == pushed.owner) &&
+                (guard == null || guard.owner == pushed.owner)) {
+              next.add(other);
+            }
+            continue;
+          }
+          next.add(other);
+          (onPusherRoad(other) ? contested : clear).add(other);
+        }
+      }
+      if (clear.isNotEmpty) return _rankRetreats(s, pushed.owner, clear);
+      if (contested.isNotEmpty) fallback ??= contested;
+      frontier = next;
+    }
+    return fallback == null
+        ? const []
+        : _rankRetreats(s, pushed.owner, fallback);
+  }
+
+  /// Bots and timeouts take the first: the junction beside the most
+  /// production shared with the owner's own buildings, where a Guard can
+  /// still stop the Bandit.
+  static List<int> _rankRetreats(MatchState s, int owner, List<int> spots) {
+    const pips = {
+      2: 1,
+      3: 2,
+      4: 3,
+      5: 4,
+      6: 5,
+      8: 5,
+      9: 4,
+      10: 3,
+      11: 2,
+      12: 1,
+    };
+    int value(int vertex) {
+      var total = 0;
+      for (final tile in s.topology.vertices[vertex].tiles) {
+        if (s.topology.tileVertices[tile].any(
+          (v) => s.sites[v]?.owner == owner,
+        )) {
+          total += pips[s.board.tiles[tile].productionNumber] ?? 0;
+        }
+      }
+      return total;
+    }
+
+    final values = {for (final v in spots) v: value(v)};
+    return spots.toList()..sort((a, b) {
+      final better = values[b]!.compareTo(values[a]!);
+      return better != 0 ? better : a.compareTo(b);
+    });
+  }
+
+  static MatchState _pushGuard(MatchState s, MoveGuard move, int? retreat) {
+    final guards = Map<int, GuardPiece>.of(s.guards);
+    final moving = guards.remove(move.from)!;
+    final pushed = guards.remove(move.to);
+    if (pushed != null && retreat != null) {
+      guards[retreat] = pushed.copyWith(active: false);
+    }
+    guards[move.to] = moving.copyWith(actedTurn: s.turnSerial);
+    return _recalculateRoads(s.copyWith(guards: guards));
+  }
+
+  /// The victim's Guard on [tile] that stops a theft without asking, if any.
+  static int? autoBlockingGuard(MatchState s, int victim, int tile) {
+    if (tile < 0 || tile >= s.board.tiles.length) return null;
+    int? best;
+    for (final v in s.topology.tileVertices[tile]) {
+      final guard = s.guards[v];
+      if (guard == null ||
+          guard.owner != victim ||
+          !guard.active ||
+          guard.autoBlocksLeft == 0) {
+        continue;
+      }
+      final left = guard.autoBlocksLeft;
+      final bestLeft = best == null ? -1 : s.guards[best]!.autoBlocksLeft;
+      if (left > bestLeft || (left == bestLeft && v < best!)) best = v;
+    }
+    return best;
   }
 
   /// The fleet is as strong as the number of upgraded villages in play.
@@ -1859,6 +1972,20 @@ class MatchEngine {
     final choice = timedOut
         ? TacticalChoice.pass
         : (event as RespondTactical).choice;
+    if (w.kind == TacticalKind.retreat) {
+      final move = w.guardMove!;
+      final choices = retreatChoices(s, move.from, move.to);
+      final spot = choice == TacticalChoice.retreat ? response!.vertex : null;
+      _require(
+        choice == TacticalChoice.pass || choices.contains(spot),
+        'Choose one of the highlighted junctions.',
+      );
+      return _pushGuard(
+        s.copyWith(clearTactical: true),
+        move,
+        spot ?? choices.firstOrNull,
+      );
+    }
     var blocked = false;
     if (choice == TacticalChoice.intercept) {
       _require(
@@ -1887,7 +2014,7 @@ class MatchEngine {
       s = s.copyWith(
         guards: {
           ...s.guards,
-          vertex: s.guards[vertex]!.copyWith(active: false),
+          vertex: s.guards[vertex]!.copyWith(active: false, blocks: 0),
         },
         reactionsUsed: {...s.reactionsUsed, player},
       );

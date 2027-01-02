@@ -155,8 +155,22 @@ void main() {
     expect(moved.guards[to], isNull);
   });
 
-  test('Displaced Guard cannot retreat through an occupied junction', () {
+  test('Displaced Guard retreats past its own Guard', () {
     final s = attackState.copyWith(
+      guards: {
+        ...attackState.guards,
+        middle: const GuardPiece(1, GuardRank.warden, false, -1),
+      },
+    );
+    final moved = MatchEngine.apply(s, MoveGuard(attacker, from));
+    expect(moved.guards[middle]?.rank, GuardRank.warden);
+    expect(moved.guards[to]?.owner, 1);
+    expect(moved.guards.length, 3);
+  });
+
+  test('Older saves: a Guard could not retreat past its own Guard', () {
+    final s = attackState.copyWith(
+      guardRulesFromEvent: 1 << 30,
       guards: {
         ...attackState.guards,
         middle: const GuardPiece(1, GuardRank.warden, false, -1),

@@ -11,6 +11,7 @@ import '../engine/cards.dart';
 import '../engine/bot_emotes.dart';
 import 'trade_feedback.dart';
 import 'emote_icon.dart';
+import '../engine/emotes.dart';
 
 /// Presentation-only feedback: every cue is derived from a committed event.
 /// No animation enters the reducer, replay, random seed, or network protocol.
@@ -29,6 +30,9 @@ class MatchActivity extends StatefulWidget {
     this.emoteSerial = 0,
     this.emoteSeat,
     this.networkEmotes = false,
+    this.emoteLog = const [],
+    this.toastAnchor,
+    this.toastColumn,
   });
 
   final MatchState state;
@@ -40,6 +44,16 @@ class MatchActivity extends StatefulWidget {
   final int emoteSerial;
   final int? emoteSeat;
   final bool networkEmotes;
+
+  /// Room reactions, so several announced at once each show.
+  final List<EmoteEvent> emoteLog;
+
+  /// Where a reaction toast hangs: below the reacting player's card. Without
+  /// it, reactions show in the one shared notice.
+  final LayerLink Function(int seat)? toastAnchor;
+
+  /// Toasts in the same column of player cards replace each other.
+  final int Function(int seat)? toastColumn;
 
   @override
   State<MatchActivity> createState() => _MatchActivityState();
@@ -65,6 +79,12 @@ class _ActivityCue {
 class _MatchActivityState extends State<MatchActivity> {
   _ActivityCue? _cue;
   Timer? _dismiss;
+  final _toasts = <int, ({_ActivityCue? cue, int seat})>{};
+  final _toastTimers = <int, Timer>{};
+  bool get _usesToasts =>
+      widget.toastAnchor != null &&
+      widget.targetSeat == null &&
+      !widget.emotesOnly;
   Timer? _reply;
   void _scheduleBotEmote(BotEmote? reaction, {bool replace = false}) {
     if (replace) _reply?.cancel();
@@ -79,6 +99,30 @@ class _MatchActivityState extends State<MatchActivity> {
   void _showEmote(String emoji, int seat) {
     if (seat < 0 || seat >= widget.state.players.length) return;
     if (widget.targetSeat != null && widget.targetSeat != seat) return;
+    if (_usesToasts) {
+      final column = widget.toastColumn?.call(seat) ?? seat;
+      _toastTimers[column]?.cancel();
+      setState(
+        () => _toasts[column] = (
+          seat: seat,
+          cue: _ActivityCue(
+            index: -DateTime.now().microsecondsSinceEpoch,
+            emoji: emoji,
+            title: widget.state.players[seat].id,
+            seat: seat,
+            isEmote: true,
+            detail: '',
+            color: gameColor(context, const Color(0xff67dbbf)),
+          ),
+        ),
+      );
+      _toastTimers[column] = Timer(const Duration(seconds: 3), () {
+        if (mounted) {
+          setState(() => _toasts[column] = (seat: seat, cue: null));
+        }
+      });
+      return;
+    }
     _dismiss?.cancel();
     setState(
       () => _cue = _ActivityCue(
@@ -103,7 +147,19 @@ class _MatchActivityState extends State<MatchActivity> {
         widget.emoteSerial != oldWidget.emoteSerial &&
         widget.emote != null) {
       _reply?.cancel();
-      _showEmote(widget.emote!, widget.emoteSeat ?? widget.viewerSeat);
+      final fresh = [
+        for (final e in widget.emoteLog)
+          if (e.serial > oldWidget.emoteSerial &&
+              e.serial <= widget.emoteSerial)
+            e,
+      ];
+      if (widget.networkEmotes && fresh.isNotEmpty) {
+        for (final e in fresh) {
+          _showEmote(e.emoji, e.seat);
+        }
+      } else {
+        _showEmote(widget.emote!, widget.emoteSeat ?? widget.viewerSeat);
+      }
       if (!widget.networkEmotes &&
           widget.emoteSeat == null &&
           widget.targetSeat == null) {
@@ -276,7 +332,25 @@ class _MatchActivityState extends State<MatchActivity> {
       case MoveGuard():
         return null;
       case MoveBandit():
-        // Bandit movement and theft are already animated on the board.
+        // Bandit movement and theft are already animated on the board; only
+        // a Guard stopping the theft by itself needs saying.
+        for (final MapEntry(key: vertex, value: guard)
+            in state.guards.entries) {
+          if (guard.blocks >
+              (previous.guards[vertex]?.blocks ?? guard.blocks)) {
+            final left = guard.autoBlocksLeft;
+            return cue(
+              '🛡️',
+              "${state.players[guard.owner].id}'s Guard blocks a theft",
+              switch (left) {
+                0 => 'Its next block will exhaust it',
+                1 => 'It blocks 1 more by itself',
+                _ => 'It blocks $left more by itself',
+              },
+              color: teal,
+            );
+          }
+        }
         return null;
       case RespondTactical():
         if (event.choice == TacticalChoice.intercept) {
@@ -293,6 +367,14 @@ class _MatchActivityState extends State<MatchActivity> {
             '$prefix plays a counter',
             'Nice try!',
             color: violet,
+          );
+        }
+        if (event.choice == TacticalChoice.retreat) {
+          return cue(
+            '🛡️',
+            '$prefix falls back',
+            'A pushed Guard picks its ground',
+            color: blue,
           );
         }
         if (event.choice == TacticalChoice.aid) {
@@ -487,6 +569,9 @@ class _MatchActivityState extends State<MatchActivity> {
   @override
   void dispose() {
     _dismiss?.cancel();
+    for (final timer in _toastTimers.values) {
+      timer.cancel();
+    }
     _reply?.cancel();
     super.dispose();
   }
@@ -585,7 +670,7 @@ class _MatchActivityState extends State<MatchActivity> {
         ),
       );
     }
-    return IgnorePointer(
+    final notice = IgnorePointer(
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 380),
         reverseDuration: const Duration(milliseconds: 260),
@@ -602,6 +687,26 @@ class _MatchActivityState extends State<MatchActivity> {
             ? const SizedBox.shrink(key: ValueKey('activity-empty'))
             : _ActivityCard(key: ValueKey(_cue!.index), cue: _cue!),
       ),
+    );
+    if (!_usesToasts || _toasts.isEmpty) return notice;
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.center,
+      children: [
+        notice,
+        for (final MapEntry(key: column, value: toast) in _toasts.entries)
+          CompositedTransformFollower(
+            key: ValueKey('reaction-column-$column'),
+            link: widget.toastAnchor!(toast.seat),
+            showWhenUnlinked: false,
+            targetAnchor: Alignment.bottomCenter,
+            followerAnchor: Alignment.topCenter,
+            offset: const Offset(0, 3),
+            child: IgnorePointer(
+              child: _ReactionToast(cue: widget.showEmotes ? toast.cue : null),
+            ),
+          ),
+      ],
     );
   }
 }
@@ -709,6 +814,55 @@ class _ActivityCard extends StatelessWidget {
           ),
         ],
       ),
+    ),
+  );
+}
+
+/// A reaction slides down from under its player's card.
+class _ReactionToast extends StatelessWidget {
+  const _ReactionToast({required this.cue});
+  final _ActivityCue? cue;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedSwitcher(
+      duration: const Duration(milliseconds: 340),
+      reverseDuration: const Duration(milliseconds: 240),
+      switchInCurve: Curves.easeOutBack,
+      switchOutCurve: Curves.easeInCubic,
+      transitionBuilder: (child, animation) => SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, -1),
+          end: Offset.zero,
+        ).animate(animation),
+        child: FadeTransition(opacity: animation, child: child),
+      ),
+      child: switch (cue) {
+        null => const SizedBox(key: ValueKey('reaction-empty'), width: 1),
+        final cue => Semantics(
+          key: ValueKey('reaction-toast-${cue.index}'),
+          label: '${cue.title} reacts ${cue.emoji}',
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: gameColor(context, const Color(0xff172a33)),
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x9a000000),
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: MediaQuery.withNoTextScaling(
+                child: GameEmoteIcon(cue.emoji, size: 30),
+              ),
+            ),
+          ),
+        ),
+      },
     ),
   );
 }

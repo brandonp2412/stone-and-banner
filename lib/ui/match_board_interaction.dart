@@ -86,6 +86,19 @@ extension _MatchBoardInteraction on _MatchViewState {
     }
   }
 
+  int? _vertexNear(Offset tap, BoardGeometry g, Iterable<int> vertices) {
+    int? nearest;
+    var distance = double.infinity;
+    for (final vertex in vertices) {
+      final d = (tap - g.vertex(s.topology.vertices[vertex])).distance;
+      if (d < distance) {
+        distance = d;
+        nearest = vertex;
+      }
+    }
+    return distance <= math.max(22, g.radius * .47) ? nearest : null;
+  }
+
   int? _roadNear(Offset tap, BoardGeometry g, Iterable<int> edges) {
     int? closest;
     var distance = double.infinity;
@@ -331,6 +344,9 @@ extension _MatchBoardInteraction on _MatchViewState {
     required Set<int> Function() inspectVertices,
     required List<int> Function() inspectRoads,
   }) {
+    if (_vertexNear(point, g, _retreatVertices) != null) {
+      return 'Retreat your Guard here';
+    }
     if (widget.observing ||
         s.tactical != null ||
         (s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat))) {
@@ -446,6 +462,22 @@ extension _MatchBoardInteraction on _MatchViewState {
   }
 
   Future<void> tapBoard(Offset tap, Size size) async {
+    final retreats = _retreatVertices;
+    if (retreats.isNotEmpty) {
+      final spot = _vertexNear(tap, BoardGeometry(size), retreats);
+      final w = s.tactical!;
+      if (spot != null) {
+        send(
+          RespondTactical(
+            w.id,
+            w.responder,
+            TacticalChoice.retreat,
+            vertex: spot,
+          ),
+        );
+      }
+      return;
+    }
     final reason = _turnBlockReason;
     if (reason != null && (move != _Move.inspect || _choosingCardTarget)) {
       return;

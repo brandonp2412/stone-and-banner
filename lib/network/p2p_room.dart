@@ -518,6 +518,9 @@ class P2pRoom extends ChangeNotifier {
   int emoteSerial = 0;
   String? emote;
   int? emoteSeat;
+
+  /// The latest reactions, so two that land together both show.
+  List<EmoteEvent> recentEmotes = const [];
   // Accept the old smile from clients still running a previous release.
   static const supportedEmotes = {...gameEmotes, '😄'};
 
@@ -540,6 +543,12 @@ class P2pRoom extends ChangeNotifier {
     emote = emoji;
     emoteSeat = player;
     emoteSerial++;
+    recentEmotes = [
+      ...recentEmotes.skip(
+        recentEmotes.length > 7 ? recentEmotes.length - 7 : 0,
+      ),
+      (seat: player, emoji: emoji, serial: emoteSerial),
+    ];
     if (isHost) {
       for (final peer in _peerSeats.keys) {
         _send(peer, {'op': 'emote', 'seat': player, 'emoji': emoji});

@@ -19,6 +19,7 @@ String _exportReplay(MatchState s) {
     'raidTieCardsFromEvent': s.raidTieCardsFromEvent,
     'knightIsolationFromEvent': s.knightIsolationFromEvent,
     'weightedRaidsFromEvent': s.weightedRaidsFromEvent,
+    'guardRulesFromEvent': s.guardRulesFromEvent,
     'cardDeckVersion': s.cardDeckVersion,
     'raidInterval': s.raidInterval,
     'turnOrder': s.turnOrder,
@@ -110,6 +111,7 @@ MatchState _importReplay(String json) {
         TacticalChoice.values.byName(e['choice'] as String),
         cardIndex: e['cardIndex'] as int?,
         good: e['good'] == null ? null : resource('good'),
+        vertex: e['vertex'] as int?,
       ),
       'tacticalTimeout' => TimeoutTactical(
         e['windowId'] as int,
@@ -136,6 +138,8 @@ MatchState _importReplay(String json) {
         value['knightIsolationFromEvent'] as int? ?? events.length,
     weightedRaidsFromEvent:
         value['weightedRaidsFromEvent'] as int? ?? events.length,
+    // Older saves keep their recorded pushes and thefts; new rules apply on.
+    guardRulesFromEvent: value['guardRulesFromEvent'] as int? ?? events.length,
     cardDeckVersion: value['cardDeckVersion'] as int? ?? 1,
     // Missing on older replays: retain their original three-round rule.
     raidInterval: value['raidInterval'] as int? ?? 3,
@@ -198,6 +202,7 @@ Map<String, dynamic> _snapshotData(
         s.guards[v]!.rank.name,
         s.guards[v]!.active,
         s.guards[v]!.actedTurn,
+        if (s.guards[v]!.blocks > 0) s.guards[v]!.blocks,
       ],
   ],
   'catchup': s.catchupUsed.toList()..sort(),
@@ -252,6 +257,7 @@ Map<String, dynamic> _snapshotData(
           s.tactical!.responders.toList(),
           s.tactical!.bandit?.toJson(),
           s.tactical!.card?.toJson(),
+          if (s.tactical!.guardMove != null) s.tactical!.guardMove!.toJson(),
         ],
   'reactionsUsed': s.reactionsUsed.toList()..sort(),
   'invasionAid': s.invasionAid,

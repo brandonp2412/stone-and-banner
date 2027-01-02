@@ -69,9 +69,9 @@ class TradeProposal {
       wantsAny ? '$wantCount of anything' : tradeBundleText(wants);
 }
 
-enum TacticalKind { bandit, governance, invasion }
+enum TacticalKind { bandit, governance, invasion, retreat }
 
-enum TacticalChoice { pass, intercept, counter, aid }
+enum TacticalChoice { pass, intercept, counter, aid, retreat }
 
 /// A server may emit timeout events; no device clocks affect the reducer.
 class TacticalWindow {
@@ -83,12 +83,16 @@ class TacticalWindow {
     this.bandit,
     this.card,
     this.visibleCounterCardId,
+    this.guardMove,
   }) : responders = List.unmodifiable(responders);
   final int id, actor;
   final TacticalKind kind;
   final List<int> responders;
   final MoveBandit? bandit;
   final PlayStrategyCard? card;
+
+  /// The Guard move waiting for its pushed-off rival to pick a retreat.
+  final MoveGuard? guardMove;
   // Derived by the host for the responder’s redacted network view only.
   final String? visibleCounterCardId;
   int get responder => responders.first;
@@ -142,6 +146,7 @@ class MatchState {
     this.raidTieCardsFromEvent = 0,
     this.knightIsolationFromEvent = 0,
     this.weightedRaidsFromEvent = 0,
+    this.guardRulesFromEvent = 0,
     Map<int, int> pendingDiscards = const {},
     this.parallelDiscards = false,
     List<MatchEvent> events = const [],
@@ -205,6 +210,10 @@ class MatchState {
 
   /// Older recorded raids always hit the top-scoring Town or Capital owner.
   final int weightedRaidsFromEvent;
+
+  /// Older recorded Guard pushes retreated without a choice, and Guards
+  /// above Sentinel stopped a single theft.
+  final int guardRulesFromEvent;
   final int? firstCapitalOwner;
   final String lastInvasion;
   final Map<Resource, int> bank;
@@ -288,6 +297,7 @@ class MatchState {
     int? raidTieCardsFromEvent,
     int? knightIsolationFromEvent,
     int? weightedRaidsFromEvent,
+    int? guardRulesFromEvent,
     Map<int, int>? pendingDiscards,
     bool? parallelDiscards,
     List<MatchEvent>? events,
@@ -346,6 +356,7 @@ class MatchState {
         knightIsolationFromEvent ?? this.knightIsolationFromEvent,
     weightedRaidsFromEvent:
         weightedRaidsFromEvent ?? this.weightedRaidsFromEvent,
+    guardRulesFromEvent: guardRulesFromEvent ?? this.guardRulesFromEvent,
     pendingDiscards: pendingDiscards ?? this.pendingDiscards,
     parallelDiscards: parallelDiscards ?? this.parallelDiscards,
     events: events ?? this.events,

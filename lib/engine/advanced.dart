@@ -11,18 +11,39 @@ enum GuardRank {
 }
 
 class GuardPiece {
-  const GuardPiece(this.owner, this.rank, this.active, this.actedTurn);
+  const GuardPiece(
+    this.owner,
+    this.rank,
+    this.active,
+    this.actedTurn, {
+    this.blocks = 0,
+  });
   final int owner, actedTurn;
   final GuardRank rank;
   final bool active;
 
-  GuardPiece copyWith({GuardRank? rank, bool? active, int? actedTurn}) =>
-      GuardPiece(
-        owner,
-        rank ?? this.rank,
-        active ?? this.active,
-        actedTurn ?? this.actedTurn,
-      );
+  /// Thefts this Guard has stopped by itself since it was last activated.
+  final int blocks;
+
+  /// A Guard stops as many thefts as its rank. All but the last happen by
+  /// themselves; the last one asks, because it exhausts the Guard.
+  int get autoBlocksLeft {
+    final left = rank.strength - 1 - blocks;
+    return left > 0 ? left : 0;
+  }
+
+  GuardPiece copyWith({
+    GuardRank? rank,
+    bool? active,
+    int? actedTurn,
+    int? blocks,
+  }) => GuardPiece(
+    owner,
+    rank ?? this.rank,
+    active ?? this.active,
+    actedTurn ?? this.actedTurn,
+    blocks: blocks ?? this.blocks,
+  );
 }
 
 extension TownDevelopments on StrategyDeck {

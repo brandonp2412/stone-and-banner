@@ -14,6 +14,7 @@ import 'package:stone_and_banner/ui/resource_icon.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
+  _reactionColumnTests();
   setUp(() {
     SharedPreferences.setMockInitialValues({'gameplay_hints_enabled': false});
   });
@@ -90,7 +91,7 @@ void main() {
     const Size(1920, 1080),
   ]) {
     testWidgets(
-      'desktop routes all emotes and reactions to top toast at $size',
+      'desktop shows reactions under the player and activity in the top toast at $size',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
@@ -127,32 +128,7 @@ void main() {
         for (final emoji in gameEmotes) {
           await tester.pumpWidget(screen(++serial, emoji: emoji));
           await tester.pump(const Duration(milliseconds: 450));
-          expect(
-            find.descendant(
-              of: toast,
-              matching: find.byWidgetPredicate(
-                (w) => w is GameEmoteIcon && w.emoji == emoji && w.size == 32,
-              ),
-            ),
-            findsOneWidget,
-          );
-          expect(
-            tester.getTopLeft(toast).dy,
-            greaterThan(
-              tester
-                  .getBottomLeft(find.byKey(const ValueKey('player-tile-1')))
-                  .dy,
-            ),
-          );
-          expect(
-            tester.getCenter(toast).dx,
-            closeTo(
-              tester
-                  .getCenter(find.byKey(const ValueKey('top-reaction-toast')))
-                  .dx,
-              1,
-            ),
-          );
+          expectReactionUnderTile(tester, emoji, 1);
         }
         final after = state.copyWith(
           events: [
@@ -185,7 +161,7 @@ void main() {
     const Size(844, 390),
     const Size(390, 844),
   ]) {
-    testWidgets('mobile emotes use the same central toast at $size', (
+    testWidgets('mobile reactions slide down under the player card at $size', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -210,8 +186,6 @@ void main() {
       );
       await tester.runAsync(loadTabletopArt);
       await tester.pumpWidget(screen(0, null));
-      final toast = find.byKey(const ValueKey('match-activity-notice'));
-      final slot = find.byKey(const ValueKey('top-reaction-toast'));
       for (var i = 0; i < state.players.length; i++) {
         expect(find.byKey(ValueKey('player-emote-$i')), findsNothing);
         expect(find.byKey(ValueKey('activity-seat-$i')), findsNothing);
@@ -220,28 +194,7 @@ void main() {
       for (final emoji in gameEmotes) {
         await tester.pumpWidget(screen(++serial, emoji));
         await tester.pump(const Duration(milliseconds: 700));
-        expect(
-          find.descendant(
-            of: toast,
-            matching: find.byWidgetPredicate(
-              (w) => w is GameEmoteIcon && w.emoji == emoji,
-            ),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          tester.getCenter(toast).dx,
-          closeTo(tester.getCenter(slot).dx, 1),
-        );
-        expect(tester.getCenter(toast).dx, closeTo(size.width / 2, 1));
-        expect(
-          tester
-              .getRect(toast)
-              .overlaps(
-                tester.getRect(find.byKey(const ValueKey('player-tile-1'))),
-              ),
-          isFalse,
-        );
+        expectReactionUnderTile(tester, emoji, 1);
         expect(tester.takeException(), isNull);
       }
       await tester.pumpWidget(const SizedBox.shrink());
@@ -302,5 +255,85 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1150));
     await tester.runAsync(loadTabletopArt);
     await tester.pumpWidget(const SizedBox());
+  });
+}
+
+/// Finds the reaction toast showing [emoji].
+Finder reactionToast(String emoji) => find.ancestor(
+  of: find.byWidgetPredicate((w) => w is GameEmoteIcon && w.emoji == emoji),
+  matching: find.byWidgetPredicate(
+    (w) => '${w.key}'.contains('reaction-toast-'),
+  ),
+);
+
+void expectReactionUnderTile(WidgetTester tester, String emoji, int seat) {
+  final toast = reactionToast(emoji);
+  expect(toast, findsOneWidget);
+  final tile = tester.getRect(find.byKey(ValueKey('player-tile-$seat')));
+  final rect = tester.getRect(toast);
+  expect(rect.top, greaterThanOrEqualTo(tile.bottom));
+  expect(rect.center.dx, closeTo(tile.center.dx, 1));
+}
+
+void _reactionColumnTests() {
+  Widget screen(MatchState state, List<EmoteEvent> log) => MaterialApp(
+    debugShowCheckedModeBanner: false,
+    theme: ThemeData(fontFamily: 'NotoSans', brightness: Brightness.dark),
+    home: MatchView(
+      state: state,
+      online: true,
+      viewingSeat: 0,
+      observing: true,
+      onEvent: (_) {},
+      onEmote: (_) {},
+      networkEmote: log.isEmpty ? null : log.last.emoji,
+      networkEmoteSerial: log.isEmpty ? 0 : log.last.serial,
+      networkEmoteSeat: log.isEmpty ? null : log.last.seat,
+      networkEmoteLog: log,
+    ),
+  );
+
+  Future<void> show(WidgetTester tester, MatchState state, int players) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    await tester.runAsync(loadTabletopArt);
+    await tester.pumpWidget(screen(state, const []));
+  }
+
+  testWidgets('reactions in different columns show together', (tester) async {
+    final state = MatchEngine.newGame(['Ada', 'Ben', 'Cora'], 901);
+    await show(tester, state, 3);
+    await tester.pumpWidget(
+      screen(state, const [
+        (seat: 1, emoji: '👋', serial: 1),
+        (seat: 2, emoji: '😂', serial: 2),
+      ]),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    expectReactionUnderTile(tester, '👋', 1);
+    expectReactionUnderTile(tester, '😂', 2);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a reaction in the same column replaces the last', (
+    tester,
+  ) async {
+    final state = MatchEngine.newGame(['Ada', 'Ben', 'Cora', 'Dev'], 901);
+    await show(tester, state, 4);
+    final upper = tester.getRect(find.byKey(const ValueKey('player-tile-1')));
+    final lower = tester.getRect(find.byKey(const ValueKey('player-tile-3')));
+    expect(lower.center.dx, closeTo(upper.center.dx, 1));
+    await tester.pumpWidget(
+      screen(state, const [
+        (seat: 1, emoji: '👋', serial: 1),
+        (seat: 3, emoji: '😂', serial: 2),
+      ]),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(reactionToast('👋'), findsNothing);
+    expectReactionUnderTile(tester, '😂', 3);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

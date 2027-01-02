@@ -107,6 +107,7 @@ class MatchView extends StatefulWidget {
     this.networkEmote,
     this.networkEmoteSeat,
     this.networkEmoteSerial = 0,
+    this.networkEmoteLog = const [],
     this.suspended = false,
   });
   final MatchState state;
@@ -139,6 +140,9 @@ class MatchView extends StatefulWidget {
   final int? networkEmoteSeat;
   final int networkEmoteSerial;
 
+  /// Recent room reactions; several can arrive before the next frame.
+  final List<EmoteEvent> networkEmoteLog;
+
   /// Built ahead of a hot-seat handoff while the handoff screen covers it.
   /// The turn clock, incoming-trade dialog and keyboard shortcuts wait until
   /// the player reveals the board. The caller hides and mutes the view.
@@ -151,6 +155,33 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
   void _updateView(VoidCallback update) => setState(update);
 
   final _emoteAnchor = LayerLink();
+  final _playerTileLinks = <int, LayerLink>{};
+  LayerLink _playerTileLink(int seat) =>
+      _playerTileLinks.putIfAbsent(seat, LayerLink.new);
+  List<int> _playerBarSeats = const [];
+  int? _playerBarColumns;
+
+  /// Toasts in one column of player cards replace each other.
+  int _toastColumn(int seat) {
+    final index = _playerBarSeats.indexOf(seat);
+    final columns = _playerBarColumns;
+    if (index < 0) return seat;
+    return columns == null ? index : index % columns;
+  }
+
+  /// A toast hangs below the lowest card in its column.
+  LayerLink _toastAnchor(int seat) {
+    final index = _playerBarSeats.indexOf(seat);
+    final columns = _playerBarColumns;
+    if (columns != null &&
+        index >= 0 &&
+        index < columns &&
+        index + columns < _playerBarSeats.length) {
+      return _playerTileLink(_playerBarSeats[index + columns]);
+    }
+    return _playerTileLink(seat);
+  }
+
   final _resourceAnchors = {for (final r in Resource.values) r: LayerLink()};
   _Move choice = _Move.inspect;
   final _realmPreviewTiers = <(int, StrategyDeck), int>{};
@@ -208,6 +239,20 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
       for (final option in _mapCardOptions)
         if (option.vertex != null) option.vertex!,
     };
+  }
+
+  /// Junctions where the viewer's pushed-off Guard can retreat.
+  Set<int> get _retreatVertices {
+    final w = s.tactical;
+    if (widget.observing ||
+        w == null ||
+        w.kind != TacticalKind.retreat ||
+        w.responder != viewerSeat ||
+        w.guardMove == null) {
+      return const {};
+    }
+    final move = w.guardMove!;
+    return MatchEngine.retreatChoices(s, move.from, move.to).toSet();
   }
 
   int? selectedGuard;
@@ -1737,6 +1782,9 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                               child: Center(
                                 child: MatchActivity(
                                   key: const ValueKey('top-reaction-toast'),
+                                  emoteLog: widget.networkEmoteLog,
+                                  toastAnchor: _toastAnchor,
+                                  toastColumn: _toastColumn,
                                   fastForwardingBots: widget.fastForwardingBots,
                                   state: s,
                                   viewerSeat: viewerSeat,

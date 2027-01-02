@@ -503,12 +503,18 @@ class _ScenarioState extends State<_Scenario> {
           }
         }
         await tapControl('discard-confirm');
-      case RespondTactical(:final choice, :final cardIndex, :final good):
+      case RespondTactical(
+        :final choice,
+        :final cardIndex,
+        :final good,
+        :final vertex,
+      ):
         await tapControl(switch (choice) {
           TacticalChoice.pass => 'tactical-pass',
           TacticalChoice.intercept => 'tactical-intercept',
           TacticalChoice.counter => 'tactical-counter-$cardIndex',
           TacticalChoice.aid => 'tactical-aid-${good!.name}',
+          TacticalChoice.retreat => 'tactical-retreat-$vertex',
         });
       default:
         return false;

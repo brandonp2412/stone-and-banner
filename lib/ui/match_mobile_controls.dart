@@ -142,6 +142,22 @@ extension _MatchMobileControls on _MatchViewState {
         ],
       );
     }
+    if (_retreatVertices.isNotEmpty) {
+      // A pushed Guard's retreat is picked on the map, so keep it in view.
+      return Column(
+        children: [
+          Expanded(child: _map(mobileFullscreen: true)),
+          SizedBox(
+            height: 220,
+            child: TacticalPanel(
+              state: s,
+              onEvent: send,
+              online: widget.online,
+            ),
+          ),
+        ],
+      );
+    }
     if (s.tactical != null && !widget.observing) {
       return Column(
         children: [

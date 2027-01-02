@@ -187,18 +187,23 @@ extension _MatchBoardView on _MatchViewState {
   // The map still owns physical hit testing; semantic activation uses that
   // same handler at the actual target center.
   List<Widget> _boardTargetAnchors(Size size) {
-    if (widget.observing ||
-        s.tactical != null ||
-        (s.blocksTurnForDiscard || s.pendingDiscards.containsKey(viewerSeat)) ||
-        viewerSeat != s.actingSeat ||
-        s.phase == MatchPhase.finished) {
+    final retreats = _retreatVertices;
+    if (retreats.isEmpty &&
+        (widget.observing ||
+            s.tactical != null ||
+            (s.blocksTurnForDiscard ||
+                s.pendingDiscards.containsKey(viewerSeat)) ||
+            viewerSeat != s.actingSeat ||
+            s.phase == MatchPhase.finished)) {
       return const [];
     }
     final geometry = BoardGeometry(size);
     final vertices = <int>{};
     final edges = <int>{};
     final tiles = <int>{};
-    if (_choosingCardTarget) {
+    if (retreats.isNotEmpty) {
+      vertices.addAll(retreats);
+    } else if (_choosingCardTarget) {
       vertices.addAll(_mapCardVertices);
       edges.addAll(_mapCardEdges);
       tiles.addAll(_mapCardTiles);
@@ -423,7 +428,9 @@ extension _MatchBoardView on _MatchViewState {
                           s.tactical == null,
                       hoveredRoad: road,
                       cardRoadTargets: _mapCardEdges,
-                      cardVertexTargets: _mapCardVertices,
+                      cardVertexTargets: _mapCardVertices.isEmpty
+                          ? _retreatVertices
+                          : _mapCardVertices,
                       cardTileTargets: _mapCardTiles,
                       animatedRoad: _animatedRoad,
                       animatedRoadStart: _animatedRoadStart,
@@ -482,12 +489,13 @@ extension _MatchBoardView on _MatchViewState {
                               excludeFromSemantics: true,
                               behavior: HitTestBehavior.opaque,
                               onTapUp:
-                                  s.tactical == null &&
-                                      (!s.blocksTurnForDiscard &&
-                                          !s.pendingDiscards.containsKey(
-                                            viewerSeat,
-                                          )) &&
-                                      !widget.observing
+                                  _retreatVertices.isNotEmpty ||
+                                      s.tactical == null &&
+                                          (!s.blocksTurnForDiscard &&
+                                              !s.pendingDiscards.containsKey(
+                                                viewerSeat,
+                                              )) &&
+                                          !widget.observing
                                   ? (details) =>
                                         tapBoard(details.localPosition, size)
                                   : null,

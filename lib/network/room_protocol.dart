@@ -38,6 +38,8 @@ abstract final class RoomProtocol {
         'choice': event.choice.name,
         'cardIndex': null,
         'good': null,
+        // Where a pushed Guard retreats is public, like the move itself.
+        if (event.vertex != null) 'vertex': event.vertex,
       },
       PlayStrategyCard() => {
         'type': 'cardPlay',
@@ -184,15 +186,17 @@ abstract final class RoomProtocol {
       final rank = GuardRank.values.byName(raw[2] as String);
       final active = raw[3] as bool;
       final actedTurn = raw[4] as int;
+      final blocks = raw.length > 5 ? raw[5] as int : 0;
       final prior = unchanged ? previous!.guards[vertex] : null;
       if (prior != null &&
           prior.owner == owner &&
           prior.rank == rank &&
           prior.active == active &&
-          prior.actedTurn == actedTurn) {
+          prior.actedTurn == actedTurn &&
+          prior.blocks == blocks) {
         return prior;
       }
-      return GuardPiece(owner, rank, active, actedTurn);
+      return GuardPiece(owner, rank, active, actedTurn, blocks: blocks);
     }
 
     final sites = <int, Site>{
@@ -224,6 +228,10 @@ abstract final class RoomProtocol {
             ? null
             : eventFromJson(Map<String, dynamic>.from(tacticalData[5] as Map))
                   as PlayStrategyCard,
+        guardMove: tacticalData.length < 7 || tacticalData[6] == null
+            ? null
+            : eventFromJson(Map<String, dynamic>.from(tacticalData[6] as Map))
+                  as MoveGuard,
       ),
     };
     return MatchState(
@@ -358,6 +366,7 @@ abstract final class RoomProtocol {
         TacticalChoice.values.byName(e['choice'] as String),
         cardIndex: e['cardIndex'] as int?,
         good: e['good'] == null ? null : good('good'),
+        vertex: e['vertex'] as int?,
       ),
       'tacticalTimeout' => TimeoutTactical(intAt('windowId'), intAt('player')),
       'develop' => DevelopTown(

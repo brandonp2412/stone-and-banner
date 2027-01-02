@@ -565,6 +565,19 @@ extension _MatchPlayerControls on _MatchViewState {
             ),
           ),
       ];
+      // Reaction toasts drop below each card, or below its column.
+      _playerBarSeats = [
+        viewerSeat,
+        for (final seat in orderedSeats)
+          if (seat != viewerSeat) seat,
+      ];
+      _playerBarColumns = twoRows ? columns : null;
+      for (var k = 0; k < tiles.length; k++) {
+        tiles[k] = CompositedTransformTarget(
+          link: _playerTileLink(_playerBarSeats[k]),
+          child: tiles[k],
+        );
+      }
       if (raidInPlayerBar) {
         final tilesWidth = desktopWidths!.fold<double>(
           0,

@@ -147,11 +147,15 @@ class RespondTactical extends MatchEvent {
     this.choice, {
     this.cardIndex,
     this.good,
+    this.vertex,
   });
   final int windowId, player;
   final TacticalChoice choice;
   final int? cardIndex;
   final Resource? good;
+
+  /// The junction a pushed-off Guard retreats to.
+  final int? vertex;
   @override
   Map<String, Object?> toJson() => {
     'type': 'tactical',
@@ -160,6 +164,7 @@ class RespondTactical extends MatchEvent {
     'choice': choice.name,
     'cardIndex': cardIndex,
     'good': good?.name,
+    if (vertex != null) 'vertex': vertex,
   };
 }
 

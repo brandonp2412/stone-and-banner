@@ -185,7 +185,7 @@ MatchState _apply(
     s = s.copyWith(
       guards: {
         ...s.guards,
-        event.vertex: s.guards[event.vertex]!.copyWith(active: true),
+        event.vertex: s.guards[event.vertex]!.copyWith(active: true, blocks: 0),
       },
     );
   } else if (event is PromoteGuard) {
@@ -209,50 +209,69 @@ MatchState _apply(
       MatchEngine.legalMoveGuard(s, event.from, event.to),
       'Guard movement is not legal.',
     );
-    final moving = s.guards[event.from]!;
-    final guards = Map<int, GuardPiece>.of(s.guards)..remove(event.from);
-    final displaced = guards.remove(event.to);
-    if (displaced != null) {
-      // Search the defender's road network, nearest junction first.
-      // Friendly structures are passable but cannot hold a Guard.
-      final visited = <int>{event.to, event.from};
-      var frontier = [event.to];
-      while (frontier.isNotEmpty) {
-        final nextFrontier = <int>[];
-        final choices = <int>[];
-        for (final vertex in frontier) {
-          for (final id in s.topology.vertices[vertex].edges) {
-            if (s.roads[id] != displaced.owner) continue;
-            final edge = s.topology.edges[id];
-            final next = edge.a == vertex ? edge.b : edge.a;
-            if (!visited.add(next) || guards.containsKey(next)) continue;
-            final site = s.sites[next];
-            if (site == null) {
-              // A retreat must not land on the attacker's road network, or
-              // the displaced Guard would immediately cut that route again
-              // (and an equal-rank Guard could never be pushed off).
-              if (s.topology.vertices[next].edges.any(
-                (e) => s.roads[e] == moving.owner,
-              )) {
+    final pushed = s.guards[event.to];
+    if (s.events.length >= s.guardRulesFromEvent) {
+      final choices = pushed == null
+          ? const <int>[]
+          : MatchEngine.retreatChoices(s, event.from, event.to);
+      // With a choice of junctions, the pushed Guard's owner picks one.
+      s = choices.length > 1
+          ? s.copyWith(
+              tactical: TacticalWindow(
+                s.events.length,
+                TacticalKind.retreat,
+                s.active,
+                [pushed!.owner],
+                guardMove: event,
+              ),
+            )
+          : MatchEngine._pushGuard(s, event, choices.firstOrNull);
+    } else {
+      final moving = s.guards[event.from]!;
+      final guards = Map<int, GuardPiece>.of(s.guards)..remove(event.from);
+      final displaced = guards.remove(event.to);
+      if (displaced != null) {
+        // Search the defender's road network, nearest junction first.
+        // Friendly structures are passable but cannot hold a Guard.
+        final visited = <int>{event.to, event.from};
+        var frontier = [event.to];
+        while (frontier.isNotEmpty) {
+          final nextFrontier = <int>[];
+          final choices = <int>[];
+          for (final vertex in frontier) {
+            for (final id in s.topology.vertices[vertex].edges) {
+              if (s.roads[id] != displaced.owner) continue;
+              final edge = s.topology.edges[id];
+              final next = edge.a == vertex ? edge.b : edge.a;
+              if (!visited.add(next) || guards.containsKey(next)) continue;
+              final site = s.sites[next];
+              if (site == null) {
+                // A retreat must not land on the attacker's road network, or
+                // the displaced Guard would immediately cut that route again
+                // (and an equal-rank Guard could never be pushed off).
+                if (s.topology.vertices[next].edges.any(
+                  (e) => s.roads[e] == moving.owner,
+                )) {
+                  nextFrontier.add(next);
+                } else {
+                  choices.add(next);
+                }
+              } else if (site.owner == displaced.owner) {
                 nextFrontier.add(next);
-              } else {
-                choices.add(next);
               }
-            } else if (site.owner == displaced.owner) {
-              nextFrontier.add(next);
             }
           }
+          if (choices.isNotEmpty) {
+            choices.sort();
+            guards[choices.first] = displaced.copyWith(active: false);
+            break;
+          }
+          frontier = nextFrontier;
         }
-        if (choices.isNotEmpty) {
-          choices.sort();
-          guards[choices.first] = displaced.copyWith(active: false);
-          break;
-        }
-        frontier = nextFrontier;
       }
+      guards[event.to] = moving.copyWith(actedTurn: s.turnSerial);
+      s = MatchEngine._recalculateRoads(s.copyWith(guards: guards));
     }
-    guards[event.to] = moving.copyWith(actedTurn: s.turnSerial);
-    s = MatchEngine._recalculateRoads(s.copyWith(guards: guards));
   } else if (event is ResolveInvasion) {
     MatchEngine._require(
       s.phase == MatchPhase.invasion,
@@ -330,7 +349,23 @@ MatchState _apply(
       event.victim == null || eligible.contains(event.victim),
       'Victim must have built after setup, have goods, and border the selected tile.',
     );
+    final autoBlock =
+        event.victim == null || s.events.length < s.guardRulesFromEvent
+        ? null
+        : MatchEngine.autoBlockingGuard(s, event.victim!, event.tile);
     s = switch (true) {
+      // A Warden or Champion stops thefts by itself until its last block.
+      _ when autoBlock != null => MatchEngine._takeBandit(
+        s.copyWith(
+          guards: {
+            ...s.guards,
+            autoBlock: s.guards[autoBlock]!.copyWith(
+              blocks: s.guards[autoBlock]!.blocks + 1,
+            ),
+          },
+        ),
+        MoveBandit(event.tile),
+      ),
       _
           when event.victim != null &&
               (replaying && s.events.length < s.invasionInvitesFromEvent
