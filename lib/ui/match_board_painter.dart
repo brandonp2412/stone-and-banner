@@ -1351,6 +1351,7 @@ class _DockPainter extends CustomPainter {
     this.sites = const {},
     this.controls = const [],
     this.labels = true,
+    this.light = false,
   }) : super(
          repaint: Listenable.merge([resourceIconStyle, resourceIconsRevision]),
        );
@@ -1375,6 +1376,10 @@ class _DockPainter extends CustomPainter {
   /// top.
   final bool labels;
 
+  /// Whether the map sits in the light theme, where pale water needs a
+  /// darker mark to read.
+  final bool light;
+
   /// Each dock's trading edge, the quay marking it and its badge, placed
   /// one after another so a badge that had to move never lands on one placed
   /// before it.
@@ -1392,8 +1397,8 @@ class _DockPainter extends CustomPainter {
           tile: g.tile(board.tiles[dock.edge.tiles.single].position),
         ),
     ];
-    // The quay runs just offshore of the trading edge, clear of the road
-    // drawn on the edge itself, and stops short of the junctions.
+    // The mark lies on the trading edge itself, under any road there, and
+    // stops short of the junctions.
     final quays = [
       for (final (:a, :b, :tile) in edges)
         () {
@@ -1405,7 +1410,7 @@ class _DockPainter extends CustomPainter {
           if (toward.dx * normal.dx + toward.dy * normal.dy > 0) {
             normal = -normal;
           }
-          final offshore = normal * 3.5;
+          final offshore = normal * .5;
           final inset = along * (edge.distance * .12);
           return (start: a + inset + offshore, end: b - inset + offshore);
         }(),
@@ -1436,7 +1441,7 @@ class _DockPainter extends CustomPainter {
             raidHud: raidHud,
             obstacles: [...controls, ...placed],
             avoid: [...buildings, ...marks],
-            gap: 3.5 + quayWidth / 2 + 3,
+            gap: quayWidth + 5,
             onBoard: onBoard,
           ).badge;
           placed.add(badge.inflate(2));
@@ -1450,7 +1455,7 @@ class _DockPainter extends CustomPainter {
     ];
   }
 
-  static double _quayWidth(BoardGeometry g) => (g.radius * .08).clamp(2.6, 4.0);
+  static double _quayWidth(BoardGeometry g) => (g.radius * .06).clamp(2.0, 3.0);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1476,37 +1481,30 @@ class _DockPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
     final quayWidth = _quayWidth(g);
+    final ink = light ? const Color(0xff8a6a32) : const Color(0xffc7ac78);
     final quayShadow = Paint()
-      ..color = const Color(0xff10181c).withValues(alpha: .85)
-      ..strokeWidth = quayWidth + 2.2
+      ..color = const Color(0xff10181c).withValues(alpha: light ? .18 : .35)
+      ..strokeWidth = quayWidth + 1.6
       ..strokeCap = StrokeCap.round;
     final quay = Paint()
-      ..color = gold
+      ..color = ink
       ..strokeWidth = quayWidth
       ..strokeCap = StrokeCap.round;
-    final wedgeFill = Paint()..color = gold.withValues(alpha: .16);
-    final wedgeLine = Paint()
-      ..color = gold.withValues(alpha: .6)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..strokeJoin = StrokeJoin.round;
+    final stem = Paint()
+      ..color = ink.withValues(alpha: .85)
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round;
     final docks = _layouts(g, size);
     if (!labels) {
-      // Join both ends of each trading edge to its badge, so it is plain
-      // which hex side the port belongs to.
+      // Light the port's own hex side and run one fine stem from its middle
+      // to the badge, so it is plain which side the port belongs to.
       for (final (:start, :end, :badge, resource: _) in docks) {
         final middle = (start + end) / 2;
-        final tip = Offset(
-          middle.dx.clamp(badge.left + 4, badge.right - 4),
-          middle.dy.clamp(badge.top + 4, badge.bottom - 4),
+        final joint = Offset(
+          middle.dx.clamp(badge.left, badge.right),
+          middle.dy.clamp(badge.top, badge.bottom),
         );
-        final wedge = Path()
-          ..moveTo(start.dx, start.dy)
-          ..lineTo(tip.dx, tip.dy)
-          ..lineTo(end.dx, end.dy)
-          ..close();
-        canvas.drawPath(wedge, wedgeFill);
-        canvas.drawPath(wedge, wedgeLine);
+        canvas.drawLine(middle, joint, stem);
         canvas.drawLine(start, end, quayShadow);
         canvas.drawLine(start, end, quay);
       }
@@ -1561,6 +1559,7 @@ class _DockPainter extends CustomPainter {
       !identical(old.sites, sites) ||
       old.raidHud != raidHud ||
       old.labels != labels ||
+      old.light != light ||
       !listEquals(old.controls, controls);
 
   @override

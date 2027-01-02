@@ -385,6 +385,7 @@ extension _MatchBoardView on _MatchViewState {
                       sites: s.sites,
                       controls: mapControls,
                       labels: labels,
+                      light: Theme.of(context).brightness == Brightness.light,
                     ),
                   ),
                 ),
