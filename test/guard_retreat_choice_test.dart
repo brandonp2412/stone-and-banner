@@ -165,7 +165,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.byKey(ValueKey('tactical-retreat-$left')), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('retreat-panel-${current.tactical!.id}')),
+      findsOneWidget,
+    );
     await tapBoardTarget(tester, current, vertex: right);
     expect(current.tactical, isNull);
     expect(current.guards[right]?.owner, 1);

@@ -53,9 +53,8 @@ class TacticalPanel extends StatelessWidget {
         'The table can pledge up to ${state.balance.raidAidCap} defence per raid. '
             'Wheat adds 1 and ore adds up to 2.',
       TacticalKind.retreat =>
-        '${state.players[w.actor].id} pushed your Guard off its junction. '
-            'Tap a highlighted junction on the map, or pick one below. '
-            'The Guard retreats there inactive.',
+        '${state.players[w.actor].id} pushed your Guard back. Tap a '
+            'glowing junction or pick one. It arrives inactive.',
       TacticalKind.invasion =>
         'One wheat gives +1 defence; one ore gives +2. '
             'Both go to the bank. The aid lasts for this invasion only.',
@@ -64,11 +63,14 @@ class TacticalPanel extends StatelessWidget {
       key: ValueKey('response-${w.id}-$responder'),
       padding: const EdgeInsets.all(12),
       children: [
-        Text(
-          'Response for ${state.players[responder].id}',
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-        const SizedBox(height: 8),
+        // The pushed-Guard panel sits under the map, so it stays compact.
+        if (w.kind != TacticalKind.retreat) ...[
+          Text(
+            'Response for ${state.players[responder].id}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 8),
+        ],
         Text(
           label,
           style: TextStyle(
@@ -179,12 +181,61 @@ class TacticalPanel extends StatelessWidget {
         if (!online)
           TextButton(
             onPressed: () => onEvent(TimeoutTactical(w.id, responder)),
-            child: const Text(
-              'Skip for now',
-              key: ValueKey('tactical-timeout'),
+            child: Text(
+              w.kind == TacticalKind.retreat
+                  ? 'Let the game pick'
+                  : 'Skip for now',
+              key: const ValueKey('tactical-timeout'),
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The compact pushed-Guard picker that sits under the map on phones, so the
+/// board keeps its full size and the glowing junctions stay in view.
+class RetreatPanel extends StatelessWidget {
+  const RetreatPanel({
+    super.key,
+    required this.state,
+    required this.onEvent,
+    required this.online,
+  });
+  final MatchState state;
+  final ValueChanged<MatchEvent> onEvent;
+  final bool online;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = state.tactical!;
+    return Padding(
+      key: ValueKey('retreat-panel-${w.id}'),
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '${state.players[w.actor].id} pushed your Guard back. '
+            'Tap a glowing junction on the map to send it there.',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: gameColor(context, const Color(0xffe5c183)),
+            ),
+          ),
+          if (!online)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                key: const ValueKey('tactical-timeout'),
+                onPressed: () => onEvent(TimeoutTactical(w.id, w.responder)),
+                child: const Text('Let the game pick'),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

@@ -33,6 +33,7 @@ class MatchActivity extends StatefulWidget {
     this.emoteLog = const [],
     this.toastAnchor,
     this.toastColumn,
+    this.toastColor,
   });
 
   final MatchState state;
@@ -54,6 +55,9 @@ class MatchActivity extends StatefulWidget {
 
   /// Toasts in the same column of player cards replace each other.
   final int Function(int seat)? toastColumn;
+
+  /// The reacting player's colour, for the toast's outline.
+  final Color Function(int seat)? toastColor;
 
   @override
   State<MatchActivity> createState() => _MatchActivityState();
@@ -703,7 +707,10 @@ class _MatchActivityState extends State<MatchActivity> {
             followerAnchor: Alignment.topCenter,
             offset: const Offset(0, 3),
             child: IgnorePointer(
-              child: _ReactionToast(cue: widget.showEmotes ? toast.cue : null),
+              child: _ReactionToast(
+                cue: widget.showEmotes ? toast.cue : null,
+                color: widget.toastColor?.call(toast.seat),
+              ),
             ),
           ),
       ],
@@ -820,8 +827,9 @@ class _ActivityCard extends StatelessWidget {
 
 /// A reaction slides down from under its player's card.
 class _ReactionToast extends StatelessWidget {
-  const _ReactionToast({required this.cue});
+  const _ReactionToast({required this.cue, this.color});
   final _ActivityCue? cue;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) => ClipRect(
@@ -845,7 +853,11 @@ class _ReactionToast extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: gameColor(context, const Color(0xff172a33)),
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: color ?? gameColor(context, const Color(0xff67dbbf)),
+                width: 2,
+              ),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x9a000000),
@@ -855,9 +867,9 @@ class _ReactionToast extends StatelessWidget {
               ],
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
               child: MediaQuery.withNoTextScaling(
-                child: GameEmoteIcon(cue.emoji, size: 30),
+                child: GameEmoteIcon(cue.emoji, size: 34),
               ),
             ),
           ),

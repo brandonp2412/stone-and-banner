@@ -147,14 +147,7 @@ extension _MatchMobileControls on _MatchViewState {
       return Column(
         children: [
           Expanded(child: _map(mobileFullscreen: true)),
-          SizedBox(
-            height: 220,
-            child: TacticalPanel(
-              state: s,
-              onEvent: send,
-              online: widget.online,
-            ),
-          ),
+          RetreatPanel(state: s, onEvent: send, online: widget.online),
         ],
       );
     }
