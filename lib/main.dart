@@ -19,6 +19,8 @@ import 'ui/game_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:stone_and_banner/crash_logger.dart';
+import 'package:stone_and_banner/logging.dart';
 
 import 'engine/ai_turn_coordinator.dart';
 import 'engine/turn_undo.dart';
@@ -60,30 +62,40 @@ MatchEvent? _chooseComputerEvent(
 ).choose(input.$1);
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  // Follow the device's orientation, including portrait on phones.
-  if (!kIsWeb) {
-    await SystemChrome.setPreferredOrientations([]);
-    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-  }
-  registerResourceIconLicenses();
-  await restoreResourceIconStyle();
-  await P2pRoomPage.restoreHostSeats();
-  await loadResourceIconPack(resourceIconStyle.value);
-  var initialInvites = const <String>[];
-  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    try {
-      initialInvites =
-          await const MethodChannel('stone_and_banner/invitations')
-              .invokeListMethod<String>('takePending') ??
-          const <String>[];
-    } on MissingPluginException {
-      // The app can still start without the native bridge.
-    }
-  }
-  runApp(StoneBannerApp(initialAndroidInvites: initialInvites));
-  // Web fetches fallback fonts over the network; only native apps prewarm.
-  if (!kIsWeb) prewarmFallbackGlyphs();
+  runZonedGuarded(
+    () async {
+      WidgetsFlutterBinding.ensureInitialized();
+      talker.info('Starting Stone & Banner');
+      await CrashLogger.install();
+      // Follow the device's orientation, including portrait on phones.
+      if (!kIsWeb) {
+        await SystemChrome.setPreferredOrientations([]);
+        await SystemChrome.setEnabledSystemUIMode(
+          SystemUiMode.immersiveSticky,
+        );
+      }
+      registerResourceIconLicenses();
+      await restoreResourceIconStyle();
+      await P2pRoomPage.restoreHostSeats();
+      await loadResourceIconPack(resourceIconStyle.value);
+      var initialInvites = const <String>[];
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        try {
+          initialInvites =
+              await const MethodChannel('stone_and_banner/invitations')
+                  .invokeListMethod<String>('takePending') ??
+              const <String>[];
+        } on MissingPluginException {
+          // The app can still start without the native bridge.
+        }
+      }
+      runApp(StoneBannerApp(initialAndroidInvites: initialInvites));
+      // Web fetches fallback fonts over the network; only native apps prewarm.
+      if (!kIsWeb) prewarmFallbackGlyphs();
+    },
+    (error, stack) =>
+        CrashLogger.instance?.record(error, stack, context: 'zone'),
+  );
 }
 
 enum Page { home, board, rules, setup }
