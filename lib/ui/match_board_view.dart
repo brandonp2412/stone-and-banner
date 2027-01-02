@@ -1,6 +1,7 @@
 part of 'match_screen.dart';
 
 const _raidHudMaxWidth = 180.0;
+const _raidHudCompactWidth = 96.0;
 
 // The board, its accessibility targets and the action panel read the same
 // immutable match snapshot. Calculate each candidate list once for that view.
@@ -55,10 +56,12 @@ extension _MatchBoardView on _MatchViewState {
   }
 
   /// Where the raid card sits on a map of [size]: the top-left corner,
-  /// unless a port badge needs that water. Then the nearest free spot along
-  /// the top or bottom edge, off the board, so the port keeps its place
-  /// beside its own side.
-  Rect _raidHudRect(Size size, {required bool mobileFullscreen}) {
+  /// unless a port badge needs that water. Then the nearest spot of open
+  /// water, off the board, so the port keeps its place beside its own side.
+  ({Rect rect, bool compact}) _raidHudRect(
+    Size size, {
+    required bool mobileFullscreen,
+  }) {
     final portrait =
         MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width;
     final width = switch ((mobileFullscreen, portrait)) {
@@ -72,24 +75,49 @@ extension _MatchBoardView on _MatchViewState {
     bool free(Rect spot) =>
         !ports.any(spot.overlaps) &&
         !tiles.any((tile) => rectOverlapsTerrainHex(g, spot, tile));
-    // The card is one line of text; 30 covers its padding and border.
-    const height = 30.0;
-    final home = Rect.fromLTWH(10, 8, width, height);
-    // Try the rest of the top edge, then the bottom edge where the phone's
-    // own buttons do not sit there, keeping clear of the dice and emotes.
-    final candidates = [
-      home,
-      for (var x = 30.0; x <= size.width - width - 10; x += 20)
-        if (s.dice == null && !portrait || x + width < size.width - 70)
-          Rect.fromLTWH(x, 8, width, height),
-      if (!mobileFullscreen)
-        for (var x = 10.0; x <= size.width - width - 10; x += 20)
-          Rect.fromLTWH(x, size.height - 38, width, height),
+    final home = Rect.fromLTWH(10, 8, width, 30);
+    // The dice box, emotes and the phone's own buttons also sit on the map.
+    final taken = [
+      if (s.dice != null) Rect.fromLTWH(size.width - 60, 52, 48, 66),
+      if (portrait && size.width < 600)
+        Rect.fromLTWH(size.width - 50, 0, 50, 48),
+      if (mobileFullscreen) ...[
+        Rect.fromLTWH(10, size.height - 56, 128, 48),
+        Rect.fromLTWH(size.width - 138, size.height - 104, 128, 96),
+      ],
     ];
-    return candidates.firstWhere(free, orElse: () => home);
+    // Take the free spot of open water nearest the top-left corner.
+    Rect? nearest(double width, double height) {
+      Rect? best;
+      var bestDistance = double.infinity;
+      for (var y = 8.0; y <= size.height - height - 4; y += 8) {
+        for (var x = 10.0; x <= size.width - width - 10; x += 12) {
+          final spot = Rect.fromLTWH(x, y, width, height);
+          final distance = (spot.topLeft - home.topLeft).distance;
+          if (distance >= bestDistance) continue;
+          if (taken.any(spot.overlaps) || !free(spot)) continue;
+          best = spot;
+          bestDistance = distance;
+        }
+      }
+      return best;
+    }
+
+    // One line of text needs 30 for its padding and border. Where the
+    // board leaves no water that wide, the card folds onto two lines.
+    if (nearest(width, 30) case final line?) {
+      return (rect: line, compact: false);
+    }
+    if (nearest(_raidHudCompactWidth, 44) case final folded?) {
+      return (rect: folded, compact: true);
+    }
+    return (rect: home, compact: false);
   }
 
-  Widget _raidDefenseHud({required bool mobileFullscreen}) {
+  Widget _raidDefenseHud({
+    required bool mobileFullscreen,
+    bool compact = false,
+  }) {
     final raidProgress = s.reaverPressure.clamp(0, s.raidInterval);
     final roundsRemaining = s.raidInterval - raidProgress;
     final progress = s.raidInterval > 0 ? raidProgress / s.raidInterval : 1.0;
@@ -138,12 +166,32 @@ extension _MatchBoardView on _MatchViewState {
         light: const Color(0xff93272b),
       ),
     );
+    final raid = Text(
+      compact
+          ? 'Raid $raidProgress / ${s.raidInterval}'
+          : 'Raid $raidProgress / ${s.raidInterval} rounds',
+      style: TextStyle(
+        fontSize: 11,
+        height: 1.15,
+        color: raidProgress > 0 ? accent : null,
+        fontWeight: roundsRemaining <= 2 ? FontWeight.w700 : null,
+      ),
+    );
+    final defenceText = Text(
+      'Defence $defence / $strength',
+      style: TextStyle(
+        fontSize: 11,
+        height: 1.15,
+        color: roundsRemaining <= 2 && defence < strength ? accent : null,
+      ),
+    );
     return IgnorePointer(
       child: ConstrainedBox(
         key: const ValueKey('raid-defense-hud'),
         constraints: BoxConstraints(
-          minWidth: mobileFullscreen ? 0 : 145,
+          minWidth: mobileFullscreen || compact ? 0 : 145,
           maxWidth: switch (true) {
+            _ when compact => _raidHudCompactWidth,
             _ when !mobileFullscreen => _raidHudMaxWidth,
             _
                 when MediaQuery.sizeOf(context).height >
@@ -185,31 +233,22 @@ extension _MatchBoardView on _MatchViewState {
                         ),
                         const SizedBox(width: 3),
                       ],
-                      Text(
-                        'Raid $raidProgress / ${s.raidInterval} rounds',
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.15,
-                          color: raidProgress > 0 ? accent : null,
-                          fontWeight: roundsRemaining <= 2
-                              ? FontWeight.w700
-                              : null,
-                        ),
-                      ),
-                      const Text(' · ', style: TextStyle(fontSize: 11)),
-                      Text(
-                        'Defence $defence / $strength',
-                        style: TextStyle(
-                          fontSize: 11,
-                          height: 1.15,
-                          color: roundsRemaining <= 2 && defence < strength
-                              ? accent
-                              : null,
-                        ),
-                      ),
+                      raid,
+                      if (!compact) ...[
+                        const Text(' · ', style: TextStyle(fontSize: 11)),
+                        defenceText,
+                      ],
                     ],
                   ),
                 ),
+                // Where the board leaves no room for one line, the card
+                // folds onto two.
+                if (compact)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: defenceText,
+                  ),
               ],
             ),
           ),
@@ -367,7 +406,7 @@ extension _MatchBoardView on _MatchViewState {
               ];
               // Keep port badges from being drawn behind the raid HUD.
               final raidHudRect = showRaidHud
-                  ? _raidHudRect(size, mobileFullscreen: mobileFullscreen)
+                  ? _raidHudRect(size, mobileFullscreen: mobileFullscreen).rect
                   : null;
               // On a phone the Actions and turn buttons sit on the bottom
               // corners of the map. Keep port badges out from behind them.
@@ -657,9 +696,12 @@ extension _MatchBoardView on _MatchViewState {
               return Stack(
                 children: [
                   Positioned(
-                    top: spot.top,
-                    left: spot.left,
-                    child: _raidDefenseHud(mobileFullscreen: mobileFullscreen),
+                    top: spot.rect.top,
+                    left: spot.rect.left,
+                    child: _raidDefenseHud(
+                      mobileFullscreen: mobileFullscreen,
+                      compact: spot.compact,
+                    ),
                   ),
                 ],
               );

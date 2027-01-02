@@ -20,7 +20,7 @@ import 'package:flutter/painting.dart';
 /// wanders off to clear a roof. A badge that touches any of these moves to
 /// the nearest spot in the water around its own port that covers the least
 /// of them.
-({Rect badge, Offset shore, Offset connection}) coastalDockBadge({
+({Rect badge, Offset shore, Offset connection, bool seated}) coastalDockBadge({
   required Size size,
   required Offset a,
   required Offset b,
@@ -153,9 +153,15 @@ import 'package:flutter/painting.dart';
     center = best;
   }
   final badge = at(center);
+  // Where the canvas edge leaves too little water between the coast and
+  // the badge for its piers, the badge sits right on its own side instead.
+  final out =
+      (badge.center - shore).dx * normal.dx +
+      (badge.center - shore).dy * normal.dy;
+  final seated = out < support + gap - 1;
   final connection = Offset(
     shore.dx.clamp(badge.left, badge.right),
     shore.dy.clamp(badge.top, badge.bottom),
   );
-  return (badge: badge, shore: shore, connection: connection);
+  return (badge: badge, shore: shore, connection: connection, seated: seated);
 }
