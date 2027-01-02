@@ -1,0 +1,8 @@
+- Pushed Guards can choose where they retreat to, and thefts are blocked by rank
+- Reactions show under each player's card during a match
+- Ports show which hex side they belong to and stay readable on every screen
+- A lost piece no longer darkens the whole map
+- The landscape board is bigger
+- Bots take good trades, including while skipping bot turns
+- Player markers use the board piece colours
+- Multiplayer opens on the saved player count
