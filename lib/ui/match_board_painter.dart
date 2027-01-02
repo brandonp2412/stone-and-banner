@@ -1380,7 +1380,7 @@ class _DockPainter extends CustomPainter {
   /// darker mark to read.
   final bool light;
 
-  /// Each dock's trading edge, the quay marking it and its badge, placed
+  /// Each dock's trading edge, the piers marking it and its badge, placed
   /// one after another so a badge that had to move never lands on one placed
   /// before it.
   List<({Offset start, Offset end, Rect badge, bool resource})> _layouts(
@@ -1388,7 +1388,6 @@ class _DockPainter extends CustomPainter {
     Size size,
   ) {
     final onBoard = _boardContains(g, board);
-    final quayWidth = _quayWidth(g);
     final edges = [
       for (final dock in topology.docks)
         (
@@ -1397,9 +1396,9 @@ class _DockPainter extends CustomPainter {
           tile: g.tile(board.tiles[dock.edge.tiles.single].position),
         ),
     ];
-    // The mark lies on the trading edge itself, under any road there, and
-    // stops short of the junctions.
-    final quays = [
+    // Each pier starts just offshore of the trading edge, in from its
+    // junctions, so the piers frame that side without touching the hex.
+    final piers = [
       for (final (:a, :b, :tile) in edges)
         () {
           final edge = b - a;
@@ -1410,14 +1409,14 @@ class _DockPainter extends CustomPainter {
           if (toward.dx * normal.dx + toward.dy * normal.dy > 0) {
             normal = -normal;
           }
-          final offshore = normal * .5;
-          final inset = along * (edge.distance * .12);
+          final offshore = normal * 3;
+          final inset = along * (edge.distance * .22);
           return (start: a + inset + offshore, end: b - inset + offshore);
         }(),
     ];
     final marks = [
-      for (final (:start, :end) in quays)
-        Rect.fromPoints(start, end).inflate(quayWidth / 2 + 1.5),
+      for (final (:start, :end) in piers)
+        Rect.fromPoints(start, end).inflate(2),
     ];
     final buildings = [
       for (final MapEntry(key: vertex, value: site) in sites.entries)
@@ -1441,21 +1440,19 @@ class _DockPainter extends CustomPainter {
             raidHud: raidHud,
             obstacles: [...controls, ...placed],
             avoid: [...buildings, ...marks],
-            gap: quayWidth + 5,
+            gap: 11,
             onBoard: onBoard,
           ).badge;
           placed.add(badge.inflate(2));
           return (
-            start: quays[index].start,
-            end: quays[index].end,
+            start: piers[index].start,
+            end: piers[index].end,
             badge: badge,
             resource: dock.resource != null,
           );
         }(),
     ];
   }
-
-  static double _quayWidth(BoardGeometry g) => (g.radius * .06).clamp(2.0, 3.0);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1480,33 +1477,25 @@ class _DockPainter extends CustomPainter {
       ..color = gold.withValues(alpha: .75)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1;
-    final quayWidth = _quayWidth(g);
-    final ink = light ? const Color(0xff8a6a32) : const Color(0xffc7ac78);
-    final quayShadow = Paint()
-      ..color = const Color(0xff10181c).withValues(alpha: light ? .18 : .35)
-      ..strokeWidth = quayWidth + 1.6
-      ..strokeCap = StrokeCap.round;
-    final quay = Paint()
-      ..color = ink
-      ..strokeWidth = quayWidth
-      ..strokeCap = StrokeCap.round;
+    final ink = light
+        ? const Color(0xff8a6a32).withValues(alpha: .85)
+        : const Color(0xffc0ac85).withValues(alpha: .8);
     final stem = Paint()
-      ..color = ink.withValues(alpha: .85)
+      ..color = ink
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
     final docks = _layouts(g, size);
     if (!labels) {
-      // Light the port's own hex side and run one fine stem from its middle
-      // to the badge, so it is plain which side the port belongs to.
+      // Two fine piers, one from near each end of the port's hex side,
+      // run through the water to the badge. Nothing is drawn on the hex.
       for (final (:start, :end, :badge, resource: _) in docks) {
-        final middle = (start + end) / 2;
-        final joint = Offset(
-          middle.dx.clamp(badge.left, badge.right),
-          middle.dy.clamp(badge.top, badge.bottom),
-        );
-        canvas.drawLine(middle, joint, stem);
-        canvas.drawLine(start, end, quayShadow);
-        canvas.drawLine(start, end, quay);
+        for (final pier in [start, end]) {
+          final joint = Offset(
+            pier.dx.clamp(badge.left + 3, badge.right - 3),
+            pier.dy.clamp(badge.top + 3, badge.bottom - 3),
+          );
+          canvas.drawLine(pier, joint, stem);
+        }
       }
       generalRatio.dispose();
       specificRatio.dispose();
