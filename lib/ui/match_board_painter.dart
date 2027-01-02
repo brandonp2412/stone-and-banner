@@ -86,6 +86,7 @@ class BoardGeometry {
   final Size size;
   static const horizontalScale = 1.28;
   static const verticalScale = .72;
+  static const portMargin = 29.0;
 
   // Portrait has room for a more top-down table. Change the hex geometry
   // rather than scaling the canvas, so artwork and pieces stay isotropic.
@@ -105,11 +106,11 @@ class BoardGeometry {
         math.max(1, size.height - 112) / (8 * verticalFactor),
       );
     }
-    // Local dock badges need no remote gutters. Leave enough space for
-    // the outermost pieces and let badges hug the coast at the boundary.
+    // Leave a strip of water above and below the board, wide enough for
+    // a port badge and its piers on the top and bottom coasts.
     return math.min(
       size.width / (9.2 * horizontalFactor),
-      math.max(1, size.height - 28) / (8 * verticalFactor),
+      math.max(1, size.height - 2 * portMargin) / (8 * verticalFactor),
     );
   }
 
@@ -1388,6 +1389,7 @@ class _DockPainter extends CustomPainter {
     Size size,
   ) {
     final onBoard = _boardContains(g, board);
+    final scale = _badgeScale(g);
     final edges = [
       for (final dock in topology.docks)
         (
@@ -1416,7 +1418,7 @@ class _DockPainter extends CustomPainter {
     ];
     final marks = [
       for (final (:start, :end) in piers)
-        Rect.fromPoints(start, end).inflate(2),
+        Rect.fromPoints(start, end).inflate(4),
     ];
     final buildings = [
       for (final MapEntry(key: vertex, value: site) in sites.entries)
@@ -1426,45 +1428,82 @@ class _DockPainter extends CustomPainter {
           site,
         ).deflate(3),
     ];
-    final placed = <Rect>[];
+    Rect natural(int index) => coastalDockBadge(
+      size: size,
+      a: edges[index].a,
+      b: edges[index].b,
+      tileCenter: edges[index].tile,
+      hasResource: topology.docks[index].resource != null,
+      gap: 11 * scale,
+      scale: scale,
+    ).badge;
+    // Ports with open water are placed first. A port pushed aside by the
+    // raid card or a button then picks its spot knowing where the others
+    // are, so its link never runs behind another port's badge.
+    final blocked = [
+      for (var i = 0; i < edges.length; i++)
+        [?raidHud, ...controls].any(natural(i).overlaps),
+    ];
+    final order = [
+      for (var i = 0; i < edges.length; i++)
+        if (!blocked[i]) i,
+      for (var i = 0; i < edges.length; i++)
+        if (blocked[i]) i,
+    ];
+    final badges = List<Rect?>.filled(edges.length, null);
+    for (final index in order) {
+      final (:a, :b, :tile) = edges[index];
+      final others = [
+        for (final badge in badges)
+          if (badge != null) badge.inflate(2),
+      ];
+      badges[index] = coastalDockBadge(
+        size: size,
+        a: a,
+        b: b,
+        tileCenter: tile,
+        hasResource: topology.docks[index].resource != null,
+        raidHud: raidHud,
+        // A badge never covers its own piers, or the port could not
+        // show which side it belongs to.
+        obstacles: [...controls, ...others, marks[index]],
+        avoid: [
+          for (final (other, mark) in marks.indexed)
+            if (other != index) mark,
+        ],
+        overlap: buildings,
+        gap: 11 * scale,
+        scale: scale,
+        onBoard: onBoard,
+      ).badge;
+    }
     return [
       for (final (index, dock) in topology.docks.indexed)
-        () {
-          final (:a, :b, :tile) = edges[index];
-          final badge = coastalDockBadge(
-            size: size,
-            a: a,
-            b: b,
-            tileCenter: tile,
-            hasResource: dock.resource != null,
-            raidHud: raidHud,
-            obstacles: [...controls, ...placed],
-            avoid: [...buildings, ...marks],
-            gap: 11,
-            onBoard: onBoard,
-          ).badge;
-          placed.add(badge.inflate(2));
-          return (
-            start: piers[index].start,
-            end: piers[index].end,
-            badge: badge,
-            resource: dock.resource != null,
-          );
-        }(),
+        (
+          start: piers[index].start,
+          end: piers[index].end,
+          badge: badges[index]!,
+          resource: dock.resource != null,
+        ),
     ];
   }
+
+  /// Badges keep their phone size on small boards and grow with larger ones,
+  /// so they stay readable next to desktop-sized buildings.
+  static double _badgeScale(BoardGeometry g) => (g.radius / 40).clamp(1.0, 1.7);
 
   @override
   void paint(Canvas canvas, Size size) {
     final g = BoardGeometry(size);
+    final scale = _badgeScale(g);
     TextPainter layoutRatio(String ratio) => TextPainter(
       text: TextSpan(
         text: ratio,
-        style: const TextStyle(
+        style: TextStyle(
           fontFamily: 'NotoSans',
-          fontSize: 11,
+          fontSize: 11 * scale,
           fontWeight: FontWeight.w700,
-          color: Color(0xffffe5b2),
+          color: const Color(0xffffe5b2),
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -1476,13 +1515,13 @@ class _DockPainter extends CustomPainter {
     final badgeOutline = Paint()
       ..color = gold.withValues(alpha: .75)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
+      ..strokeWidth = scale;
     final ink = light
         ? const Color(0xff8a6a32).withValues(alpha: .85)
         : const Color(0xffc0ac85).withValues(alpha: .8);
     final stem = Paint()
       ..color = ink
-      ..strokeWidth = 1.2
+      ..strokeWidth = 1.2 * scale
       ..strokeCap = StrokeCap.round;
     final docks = _layouts(g, size);
     if (!labels) {
@@ -1491,8 +1530,8 @@ class _DockPainter extends CustomPainter {
       for (final (:start, :end, :badge, resource: _) in docks) {
         for (final pier in [start, end]) {
           final joint = Offset(
-            pier.dx.clamp(badge.left + 3, badge.right - 3),
-            pier.dy.clamp(badge.top + 3, badge.bottom - 3),
+            pier.dx.clamp(badge.left + 3 * scale, badge.right - 3 * scale),
+            pier.dy.clamp(badge.top + 3 * scale, badge.bottom - 3 * scale),
           );
           canvas.drawLine(pier, joint, stem);
         }
@@ -1503,19 +1542,19 @@ class _DockPainter extends CustomPainter {
     }
     for (final (index, dock) in topology.docks.indexed) {
       final (:badge, :resource, start: _, end: _) = docks[index];
-      final frame = RRect.fromRectAndRadius(badge, const Radius.circular(5));
+      final frame = RRect.fromRectAndRadius(badge, Radius.circular(5 * scale));
       canvas.drawRRect(frame, badgeFill);
       canvas.drawRRect(frame, badgeOutline);
       if (dock.resource case final good?) {
         paintResourceIcon(
           canvas,
-          Offset(badge.left + 10, badge.center.dy),
-          14,
+          Offset(badge.left + 10 * scale, badge.center.dy),
+          14 * scale,
           good,
         );
       }
       final label = resource ? specificRatio : generalRatio;
-      final textCenter = badge.center + Offset(resource ? 8 : 0, 0);
+      final textCenter = badge.center + Offset(resource ? 8 * scale : 0, 0);
       label.paint(
         canvas,
         textCenter - Offset(label.width / 2, label.height / 2),
@@ -1553,6 +1592,50 @@ class _DockPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DockPainter old) => shouldRebuildSemantics(old);
+}
+
+/// Where each port badge sits with nothing in its way, slightly padded.
+/// The raid card uses this to keep out of the ports' water.
+List<Rect> _naturalDockBadges(Board board, BoardTopology topology, Size size) {
+  final g = BoardGeometry(size);
+  final scale = _DockPainter._badgeScale(g);
+  return [
+    for (final dock in topology.docks)
+      coastalDockBadge(
+        size: size,
+        a: g.vertex(topology.vertices[dock.edge.a]),
+        b: g.vertex(topology.vertices[dock.edge.b]),
+        tileCenter: g.tile(board.tiles[dock.edge.tiles.single].position),
+        hasResource: dock.resource != null,
+        gap: 11 * scale,
+        scale: scale,
+      ).badge.inflate(4),
+  ];
+}
+
+/// The port layout a dock label painter drew at [size], for tests that check
+/// every badge is readable. Null for any other painter.
+@visibleForTesting
+({
+  List<({Offset start, Offset end, Rect badge, bool resource})> docks,
+  List<Rect> buildings,
+  List<Rect> controls,
+})?
+debugDockLayouts(CustomPainter? painter, Size size) {
+  if (painter is! _DockPainter || !painter.labels) return null;
+  final g = BoardGeometry(size);
+  return (
+    docks: painter._layouts(g, size),
+    buildings: [
+      for (final MapEntry(key: vertex, value: site) in painter.sites.entries)
+        _siteSpriteBounds(
+          g,
+          g.vertex(painter.topology.vertices[vertex]),
+          site,
+        ).deflate(3),
+    ],
+    controls: painter.controls,
+  );
 }
 
 /// A predicate reporting whether a badge rectangle sits on the board. The

@@ -6,16 +6,20 @@ import 'package:stone_and_banner/ui/match_screen.dart';
 import 'landscape_tabletop_test.dart' show tableWithSupplies;
 
 void main() {
-  test('wide boards use more space than the original projection', () {
+  test('wide boards keep their width and a strip of water for ports', () {
     final landscape = BoardGeometry(const Size(780, 250));
+    // No narrower than the original projection, even with the water strip
+    // above and below that top and bottom port badges need.
     expect(
       landscape.radius * landscape.horizontalFactor,
-      greaterThan(
-        220 /
-            (8 * BoardGeometry.verticalScale) *
-            BoardGeometry.horizontalScale *
-            1.12,
+      greaterThanOrEqualTo(
+        220 / (8 * BoardGeometry.verticalScale) * BoardGeometry.horizontalScale,
       ),
+    );
+    final boardHeight = 8 * landscape.radius * landscape.verticalFactor;
+    expect(
+      (250 - boardHeight) / 2,
+      greaterThanOrEqualTo(BoardGeometry.portMargin - .01),
     );
     expect(BoardGeometry(const Size(360, 630)).radius, greaterThan(360 / 9.6));
   });

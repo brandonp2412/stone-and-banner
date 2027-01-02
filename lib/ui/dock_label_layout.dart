@@ -7,13 +7,19 @@ import 'package:flutter/painting.dart';
 /// the badge can hug the shore rather than being clipped.
 ///
 /// [gap] is the clear water kept between the shore and the badge, so a mark
-/// drawn along the trading edge stays visible.
+/// drawn along the trading edge stays visible. [scale] grows the badge with
+/// the board, so it stays legible on large screens.
 ///
 /// [obstacles] must never be covered: the raid HUD, the map's own buttons
 /// and badges already placed. [avoid] should not be covered where there is
 /// a better spot: buildings on the coast and the marks along trading edges.
-/// A badge that touches either moves to the nearest spot in the water
-/// around its own port that covers the least of them.
+/// The link from a badge back to its own side should not pass behind any
+/// of [keepClear], such as other ports' badges, or the two would read as
+/// one. [overlap] may be covered a little, such as buildings on the coast: a
+/// badge that stays squarely off its own side reads better than one that
+/// wanders off to clear a roof. A badge that touches any of these moves to
+/// the nearest spot in the water around its own port that covers the least
+/// of them.
 ({Rect badge, Offset shore, Offset connection}) coastalDockBadge({
   required Size size,
   required Offset a,
@@ -23,11 +29,16 @@ import 'package:flutter/painting.dart';
   Rect? raidHud,
   Iterable<Rect> obstacles = const [],
   Iterable<Rect> avoid = const [],
+  Iterable<Rect> overlap = const [],
+  Iterable<Rect> keepClear = const [],
   double gap = 6,
+  double scale = 1,
   bool Function(Rect badge, Offset ownTileCenter)? onBoard,
 }) {
   final hard = [?raidHud, ...obstacles];
   final soft = avoid.toList();
+  final light = overlap.toList();
+  final clearOf = keepClear.toList();
   double covered(Rect rect, List<Rect> others) {
     var area = 0.0;
     for (final other in others) {
@@ -46,11 +57,24 @@ import 'package:flutter/painting.dart';
   if (normal.dx * towardTile.dx + normal.dy * towardTile.dy > 0) {
     normal = -normal;
   }
-  final width = hasResource ? 42.0 : 27.0;
-  const height = 20.0;
+  final width = (hasResource ? 42.0 : 27.0) * scale;
+  final height = 20.0 * scale;
   Rect at(Offset center) =>
       Rect.fromCenter(center: center, width: width, height: height);
-  double cost(Rect rect) => covered(rect, hard) * 100 + covered(rect, soft);
+  double crossings(Offset from, Offset to) {
+    var hits = 0;
+    for (var k = 1; k < 12; k++) {
+      final q = Offset.lerp(from, to, k / 12)!;
+      if (clearOf.any((r) => r.contains(q))) hits++;
+    }
+    return hits * 400.0;
+  }
+
+  double cost(Rect rect) =>
+      covered(rect, hard) * 100 +
+      covered(rect, soft) +
+      covered(rect, light) * .03 +
+      crossings((a + b) / 2, rect.center);
   final support = normal.dx.abs() * width / 2 + normal.dy.abs() * height / 2;
   final preferred = shore + normal * (support + gap);
   // Preserve the original board projection. Move only a badge that would

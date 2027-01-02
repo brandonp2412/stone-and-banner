@@ -7,7 +7,8 @@ import 'compact_layout.dart';
 import 'cost_chips.dart';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/foundation.dart'
+    show listEquals, mapEquals, visibleForTesting;
 import 'package:flutter/semantics.dart' show SemanticsProperties;
 
 import 'game_colors.dart';

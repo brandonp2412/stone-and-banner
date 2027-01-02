@@ -54,6 +54,41 @@ extension _MatchBoardView on _MatchViewState {
     return g.center;
   }
 
+  /// Where the raid card sits on a map of [size]: the top-left corner,
+  /// unless a port badge needs that water. Then the nearest free spot along
+  /// the top or bottom edge, off the board, so the port keeps its place
+  /// beside its own side.
+  Rect _raidHudRect(Size size, {required bool mobileFullscreen}) {
+    final portrait =
+        MediaQuery.sizeOf(context).height > MediaQuery.sizeOf(context).width;
+    final width = switch ((mobileFullscreen, portrait)) {
+      (false, _) => _raidHudMaxWidth,
+      (true, false) => 145.0,
+      (true, true) => 240.0,
+    };
+    final ports = _naturalDockBadges(s.board, s.topology, size);
+    final g = BoardGeometry(size);
+    final tiles = [for (final tile in s.board.tiles) g.tile(tile.position)];
+    bool free(Rect spot) =>
+        !ports.any(spot.overlaps) &&
+        !tiles.any((tile) => rectOverlapsTerrainHex(g, spot, tile));
+    // The card is one line of text; 30 covers its padding and border.
+    const height = 30.0;
+    final home = Rect.fromLTWH(10, 8, width, height);
+    // Try the rest of the top edge, then the bottom edge where the phone's
+    // own buttons do not sit there, keeping clear of the dice and emotes.
+    final candidates = [
+      home,
+      for (var x = 30.0; x <= size.width - width - 10; x += 20)
+        if (s.dice == null && !portrait || x + width < size.width - 70)
+          Rect.fromLTWH(x, 8, width, height),
+      if (!mobileFullscreen)
+        for (var x = 10.0; x <= size.width - width - 10; x += 20)
+          Rect.fromLTWH(x, size.height - 38, width, height),
+    ];
+    return candidates.firstWhere(free, orElse: () => home);
+  }
+
   Widget _raidDefenseHud({required bool mobileFullscreen}) {
     final raidProgress = s.reaverPressure.clamp(0, s.raidInterval);
     final roundsRemaining = s.raidInterval - raidProgress;
@@ -330,22 +365,17 @@ extension _MatchBoardView on _MatchViewState {
                   ),
                 ),
               ];
-              // The raid HUD is pinned to the top-left of this stack. Keep
-              // port badges from being drawn behind it.
+              // Keep port badges from being drawn behind the raid HUD.
               final raidHudRect = showRaidHud
-                  ? Rect.fromLTWH(10, 8, switch ((
-                      mobileFullscreen,
-                      MediaQuery.sizeOf(context).height >
-                          MediaQuery.sizeOf(context).width,
-                    )) {
-                      (false, _) => _raidHudMaxWidth,
-                      (true, false) => 145.0,
-                      (true, true) => 240.0,
-                    }, 60)
+                  ? _raidHudRect(size, mobileFullscreen: mobileFullscreen)
                   : null;
               // On a phone the Actions and turn buttons sit on the bottom
               // corners of the map. Keep port badges out from behind them.
-              final mapControls = <Rect>[];
+              final mapControls = <Rect>[
+                // The last dice total sits on the map's top-right.
+                if (s.dice != null)
+                  Rect.fromLTWH(size.width - 60, 52, 48, 66).inflate(4),
+              ];
               if (mobileFullscreen &&
                   !_resourceComposerOpen &&
                   _mobilePage == null) {
@@ -617,10 +647,24 @@ extension _MatchBoardView on _MatchViewState {
       ),
       // Show raid progress and defence versus bandit strength.
       if (showRaidHud)
-        Positioned(
-          top: 8,
-          left: 10,
-          child: _raidDefenseHud(mobileFullscreen: mobileFullscreen),
+        Positioned.fill(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final spot = _raidHudRect(
+                Size(box.maxWidth, math.max(1, box.maxHeight)),
+                mobileFullscreen: mobileFullscreen,
+              );
+              return Stack(
+                children: [
+                  Positioned(
+                    top: spot.top,
+                    left: spot.left,
+                    child: _raidDefenseHud(mobileFullscreen: mobileFullscreen),
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       if (MediaQuery.sizeOf(context).height >
               MediaQuery.sizeOf(context).width &&
