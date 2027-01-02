@@ -1340,13 +1340,20 @@ class _BanditPainter extends CustomPainter {
       old.humiliatedTile != humiliatedTile;
 }
 
-// Docks depend only on board geometry and icon art. Keep them out of the
-// display list rebuilt by road previews and board-piece animations.
+// Docks depend on board geometry, icon art and the buildings that stand on
+// the coast. Keep them out of the display list rebuilt by road previews and
+// board-piece animations.
 class _DockPainter extends CustomPainter {
-  _DockPainter(this.board, this.topology, {this.raidHud})
-    : super(
-        repaint: Listenable.merge([resourceIconStyle, resourceIconsRevision]),
-      );
+  _DockPainter(
+    this.board,
+    this.topology, {
+    this.raidHud,
+    this.sites = const {},
+    this.controls = const [],
+    this.labels = true,
+  }) : super(
+         repaint: Listenable.merge([resourceIconStyle, resourceIconsRevision]),
+       );
 
   final Board board;
   final BoardTopology topology;
@@ -1355,6 +1362,95 @@ class _DockPainter extends CustomPainter {
   /// drawn behind it move to the nearest water spot that clears the card
   /// without landing on the board.
   final Rect? raidHud;
+
+  /// Buildings on the board. A badge never sits on top of one.
+  final Map<int, Site> sites;
+
+  /// Buttons laid over the map, in map coordinates. A badge never sits
+  /// behind one.
+  final List<Rect> controls;
+
+  /// Whether this layer paints the badges, drawn over the pieces, or the
+  /// trading-edge marks, drawn under them so roads and buildings stay on
+  /// top.
+  final bool labels;
+
+  /// Each dock's trading edge, the quay marking it and its badge, placed
+  /// one after another so a badge that had to move never lands on one placed
+  /// before it.
+  List<({Offset start, Offset end, Rect badge, bool resource})> _layouts(
+    BoardGeometry g,
+    Size size,
+  ) {
+    final onBoard = _boardContains(g, board);
+    final quayWidth = _quayWidth(g);
+    final edges = [
+      for (final dock in topology.docks)
+        (
+          a: g.vertex(topology.vertices[dock.edge.a]),
+          b: g.vertex(topology.vertices[dock.edge.b]),
+          tile: g.tile(board.tiles[dock.edge.tiles.single].position),
+        ),
+    ];
+    // The quay runs just offshore of the trading edge, clear of the road
+    // drawn on the edge itself, and stops short of the junctions.
+    final quays = [
+      for (final (:a, :b, :tile) in edges)
+        () {
+          final edge = b - a;
+          final along = edge / edge.distance;
+          var normal = Offset(-along.dy, along.dx);
+          final shore = (a + b) / 2;
+          final toward = tile - shore;
+          if (toward.dx * normal.dx + toward.dy * normal.dy > 0) {
+            normal = -normal;
+          }
+          final offshore = normal * 3.5;
+          final inset = along * (edge.distance * .12);
+          return (start: a + inset + offshore, end: b - inset + offshore);
+        }(),
+    ];
+    final marks = [
+      for (final (:start, :end) in quays)
+        Rect.fromPoints(start, end).inflate(quayWidth / 2 + 1.5),
+    ];
+    final buildings = [
+      for (final MapEntry(key: vertex, value: site) in sites.entries)
+        _siteSpriteBounds(
+          g,
+          g.vertex(topology.vertices[vertex]),
+          site,
+        ).deflate(3),
+    ];
+    final placed = <Rect>[];
+    return [
+      for (final (index, dock) in topology.docks.indexed)
+        () {
+          final (:a, :b, :tile) = edges[index];
+          final badge = coastalDockBadge(
+            size: size,
+            a: a,
+            b: b,
+            tileCenter: tile,
+            hasResource: dock.resource != null,
+            raidHud: raidHud,
+            obstacles: [...controls, ...placed],
+            avoid: [...buildings, ...marks],
+            gap: 3.5 + quayWidth / 2 + 3,
+            onBoard: onBoard,
+          ).badge;
+          placed.add(badge.inflate(2));
+          return (
+            start: quays[index].start,
+            end: quays[index].end,
+            badge: badge,
+            resource: dock.resource != null,
+          );
+        }(),
+    ];
+  }
+
+  static double _quayWidth(BoardGeometry g) => (g.radius * .08).clamp(2.6, 4.0);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1373,49 +1469,66 @@ class _DockPainter extends CustomPainter {
     )..layout();
     final generalRatio = layoutRatio('3:1');
     final specificRatio = layoutRatio('2:1');
-    final gold = Paint()
-      ..color = const Color(0xffc0ac85).withValues(alpha: .7)
-      ..strokeWidth = 1.0
-      ..strokeCap = StrokeCap.round;
+    const gold = Color(0xffe5c183);
     final badgeFill = Paint()..color = const Color(0xff182a31);
     final badgeOutline = Paint()
-      ..color = const Color(0xffc7ac78).withValues(alpha: .4)
+      ..color = gold.withValues(alpha: .75)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = .6;
-    final onBoard = _boardContains(g, board);
-    // Keep each dock immediately offshore from its own trading edge.
-    for (final dock in topology.docks) {
-      final a = g.vertex(topology.vertices[dock.edge.a]);
-      final b = g.vertex(topology.vertices[dock.edge.b]);
-      final tile = g.tile(board.tiles[dock.edge.tiles.single].position);
-      final label = dock.resource == null ? generalRatio : specificRatio;
-      final layout = coastalDockBadge(
-        size: size,
-        a: a,
-        b: b,
-        tileCenter: tile,
-        hasResource: dock.resource != null,
-        raidHud: raidHud,
-        onBoard: onBoard,
-      );
-      final badge = layout.badge;
-      canvas.drawLine(layout.shore, layout.connection, gold);
-      // Mark the actual trading edge, without covering the ownership road.
-      canvas.drawCircle(layout.shore, 3, badgeFill);
-      canvas.drawCircle(layout.shore, 1.8, gold);
+      ..strokeWidth = 1;
+    final quayWidth = _quayWidth(g);
+    final quayShadow = Paint()
+      ..color = const Color(0xff10181c).withValues(alpha: .85)
+      ..strokeWidth = quayWidth + 2.2
+      ..strokeCap = StrokeCap.round;
+    final quay = Paint()
+      ..color = gold
+      ..strokeWidth = quayWidth
+      ..strokeCap = StrokeCap.round;
+    final wedgeFill = Paint()..color = gold.withValues(alpha: .16);
+    final wedgeLine = Paint()
+      ..color = gold.withValues(alpha: .6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1
+      ..strokeJoin = StrokeJoin.round;
+    final docks = _layouts(g, size);
+    if (!labels) {
+      // Join both ends of each trading edge to its badge, so it is plain
+      // which hex side the port belongs to.
+      for (final (:start, :end, :badge, resource: _) in docks) {
+        final middle = (start + end) / 2;
+        final tip = Offset(
+          middle.dx.clamp(badge.left + 4, badge.right - 4),
+          middle.dy.clamp(badge.top + 4, badge.bottom - 4),
+        );
+        final wedge = Path()
+          ..moveTo(start.dx, start.dy)
+          ..lineTo(tip.dx, tip.dy)
+          ..lineTo(end.dx, end.dy)
+          ..close();
+        canvas.drawPath(wedge, wedgeFill);
+        canvas.drawPath(wedge, wedgeLine);
+        canvas.drawLine(start, end, quayShadow);
+        canvas.drawLine(start, end, quay);
+      }
+      generalRatio.dispose();
+      specificRatio.dispose();
+      return;
+    }
+    for (final (index, dock) in topology.docks.indexed) {
+      final (:badge, :resource, start: _, end: _) = docks[index];
       final frame = RRect.fromRectAndRadius(badge, const Radius.circular(5));
       canvas.drawRRect(frame, badgeFill);
       canvas.drawRRect(frame, badgeOutline);
-      if (dock.resource case final resource?) {
+      if (dock.resource case final good?) {
         paintResourceIcon(
           canvas,
           Offset(badge.left + 10, badge.center.dy),
           14,
-          resource,
+          good,
         );
       }
-      final textCenter =
-          badge.center + Offset(dock.resource == null ? 0 : 8, 0);
+      final label = resource ? specificRatio : generalRatio;
+      final textCenter = badge.center + Offset(resource ? 8 : 0, 0);
       label.paint(
         canvas,
         textCenter - Offset(label.width / 2, label.height / 2),
@@ -1427,20 +1540,12 @@ class _DockPainter extends CustomPainter {
 
   @override
   SemanticsBuilderCallback get semanticsBuilder => (size) {
-    final g = BoardGeometry(size);
-    final onBoard = _boardContains(g, board);
+    if (!labels) return const [];
+    final docks = _layouts(BoardGeometry(size), size);
     return [
-      for (final dock in topology.docks)
+      for (final (index, dock) in topology.docks.indexed)
         CustomPainterSemantics(
-          rect: coastalDockBadge(
-            size: size,
-            a: g.vertex(topology.vertices[dock.edge.a]),
-            b: g.vertex(topology.vertices[dock.edge.b]),
-            tileCenter: g.tile(board.tiles[dock.edge.tiles.single].position),
-            hasResource: dock.resource != null,
-            raidHud: raidHud,
-            onBoard: onBoard,
-          ).badge,
+          rect: docks[index].badge,
           properties: SemanticsProperties(
             label: '${dock.label} port',
             textDirection: TextDirection.ltr,
@@ -1453,7 +1558,10 @@ class _DockPainter extends CustomPainter {
   bool shouldRebuildSemantics(_DockPainter old) =>
       !identical(old.board, board) ||
       !identical(old.topology, topology) ||
-      old.raidHud != raidHud;
+      !identical(old.sites, sites) ||
+      old.raidHud != raidHud ||
+      old.labels != labels ||
+      !listEquals(old.controls, controls);
 
   @override
   bool shouldRepaint(_DockPainter old) => shouldRebuildSemantics(old);

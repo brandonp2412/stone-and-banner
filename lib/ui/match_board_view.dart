@@ -343,17 +343,56 @@ extension _MatchBoardView on _MatchViewState {
                       (true, true) => 240.0,
                     }, 60)
                   : null;
-              final docks = IgnorePointer(
+              // On a phone the Actions and turn buttons sit on the bottom
+              // corners of the map. Keep port badges out from behind them.
+              final mapControls = <Rect>[];
+              if (mobileFullscreen &&
+                  !_resourceComposerOpen &&
+                  _mobilePage == null) {
+                final targetBar = _choosingCardTarget && !widget.observing;
+                final leftWidth = targetBar
+                    ? math.min(300.0, size.width - 20)
+                    : 128.0;
+                mapControls.add(
+                  Rect.fromLTWH(10, size.height - 56, leftWidth, 48).inflate(4),
+                );
+                if (!targetBar && s.phase != MatchPhase.finished) {
+                  final undo =
+                      s.phase == MatchPhase.actions &&
+                      s.tactical == null &&
+                      !widget.observing &&
+                      s.actingSeat == viewerSeat &&
+                      widget.onUndo != null;
+                  final width = math.min(128.0, size.width * .34);
+                  final height = undo ? 96.0 : 48.0;
+                  mapControls.add(
+                    Rect.fromLTWH(
+                      size.width - 10 - width,
+                      size.height - 8 - height,
+                      width,
+                      height,
+                    ).inflate(4),
+                  );
+                }
+              }
+              Widget dockLayer({required bool labels}) => IgnorePointer(
                 child: RepaintBoundary(
                   child: CustomPaint(
                     painter: _DockPainter(
                       s.board,
                       s.topology,
                       raidHud: raidHudRect,
+                      sites: s.sites,
+                      controls: mapControls,
+                      labels: labels,
                     ),
                   ),
                 ),
               );
+              // Trading-edge marks sit under roads and buildings; the
+              // badges sit over every piece.
+              final dockEdges = dockLayer(labels: false);
+              final docks = dockLayer(labels: true);
               final effects = <Widget>[
                 if (_lossMarks.any(_showsLossMark))
                   IgnorePointer(
@@ -503,6 +542,7 @@ extension _MatchBoardView on _MatchViewState {
                                 fit: StackFit.expand,
                                 children: [
                                   ...staticMap,
+                                  dockEdges,
                                   pieces(hoveredRoad),
                                   docks,
                                   Stack(

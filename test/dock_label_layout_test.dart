@@ -154,4 +154,75 @@ void main() {
       }
     }
   });
+
+  test('port badges step out from behind map buttons and buildings', () {
+    final state = tableWithSupplies();
+    const size = Size(740, 250);
+    final g = BoardGeometry(size);
+    bool onBoard(Rect badge, Offset ownTileCenter) =>
+        state.board.tiles.any((tile) {
+          final center = g.tile(tile.position);
+          return center != ownTileCenter &&
+              rectOverlapsTerrainHex(g, badge, center);
+        });
+    var improved = 0;
+    for (final dock in state.topology.docks) {
+      final a = g.vertex(state.topology.vertices[dock.edge.a]);
+      final b = g.vertex(state.topology.vertices[dock.edge.b]);
+      final tile = g.tile(state.board.tiles[dock.edge.tiles.single].position);
+      final natural = coastalDockBadge(
+        size: size,
+        a: a,
+        b: b,
+        tileCenter: tile,
+        hasResource: dock.resource != null,
+        gap: 9,
+      ).badge;
+      // The Actions and turn buttons on the map's bottom corners are
+      // never covered.
+      final buttons = [
+        Rect.fromLTWH(10, size.height - 56, 128, 48).inflate(4),
+        Rect.fromLTWH(size.width - 138, size.height - 104, 128, 96).inflate(4),
+      ];
+      final clear = coastalDockBadge(
+        size: size,
+        a: a,
+        b: b,
+        tileCenter: tile,
+        hasResource: dock.resource != null,
+        gap: 9,
+        obstacles: buttons,
+        onBoard: onBoard,
+      ).badge;
+      for (final button in buttons) {
+        expect(clear.overlaps(button), isFalse, reason: dock.label);
+      }
+      expect(onBoard(clear, tile), isFalse, reason: dock.label);
+      // A building there is never covered more, nearly always less where
+      // the water allows it, and the badge stays close to its own port.
+      final building = natural.deflate(4);
+      final moved = coastalDockBadge(
+        size: size,
+        a: a,
+        b: b,
+        tileCenter: tile,
+        hasResource: dock.resource != null,
+        gap: 9,
+        avoid: [building],
+        onBoard: onBoard,
+      ).badge;
+      final before = natural.intersect(building);
+      final after = moved.intersect(building);
+      double area(Rect r) =>
+          r.width > 0 && r.height > 0 ? r.width * r.height : 0;
+      expect(area(after), lessThanOrEqualTo(area(before)), reason: dock.label);
+      if (area(after) < area(before)) improved++;
+      expect(
+        (moved.center - natural.center).distance,
+        lessThan(60),
+        reason: dock.label,
+      );
+    }
+    expect(improved, greaterThanOrEqualTo(6));
+  });
 }
