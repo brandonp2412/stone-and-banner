@@ -129,10 +129,17 @@ class AiTurnCoordinator {
     _generation++;
   }
 
+  /// People at the table, whom bots still trade with while turns are skipped.
+  Set<int> humanSeats(MatchState state) => {
+    for (var seat = 0; seat < state.players.length; seat++)
+      if (!isComputerSeat(seat)) seat,
+  };
+
   RespondTrade _answerOffer(MatchState state, int seat, TradeProposal offer) =>
       HeuristicAi(
         difficulty: difficulty?.call() ?? BotDifficulty.hard,
         trades: trades?.call() ?? true,
+        humanSeats: humanSeats(state),
       ).answerOffer(state, seat, offer);
 
   Future<void> _drive(int ticket) async {
@@ -255,10 +262,12 @@ class AiTurnCoordinator {
 
         final current = read();
         if (current == null || !identical(before, current)) continue;
+        final trading = trades?.call() ?? true;
         final view = AiActionAdapter.observe(
           immediateReply ? current.copyWith(active: seat) : current,
           seat,
-          trades: trades?.call() ?? true,
+          trades: trading,
+          partners: trading ? null : humanSeats(current),
         );
         if (view.legalActions.isEmpty) {
           throw StateError('Computer has no legal action for this phase.');

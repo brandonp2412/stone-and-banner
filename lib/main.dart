@@ -51,8 +51,13 @@ part 'app_setup.dart';
 part 'app_settings.dart';
 part 'app_local_storage.dart';
 
-MatchEvent? _chooseComputerEvent((MatchState, BotDifficulty, bool) input) =>
-    HeuristicAi(difficulty: input.$2, trades: input.$3).choose(input.$1);
+MatchEvent? _chooseComputerEvent(
+  (MatchState, BotDifficulty, bool, Set<int>) input,
+) => HeuristicAi(
+  difficulty: input.$2,
+  trades: input.$3,
+  humanSeats: input.$4,
+).choose(input.$1);
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -224,7 +229,27 @@ class _StoneBannerAppState extends State<StoneBannerApp>
   // Keep the normal presentation interval and visible trade feedback.
   bool get _skippingBots =>
       _fastForwardingBots ||
-      (autoSkipBots && aiActing && aiSeats.contains(match?.actingSeat));
+      (autoSkipBots &&
+          aiActing &&
+          aiSeats.contains(match?.actingSeat) &&
+          !_botOfferForHuman(match));
+
+  /// A computer's standing offer that a person here can answer. Skipping
+  /// bot turns stops for it, so the offer is seen and can be answered.
+  bool _botOfferForHuman(MatchState? s) =>
+      s != null &&
+      s.phase == MatchPhase.actions &&
+      s.tactical == null &&
+      aiSeats.contains(s.active) &&
+      s.offers.any(
+        (o) =>
+            o.proposer == s.active &&
+            o.id != _localTradeExpiredId &&
+            List.generate(
+              s.players.length,
+              (seat) => seat,
+            ).any((seat) => !aiSeats.contains(seat) && o.canRespond(seat)),
+      );
   void _setAutoSkipBots(bool value) {
     setState(() {
       autoSkipBots = value;
@@ -393,6 +418,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
     final hiddenIntermediate =
         destruction == null &&
         _skippingBots &&
+        !_botOfferForHuman(next) &&
         aiSeats.contains(expected.active) &&
         aiSeats.contains(next.active) &&
         aiSeats.contains(nextOwner) &&
@@ -712,6 +738,7 @@ class _StoneBannerAppState extends State<StoneBannerApp>
             state,
             matchBotDifficulty,
             !autoSkipBots,
+            ai.humanSeats(state),
           )),
       onError: _onLocalAiFailure,
     );

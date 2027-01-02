@@ -32,7 +32,19 @@ class AiTurnView {
     required this.legalActions,
     required this.actionsSinceRoll,
     required this.strategy,
+    required this.handCapacity,
+    this.partners,
   });
+
+  /// Resource cards this seat can hold before a seven forces a discard.
+  final int handCapacity;
+
+  /// While bot turns are skipped, the only seats this bot trades with.
+  /// Null means it may trade with anyone.
+  final Set<int>? partners;
+
+  /// Whether this seat is trading in quiet mode, with [partners] only.
+  bool get quiet => partners != null;
 
   final int seat, activeSeat, round, eventOrdinal, actionsSinceRoll;
   final MatchPhase phase;
@@ -67,6 +79,15 @@ class AiTurnView {
           ) %
           100 <
       25;
+
+  /// Quiet-mode offers are rare: about one bot turn in twelve, so skipping
+  /// bot turns is not interrupted by a stream of proposals.
+  bool get triesQuietTrade =>
+      AiActionAdapter._mix(
+            boardSeed ^ (round * 0x27d4eb2d) ^ ((seat + 1) * 0x165667b1),
+          ) %
+          100 <
+      8;
 }
 
 /// Public and own-seat signals for advanced planning. No opponent's stores,
@@ -113,7 +134,15 @@ class AiStrategySignals {
 /// cannot act for a different seat or reuse a stale observation.
 abstract final class AiActionAdapter {
   /// With [trades] off the bot can only turn down or withdraw offers.
-  static AiTurnView observe(MatchState state, int seat, {bool trades = true}) {
+  /// With [partners] it trades only with those seats: it may accept or
+  /// counter their offers, and its own offers go to them by name instead of
+  /// to the whole table. Skipping bot turns uses this with the human seats.
+  static AiTurnView observe(
+    MatchState state,
+    int seat, {
+    bool trades = true,
+    Set<int>? partners,
+  }) {
     RangeError.checkValidIndex(seat, state.players, 'seat');
     final expected = state.actingSeat;
     if (seat != expected) {
@@ -197,7 +226,40 @@ abstract final class AiActionAdapter {
       }
     }
 
-    if (!trades) {
+    if (partners != null) {
+      final offers = {for (final offer in state.offers) offer.id: offer};
+      final targeted = <MatchEvent>[];
+      for (final action in actions) {
+        if (action is RespondTrade && action.accept) {
+          final offer = offers[action.offerId];
+          if (offer != null && partners.contains(offer.proposer)) {
+            targeted.add(action);
+          }
+        } else if (action is ProposeTrade && action.counterOf != null) {
+          if (partners.contains(action.target)) targeted.add(action);
+        } else if (action is ProposeTrade) {
+          for (final partner in partners.toList()..sort()) {
+            if (partner == seat) continue;
+            targeted.add(
+              ProposeTrade(
+                partner,
+                action.give,
+                action.giveCount,
+                action.want,
+                action.wantCount,
+                giveBundle: action.giveBundle,
+                wantBundle: action.wantBundle,
+              ),
+            );
+          }
+        } else {
+          targeted.add(action);
+        }
+      }
+      actions
+        ..clear()
+        ..addAll(targeted);
+    } else if (!trades) {
       actions.removeWhere(
         (e) => e is ProposeTrade || (e is RespondTrade && e.accept),
       );
@@ -263,6 +325,8 @@ abstract final class AiActionAdapter {
       legalActions: List.unmodifiable(distinct.values),
       actionsSinceRoll: _actionsSinceRoll(state),
       strategy: _strategySignals(state, seat),
+      handCapacity: MatchEngine.handCapacity(state, seat),
+      partners: partners == null ? null : Set.unmodifiable(partners),
     );
   }
 

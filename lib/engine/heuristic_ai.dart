@@ -71,7 +71,16 @@ class HeuristicAi {
     this.difficulty = BotDifficulty.hard,
     this.trades = true,
     this.raidAware = true,
+    this.humanSeats = const {},
   });
+
+  /// People at the table. With [trades] off (bot turns being skipped) a bot
+  /// still answers their offers and now and then makes them one, but bots
+  /// do not trade with each other.
+  final Set<int> humanSeats;
+
+  /// The seats this bot may trade with right now, or null for anyone.
+  Set<int>? get _partners => trades ? null : humanSeats;
 
   /// Whether Hard weighs its own raid odds before spending on defence.
   /// False keeps the older always-defend policy, for benchmarks.
@@ -466,9 +475,11 @@ class HeuristicAi {
   }
 
   RespondTrade answerOffer(MatchState state, int seat, TradeProposal offer) {
-    if (!trades) return RespondTrade(seat, false, offerId: offer.id);
+    if (!trades && !humanSeats.contains(offer.proposer)) {
+      return RespondTrade(seat, false, offerId: offer.id);
+    }
     final responding = state.copyWith(active: seat, offers: [offer]);
-    final view = AiActionAdapter.observe(responding, seat);
+    final view = AiActionAdapter.observe(responding, seat, partners: _partners);
     final hard = difficulty == BotDifficulty.hard;
     final answer = AiCardStrategy.incomingOffer(
       view,
@@ -640,7 +651,12 @@ class HeuristicAi {
   }
 
   MatchEvent _action(MatchState state) {
-    final view = AiActionAdapter.observe(state, state.active, trades: trades);
+    final view = AiActionAdapter.observe(
+      state,
+      state.active,
+      trades: trades,
+      partners: _partners,
+    );
     if (view.actionsSinceRoll >= difficulty.actionLimit) return const EndTurn();
     final legal = AiLegalActions._(view);
     final hard = difficulty == BotDifficulty.hard;
@@ -859,7 +875,7 @@ class HeuristicAi {
       view,
       goal: goal,
       cautious: hard,
-      excluded: hard ? _recentRejectedOffers(state) : const [],
+      excluded: hard || view.quiet ? _recentRejectedOffers(state) : const [],
       personality: view.personality,
     );
     if (proposal != null) return proposal;

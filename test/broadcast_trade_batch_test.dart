@@ -67,17 +67,18 @@ void main() {
     );
   });
 
-  test('bots that do not trade turn down a deal they would take', () async {
+  test('skipping bot turns still takes a good deal from a person', () async {
     final initial = MatchEngine.apply(
       _fundedGame(),
       const ProposeTrade(-1, Resource.wood, 3, Resource.wheat, 1),
     );
     final state = await _resolve(initial, trades: false);
-    expect(state.events.whereType<RespondTrade>().map((r) => r.accept), [
-      false,
-      false,
-    ]);
-    expect(state.players[0].stores[Resource.wood], 3);
+    expect(
+      state.events.whereType<RespondTrade>().map((r) => r.accept),
+      contains(true),
+    );
+    expect(state.players[0].stores[Resource.wood] ?? 0, 0);
+    expect(state.players[0].stores[Resource.wheat], 1);
   });
 
   test('bots that do not trade are never offered a proposal', () {

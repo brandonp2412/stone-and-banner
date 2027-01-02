@@ -24,8 +24,12 @@ part 'p2p_room_bots.dart';
 part 'p2p_room_messages.dart';
 
 MatchEvent? _chooseMultiplayerBotEvent(
-  (MatchState, BotDifficulty, bool) input,
-) => HeuristicAi(difficulty: input.$2, trades: input.$3).choose(input.$1);
+  (MatchState, BotDifficulty, bool, Set<int>) input,
+) => HeuristicAi(
+  difficulty: input.$2,
+  trades: input.$3,
+  humanSeats: input.$4,
+).choose(input.$1);
 
 String _randomId(int bytes) {
   final rng = Random.secure();
@@ -61,6 +65,7 @@ class P2pRoom extends ChangeNotifier {
             state,
             botDifficulty,
             !autoSkipBots,
+            _ai.humanSeats(state),
           )),
       onError: _handleBotFailure,
     );
@@ -179,8 +184,28 @@ class P2pRoom extends ChangeNotifier {
   bool _broadcastSkipping = false;
   bool get skippingBots => isHost
       ? _fastForwardingBots ||
-            (autoSkipBots && botsActing && botSeats.contains(game?.actingSeat))
+            (autoSkipBots &&
+                botsActing &&
+                botSeats.contains(game?.actingSeat) &&
+                !_botOfferForHuman(game))
       : _hostSkippingBots;
+
+  /// A bot's standing offer that a person in the room can answer. Skipping
+  /// bot turns stops for it, so the offer is seen and can be answered.
+  bool _botOfferForHuman(MatchState? s) =>
+      s != null &&
+      s.phase == MatchPhase.actions &&
+      s.tactical == null &&
+      botSeats.contains(s.active) &&
+      s.offers.any(
+        (o) =>
+            o.proposer == s.active &&
+            o.id != _botTradeGraceExpiredId &&
+            List.generate(
+              s.players.length,
+              (seat) => seat,
+            ).any((seat) => !botSeats.contains(seat) && o.canRespond(seat)),
+      );
   void setAutoSkipBots(bool value) {
     // A guest follows the host's setting, which arrives with each snapshot.
     if (!isHost && started) return;

@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+
+import 'advanced.dart';
 import 'ai.dart';
 import 'board.dart';
 import 'bot_personality.dart';
@@ -44,6 +47,76 @@ abstract final class AiCardStrategy {
     return _utility(after, plan) - _utility(before, plan);
   }
 
+  /// Builds a seat will want after its current goal. A good a seat holds
+  /// beyond its goal is still worth something when it feeds one of these.
+  static Map<Resource, int> _wishlist(AiTurnView view) {
+    final wish = <Resource, int>{};
+    void add(Map<Resource, int> cost) {
+      for (final e in cost.entries) {
+        wish[e.key] = math.max(wish[e.key] ?? 0, e.value);
+      }
+    }
+
+    final sites = view.strategy.ownSites.values;
+    add(MatchEngine.villageCost);
+    add(MatchEngine.roadCost);
+    if (sites.contains(Structure.village)) add(MatchEngine.townCost);
+    if (sites.any((site) => site != Structure.village)) {
+      add(MatchEngine.capitalCost);
+      for (final track in StrategyDeck.values) {
+        final level = view.strategy.levels[track] ?? 0;
+        if (level < 5) add(track.costFor(level + 1));
+      }
+    }
+    add(MatchEngine.recruitCost);
+    return wish;
+  }
+
+  /// What a hand is worth to this seat. Goods for the current goal count
+  /// most, goods for later builds less, and spares keep some value because
+  /// the bank still converts them. A hand past the discard limit loses value.
+  /// Only this seat's own hand and public signals are read.
+  static double _worth(
+    AiTurnView view,
+    Map<Resource, int> hand,
+    Map<Resource, int> goal,
+    Map<Resource, int> wish,
+  ) {
+    // A good that completes an almost-ready build is worth more than one
+    // towards a build that is still several goods away.
+    final deficit = goal.entries.fold<int>(
+      0,
+      (n, e) => n + math.max(0, e.value - (view.ownGoods[e.key] ?? 0)),
+    );
+    final primary = switch (deficit) {
+      <= 1 => 8.0,
+      2 => 6.5,
+      _ => 6.0,
+    };
+    final rate = math.max(2, view.strategy.tradeRate);
+    final spare = 8.0 / rate * .75;
+    final produced = view.publicProduction[view.seat];
+    var total = 0.0;
+    var cards = 0;
+    for (final good in Resource.values) {
+      final count = hand[good] ?? 0;
+      cards += count;
+      final scarce = produced[good] == true ? 0.0 : 0.6;
+      final needed = goal[good] ?? 0;
+      final later = math.max(0, (wish[good] ?? 0) - needed);
+      final forGoal = math.min(count, needed);
+      final forLater = math.min(count - forGoal, later);
+      total += forGoal * primary + forLater * (3.0 + scarce);
+      var unit = spare + scarce * .5;
+      for (var left = count - forGoal - forLater; left > 0; left--) {
+        total += unit;
+        unit *= .8;
+      }
+    }
+    final over = cards - view.handCapacity;
+    return over > 0 ? total - over * .6 : total;
+  }
+
   static double _bundleGain(
     AiTurnView view,
     Map<Resource, int> gives,
@@ -59,8 +132,16 @@ abstract final class AiCardStrategy {
       after[e.key] = (after[e.key] ?? 0) + e.value;
     }
     final plan = goal ?? _goal(view);
-    return _utility(after, plan) - _utility(view.ownGoods, plan);
+    final wish = _wishlist(view);
+    return _worth(view, after, plan, wish) -
+        _worth(view, view.ownGoods, plan, wish);
   }
+
+  /// Whether [proposer] is close enough to winning that a trade with them
+  /// is a risk. Only public scores are read.
+  static bool _nearWin(AiTurnView view, int proposer) =>
+      view.publicScores[proposer] >= view.renownTarget - 2 &&
+      view.publicScores[proposer] > view.publicScores[view.seat];
 
   static MatchEvent? tactical(AiTurnView view) {
     final responses = view.legalActions.whereType<RespondTactical>().toList();
@@ -122,17 +203,24 @@ abstract final class AiCardStrategy {
         (e) => e.offerId == offer.id && e.accept,
       );
       if (acceptance.isEmpty) continue;
-      if (cautious &&
-          view.publicScores[offer.proposer] >= view.renownTarget - 2 &&
-          view.publicScores[offer.proposer] > view.publicScores[view.seat]) {
-        continue;
-      }
+      // Do not hand a nearly-winning leader the goods they need.
+      if (cautious && _nearWin(view, offer.proposer)) continue;
       final gain = _bundleGain(view, offer.wants, offer.gives, goal: goal);
       final surplus =
           offer.gives.values.fold<int>(0, (a, b) => a + b) -
           offer.wants.values.fold<int>(0, (a, b) => a + b);
-      if (gain > (personality?.tradeMinimum ?? .5) ||
-          (surplus >= 2 && (personality == null || gain >= 0))) {
+      // A clear leader must offer a little more than anyone else.
+      final lead =
+          view.publicScores[offer.proposer] - view.publicScores[view.seat];
+      // An even swap has to be worth the bother; a generous one need not.
+      final minimum =
+          (personality?.tradeMinimum ?? .5) +
+          (surplus <= 0 ? .5 : 0) +
+          (lead >= 3 ? lead * .4 : 0);
+      // Two or more extra goods make up for a small dent in the plan: the
+      // spares still trade at the bank and feed later builds.
+      if (gain > minimum ||
+          (surplus >= 2 && gain >= 2 * (1 - surplus) && lead < 3)) {
         profitable.add((acceptance.first, gain + surplus * 0.25));
       }
     }
@@ -144,11 +232,7 @@ abstract final class AiCardStrategy {
       return profitable.first.$1;
     }
     final offer = offers.first;
-    if (!offer.isCounter &&
-        (!cautious ||
-            view.publicScores[offer.proposer] < view.renownTarget - 2 ||
-            view.publicScores[offer.proposer] <=
-                view.publicScores[view.seat])) {
+    if (!offer.isCounter && (!cautious || !_nearWin(view, offer.proposer))) {
       final counters = view.legalActions
           .whereType<ProposeTrade>()
           .where((e) => e.counterOf == offer.id)
@@ -412,10 +496,18 @@ abstract final class AiCardStrategy {
               view.publicScores[seat] > view.publicScores[view.seat] &&
               offer.gives.keys.any((g) => (view.publicGoals[seat][g] ?? 0) > 0),
         );
+    var tries = view.triesQuietTrade;
+    if (!view.quiet) {
+      tries = personality == null
+          ? view.triesPlayerTrade
+          : view.triesPersonalityTrade(personality);
+    }
+    // While bot turns are skipped, only an offer a person would plausibly
+    // take is worth interrupting them for.
+    final appealNeeded = view.quiet ? 1.5 : 0.75;
+    final gainNeeded = view.quiet ? 1.0 : 0.5;
     if (view.phase != MatchPhase.actions ||
-        !(personality == null
-            ? view.triesPlayerTrade
-            : view.triesPersonalityTrade(personality)) ||
+        !tries ||
         view.actionsSinceRoll > 3 ||
         view.publicOffers.any((o) => o.proposer == view.seat)) {
       return null;
@@ -442,8 +534,9 @@ abstract final class AiCardStrategy {
                     (view.ownGoods[entry.key] ?? 0) - entry.value >=
                     (plan[entry.key] ?? 0),
               ) &&
-              _bundleGain(view, offer.gives, offer.wants, goal: plan) > 0.5 &&
-              _recipientAppeal(view, offer) > 0.75,
+              _bundleGain(view, offer.gives, offer.wants, goal: plan) >
+                  gainNeeded &&
+              _recipientAppeal(view, offer) > appealNeeded,
         )
         .toList();
     if (candidates.isEmpty) return null; // Better no offer than a bad offer.
