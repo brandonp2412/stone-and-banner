@@ -25,90 +25,51 @@ extension _LossBanner on _MatchViewState {
     final detail = loss.annexed
         ? '$attacker now owns it'
         : '$attacker attacked you';
-    final upperHalf =
-        _lossCenter(geometry, s, loss).dy < geometry.size.height / 2;
+    final height = geometry.size.height;
+    final upperHalf = _lossCenter(geometry, s, loss).dy < height / 2;
+    // Keep clear of the card notice along the top of the map. A narrow map
+    // also has its Actions and Done buttons too close together to sit
+    // between, so stay above them.
+    final bottomInset = geometry.size.width >= 560 ? 8.0 : 64.0;
     final still = MediaQuery.disableAnimationsOf(context);
-    return IgnorePointer(
-      child: Align(
-        // Opposite half of the board, so it never covers the lost piece.
-        alignment: Alignment(0, upperHalf ? .72 : -.6),
-        child: FadeTransition(
-          opacity: _destructionMotion.drive(
-            TweenSequence<double>([
-              TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 5),
-              TweenSequenceItem(tween: ConstantTween(1), weight: 86),
-              TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 9),
-            ]),
-          ),
-          child: ScaleTransition(
-            scale: still
-                ? const AlwaysStoppedAnimation(1)
-                : _destructionMotion.drive(
-                    Tween(begin: 1.5, end: 1.0).chain(
-                      CurveTween(
-                        curve: const Interval(0, .1, curve: Curves.easeOutBack),
-                      ),
-                    ),
-                  ),
-            child: RepaintBoundary(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Container(
-                      key: const ValueKey('own-loss-banner'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xff5c120e),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _lossRed, width: 2),
-                        boxShadow: const [
-                          BoxShadow(color: Color(0x99000000), blurRadius: 18),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
+    // Matches the card notice, which grows on wide screens.
+    final compact = MediaQuery.sizeOf(context).width < 900;
+    final red = gameColor(context, _lossRed, light: const Color(0xffc8281d));
+    return Positioned.fill(
+      child: IgnorePointer(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(12, compact ? 56 : 82, 12, bottomInset),
+          child: Align(
+            // Opposite half of the board, so it never covers the lost piece.
+            alignment: upperHalf ? Alignment.bottomCenter : Alignment.topCenter,
+            child: FadeTransition(
+              opacity: _destructionMotion.drive(
+                TweenSequence<double>([
+                  TweenSequenceItem(tween: Tween(begin: 0, end: 1), weight: 5),
+                  TweenSequenceItem(tween: ConstantTween(1), weight: 86),
+                  TweenSequenceItem(tween: Tween(begin: 1, end: 0), weight: 9),
+                ]),
+              ),
+              child: ScaleTransition(
+                scale: still
+                    ? const AlwaysStoppedAnimation(1)
+                    : _destructionMotion.drive(
+                        Tween(begin: 1.25, end: 1.0).chain(
+                          CurveTween(
+                            curve: const Interval(
+                              0,
+                              .1,
+                              curve: Curves.easeOutBack,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (loss.attacker case final seat?) ...[
-                                Container(
-                                  width: 12,
-                                  height: 12,
-                                  decoration: BoxDecoration(
-                                    color: seatColors[seat],
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 7),
-                              ],
-                              Text(
-                                detail,
-                                style: const TextStyle(
-                                  color: Color(0xffffe4ce),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
+                child: RepaintBoundary(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Semantics(
+                      liveRegion: true,
+                      child: _lossCard(loss, title, detail, red, compact),
                     ),
                   ),
                 ),
@@ -119,6 +80,92 @@ extension _LossBanner on _MatchViewState {
       ),
     );
   }
+
+  /// Styled like the card notices at the top of the map, with a red accent.
+  Widget _lossCard(
+    CardDestruction loss,
+    String title,
+    String detail,
+    Color red,
+    bool compact,
+  ) => DecoratedBox(
+    key: const ValueKey('own-loss-banner'),
+    decoration: BoxDecoration(
+      color: gameColor(context, const Color(0xff172a33)),
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: red, width: 1.5),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x9a000000),
+          blurRadius: 28,
+          offset: Offset(0, 10),
+        ),
+      ],
+    ),
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        compact ? 8 : 12,
+        compact ? 7 : 10,
+        compact ? 16 : 20,
+        compact ? 7 : 10,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: compact ? 30 : 38,
+            height: compact ? 30 : 38,
+            decoration: BoxDecoration(color: red, shape: BoxShape.circle),
+            child: Icon(
+              loss.annexed ? Icons.flag_rounded : Icons.close_rounded,
+              color: Colors.white,
+              size: compact ? 20 : 26,
+            ),
+          ),
+          SizedBox(width: compact ? 9 : 12),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(
+                  color: gameColor(context, Colors.white),
+                  fontSize: compact ? 15 : 18,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 1),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (loss.attacker case final seat?) ...[
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        color: seatColors[seat],
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                  ],
+                  Text(
+                    detail,
+                    style: TextStyle(
+                      color: gameColor(context, const Color(0xffc7d8d9)),
+                      fontSize: compact ? 12 : 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Marks where the viewer lost a piece until they have finished a turn.
@@ -419,31 +466,29 @@ class _DestructionPainter extends CustomPainter {
     text.paint(canvas, clamped);
   }
 
-  /// Dims the rest of the board and closes a ring on the piece under attack.
+  /// Closes a ring on the piece under attack. It settles at the size of the
+  /// mark left behind, and stays small so it fits beside the map's edge.
   void _paintSpotlight(Canvas canvas, Size size, BoardGeometry g) {
     final m = motion.value;
     final center = _lossCenter(g, state, loss);
     final hold = math.min(m / .08, (1 - m) / .12).clamp(0.0, 1.0);
-    final hole = (g.radius * 1.5).clamp(60.0, 150.0);
-    final dark = const Color(0xff120302).withValues(alpha: .66 * hold);
-    canvas.drawRect(
-      Offset.zero & size,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [dark.withValues(alpha: 0), dark.withValues(alpha: 0), dark],
-          stops: const [0, .6, 1],
-        ).createShader(Rect.fromCircle(center: center, radius: hole)),
-    );
+    final mark = (g.radius * .42).clamp(18.0, 44.0);
     final close = Curves.easeOutCubic.transform((m / .2).clamp(0.0, 1.0));
-    final pulse = m < .22 ? 0.0 : math.sin((m - .22) * 40) * 2;
-    canvas.drawCircle(
-      center,
-      ui.lerpDouble(size.longestSide * .6, hole * .62, close)! + pulse,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 5
-        ..color = _lossRed.withValues(alpha: hold),
-    );
+    final pulse = m < .22 ? 0.0 : math.sin((m - .22) * 40) * 1.5;
+    final radius = ui.lerpDouble(mark * 1.8, mark, close)! + pulse;
+    for (final (color, width) in [
+      (const Color(0xcc1b0503), 6.0),
+      (_lossRed, 3.0),
+    ]) {
+      canvas.drawCircle(
+        center,
+        radius,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = width
+          ..color = color.withValues(alpha: color.a * hold),
+      );
+    }
   }
 
   /// The board already shows the captor's building. Peel the old one off it
