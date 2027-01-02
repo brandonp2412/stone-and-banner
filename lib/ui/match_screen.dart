@@ -1786,10 +1786,6 @@ class _MatchViewState extends State<MatchView> with TickerProviderStateMixin {
                                   emoteLog: widget.networkEmoteLog,
                                   toastAnchor: _toastAnchor,
                                   toastColumn: _toastColumn,
-                                  toastColor: (seat) => gameColor(
-                                    context,
-                                    seatColors[seat % seatColors.length],
-                                  ),
                                   fastForwardingBots: widget.fastForwardingBots,
                                   state: s,
                                   viewerSeat: viewerSeat,
