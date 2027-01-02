@@ -337,9 +337,6 @@ extension _MatchResourceTray on _MatchViewState {
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: tight ? 4 : 6),
       decoration: BoxDecoration(
         color: gameColor(context, const Color(0xff101e25)),
-        border: Border(
-          top: BorderSide(color: gameColor(context, const Color(0xff34464a))),
-        ),
       ),
       child: Stack(
         clipBehavior: Clip.none,
